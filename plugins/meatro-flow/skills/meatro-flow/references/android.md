@@ -22,6 +22,33 @@ fun CheckoutScreen(onOrderPlaced: () -> Unit) {
 - Ô trong `LazyColumn`: `Modifier.mflowAction("cell_product")` cho mọi ô, chọn bằng `index` trong `steps`.
 - `Dialog`, `ModalBottomSheet` là cửa sổ riêng: gắn `mflowScreen` cho nội dung bên trong chúng.
 - Tab dưới: `NavigationBarItem(modifier = Modifier.mflowAction("tab_cart"), ...)`.
+- Màn tải dữ liệu từ API: `Modifier.mflowScreen("orders", loading = state.isLoading)`. Đang tải thì id là
+  `screen_orders__loading`, Maestro chờ tới khi có dữ liệu mới coi là đã tới màn (không chụp skeleton).
+  Màn có nhiều trạng thái (loading → lỗi → rỗng) thì `loading` chỉ true khi đang gọi API.
+
+## Dữ liệu test (seed) và đối số khi mở app
+
+`subflows.<tên>.seed: true` làm Maestro mở app với extra `mflow_seed=<tên,...>`; `app.launchArgs` thêm extra khác
+(vd `api`). Xử lý trong Activity gốc, chỉ bản debug, trước `setContent`:
+
+```kotlin
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    if (BuildConfig.DEBUG && savedInstanceState == null) {
+        MeatroFlow.arg(intent, "api")?.let { ApiConfig.baseUrl = it }   // server mock/staging cố định
+        MeatroFlow.seed(intent) { name ->
+            when (name) {
+                "login" -> runBlocking { session.signInTestUser() }       // chặn tới khi xong
+                "cart_has_item" -> cart.add("DEMO-001")
+            }
+        }
+    }
+    setContent { App() }
+}
+```
+
+Seed phải xong trước khi màn đầu hiện. Không ghi mật khẩu thật vào code; tài khoản test lấy từ BuildConfig debug.
+Máy ảo gọi server trên máy host qua `10.0.2.2`; máy thật: `adb reverse tcp:<port> tcp:<port>`.
 
 ## View XML / Fragment
 

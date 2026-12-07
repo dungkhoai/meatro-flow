@@ -22,3 +22,7 @@ Tham số: `$ARGUMENTS`. Trống thì dùng `--stale` (chỉ màn cần chụp l
    - Màn đổi: `mflow diff <màn>` rồi mở ảnh diff để xác nhận vùng đổi đúng ý.
    - Màn lỗi: đọc `failure.step` / `failure.stuckAt` trong `mflow runs <R-id> --json`, mở `failure.shot`
      (trong `.mflow/runs/`), giải thích chuyển màn nào hỏng và đề xuất sửa.
+     `stuckAt.kind: ready` = màn mở rồi nhưng dữ liệu API chưa về: kiểm tra API/tài khoản test, tăng `timeout`.
+   - Màn *chập chờn* (`retried: true`, không lỗi): lần đầu lỗi, chạy lại thì qua, thường do API. Báo riêng,
+     đề xuất `ready`/`timeout` hoặc dữ liệu cố định (`app.launchArgs`, subflow `shell`).
+   - Login chạy lại ở mọi flow làm lượt chụp chậm: đề xuất `keep: true` hoặc `seed: true` cho subflow đó.

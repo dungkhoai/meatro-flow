@@ -29,6 +29,12 @@ Quy ước đặt id và cách khai báo: đọc `${CLAUDE_PLUGIN_ROOT}/skills/m
    `mflowAction("<id>")` và một dòng trong `actions:` với `to:` là màn đích. Màn cần đăng nhập hoặc dữ liệu:
    `requires:` + subflow trong `.mflow/subflows/` (hỏi tài khoản test, không tự bịa mật khẩu).
    Màn có deep link thì khai báo `deepLink`.
+   Màn tải dữ liệu từ API: truyền trạng thái tải vào `mflowScreen(..., loading = ...)` (hoặc `ready:` nếu không
+   dùng SDK) để không chụp lúc còn loading.
+   **Đăng nhập / dữ liệu mẫu:** hỏi người dùng rồi chọn cho từng subflow: đăng nhập còn sau khi mở lại app →
+   `keep: true`; được sửa code khởi động bản debug → `seed: true` + `MeatroFlow.seed` (nhanh nhất);
+   dữ liệu ở backend → `shell:`. Dữ liệu API đổi liên tục → hỏi có server mock/staging cố định để ghi vào
+   `app.launchArgs`. Chi tiết trong `references/screens-yaml.md` và `references/android.md` / `ios.md`.
 6. **Kiểm tra:** `mflow validate --code`, sửa đến hết lỗi. Báo các cảnh báo còn lại và lý do.
 7. **Build & cài app cho job chụp:** hỏi lệnh build + cài app (vd `./gradlew installDebug`) rồi ghi vào `app.build`.
 8. Kết thúc: tóm tắt số màn/nút đã khai báo, đề xuất `/meatro-flow:capture` để chụp lần đầu

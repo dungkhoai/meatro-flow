@@ -28,6 +28,10 @@ Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua 
    - SwiftUI: `.mflowScreen("checkout")` trên view ngoài cùng.
    - UIKit: `mflowScreen("checkout")` trong `viewDidLoad`.
    Dialog, bottom sheet, màn full-screen trong tab đều tính là màn hình riêng.
+   Màn tải dữ liệu từ API (có trạng thái loading/skeleton): truyền trạng thái đó vào
+   `mflowScreen("orders", loading = state.isLoading)` / `.mflowScreen("orders", loading: vm.isLoading)` /
+   UIKit gọi lại `mflowScreen("orders", loading: false)` khi dữ liệu về. View XML không có SDK thì khai báo
+   `ready: <id phần tử chỉ có khi đã có dữ liệu>` trong screens.yaml.
 3. Thêm vào `screens:` trong `.mflow/screens.yaml`: `name` (tên hiển thị tiếng Việt, như người
    dùng gọi), `group`, `files` (mọi file code dựng nên màn, tính từ thư mục gốc app), `requires`,
    `deepLink` nếu có, và `actions`.
@@ -94,10 +98,16 @@ Cảnh báo có từ trước thì nhắc người dùng một dòng.
   (kẹt khi bấm nút nào trên màn nào) và `failure.shot` (ảnh lúc dừng, trong `.mflow/runs/`). Mở ảnh đó.
   `tapOn` lỗi là thiếu/đổi id nút; `assertVisible screen_x` lỗi là bấm xong không tới màn x (sai `to`,
   thiếu subflow, thiếu `mflowScreen`). Sửa code hoặc `screens.yaml`, rồi chạy lại.
+  `stuckAt.kind: ready` ("dữ liệu chưa tải xong") là màn đã mở nhưng API chưa về hoặc lỗi: xem ảnh lúc dừng
+  (loading hay báo lỗi), kiểm tra API/tài khoản test; chậm thì tăng `timeout` của màn, không sửa nút.
+- Kết quả có `retried: true` mà không lỗi (*chập chờn*): lần đầu lỗi, chạy lại thì qua, thường do API chậm
+  hoặc trả lỗi ngẫu nhiên. Báo người dùng màn đó, đề xuất `timeout`/`ready`, hoặc dữ liệu cố định
+  (`app.launchArgs` trỏ server mock/staging, subflow `shell` reset dữ liệu). Không coi là lỗi code UI.
 - Ảnh đổi: `mflow diff <màn>` so bản trước với bản hiện tại, cho tỉ lệ pixel khác, khung vùng thay đổi
   và ảnh diff (đỏ = khác). Dùng để chắc thay đổi nằm đúng chỗ, không làm vỡ phần khác của màn.
   Ảnh lúc nào cũng "đổi" vì giờ, banner chạy, dữ liệu ngẫu nhiên thì thêm `shotIgnore` cho màn đó
-  (xem `references/screens-yaml.md`).
+  (xem `references/screens-yaml.md`). Cả màn đổi vì dữ liệu API khác mỗi lần thì cần dữ liệu cố định
+  (mục "Màn lấy dữ liệu từ API" trong `references/screens-yaml.md`), không dùng shotIgnore che cả màn.
 
 ## Ghi chú và task trên màn hình
 

@@ -23,6 +23,8 @@ struct CheckoutView: View {
   `mflowScreen` lên view đích (view bên trong sheet).
 - `List`/`ForEach`: cùng một id `cell_<loại>` cho mọi ô, chọn bằng `index` trong `steps`.
 - TabView: `.tabItem { ... }` khó gắn id; dùng `steps: [ { tapOn: "Giỏ hàng" } ]` theo chữ trên tab.
+- Màn tải dữ liệu từ API: `.mflowScreen("orders", loading: vm.isLoading)`. Đang tải thì id là
+  `screen_orders__loading`, Maestro chờ tới khi có dữ liệu mới coi là đã tới màn (không chụp skeleton).
 
 ## UIKit
 
@@ -41,6 +43,34 @@ final class CheckoutViewController: UIViewController {
 ```
 
 Storyboard: có thể đặt Identifier trong Identity Inspector (Accessibility) thay cho code.
+Màn tải dữ liệu: `mflowScreen("orders", loading: true)` trong `viewDidLoad`, gọi lại `mflowScreen("orders")`
+khi dữ liệu về.
+
+## Dữ liệu test (seed) và đối số khi mở app
+
+`subflows.<tên>.seed: true` làm Maestro mở app với launch argument `mflow_seed`; `app.launchArgs` thêm đối số
+khác (vd `api`). Xử lý lúc khởi động, chỉ bản debug:
+
+```swift
+@main
+struct ShopApp: App {
+    init() {
+        #if DEBUG
+        if let api = MeatroFlow.arg("api") { APIConfig.baseURL = URL(string: api)! }
+        MeatroFlow.seed { name in
+            switch name {
+            case "login": Session.shared.signInTestUserSync()
+            case "cart_has_item": Cart.shared.add("DEMO-001")
+            default: break
+            }
+        }
+        #endif
+    }
+    var body: some Scene { WindowGroup { RootView() } }
+}
+```
+
+Seed phải xong trước khi màn đầu hiện.
 
 ## Deep link
 
