@@ -15,6 +15,41 @@ mflow diff checkout        # so phiên bản trước với hiện tại, ảnh 
 mflow serve                # web viewer: sơ đồ, danh sách màn, bảng task, lượt chạy
 ```
 
+## Ảnh chụp
+
+Viewer chạy trên app mẫu `examples/shop` (`npm run demo`). Ảnh màn hình app trong demo là ảnh minh họa.
+
+**Sơ đồ màn hình**: mỗi thẻ là ảnh chụp thật của màn, mũi tên là nút chuyển màn. Bấm một màn thì đường đi
+từ màn gốc tới nó sáng lên, panel bên phải có ảnh lớn, task, cách tới màn, phiên bản ảnh.
+
+![Sơ đồ màn hình, đường đi tới màn Thanh toán](docs/images/flow.png)
+
+**Khoanh vùng cần sửa**: kéo hoặc bấm lên ảnh, ô nhập hiện ngay cạnh vùng. Bấm vào vùng đã có để sửa.
+
+<img src="docs/images/region.png" alt="Khoanh vùng và tạo task trên ảnh màn hình" width="420">
+
+**Danh sách màn**: lọc nhanh màn cần chụp lại, đổi ở lượt gần nhất, lỗi đường đi, có task mở.
+
+![Danh sách màn hình theo nhóm](docs/images/screens.png)
+
+**Bảng task**: kéo thả đổi trạng thái, ảnh cắt đúng vùng lỗi. Cột *Chờ kiểm tra* cho QC: Trước / sau, Đạt, Chưa đạt.
+
+![Bảng task cho dev và QC](docs/images/tasks.png)
+
+**So sánh phiên bản**: song song, trượt, hoặc ảnh khác biệt. Khung cam là vùng thay đổi, khung đỏ là vùng task.
+
+![So sánh trước và sau khi sửa](docs/images/compare.png)
+
+![Ảnh khác biệt theo pixel](docs/images/compare-diff.png)
+
+**Lượt chạy**: mỗi lần chụp là một lượt; màn lỗi cho biết step Maestro lỗi và kẹt ở nút nào, có nút Tạo task.
+
+![Lượt chạy với màn lỗi đường đi](docs/images/runs.png)
+
+**Job chụp từ viewer** (`mflow serve --jobs`): tiến độ, flow đang chạy, log Maestro, hủy được.
+
+![Job chụp lại đang chạy](docs/images/jobs.png)
+
 ## Cài làm plugin Claude Code
 
 Repo này kiêm marketplace (`.claude-plugin/marketplace.json`), plugin nằm ở `plugins/meatro-flow/`:

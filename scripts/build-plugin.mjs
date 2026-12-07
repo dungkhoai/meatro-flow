@@ -47,6 +47,9 @@ cp('sdk', 'sdk');
 cp('skill/meatro-flow', 'skills/meatro-flow');
 cp('plugin-src/skills', 'skills');
 for (const f of ['README.md', 'CONVENTIONS.md']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+// Ảnh trong README nằm ở docs/ của repo, không chép vào plugin: trỏ thẳng lên GitHub.
+const readme = path.join(OUT, 'README.md');
+fs.writeFileSync(readme, fs.readFileSync(readme, 'utf8').replaceAll('docs/images/', 'https://github.com/dungkhoai/meatro-flow/raw/main/docs/images/'));
 
 // Skill chính: trong plugin thì `mflow` đã có trên PATH.
 const skillFile = path.join(OUT, 'skills', 'meatro-flow', 'SKILL.md');
