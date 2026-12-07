@@ -1,0 +1,289 @@
+{
+  "id": "R-20261207-120302",
+  "label": "Build 1.4.1",
+  "trigger": "capture --all",
+  "device": null,
+  "git": {
+    "commit": "402d624",
+    "branch": "main",
+    "dirty": true
+  },
+  "startedAt": "2026-12-07T12:03:02.309Z",
+  "finishedAt": "2026-12-07T12:03:02.690Z",
+  "results": [
+    {
+      "screen": "login",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 32
+    },
+    {
+      "screen": "forgot_password",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 25
+    },
+    {
+      "screen": "home",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 20
+    },
+    {
+      "screen": "product_list",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 20
+    },
+    {
+      "screen": "product_detail",
+      "status": "changed",
+      "v": 2,
+      "from": 1,
+      "diff": {
+        "ratio": 0.18772,
+        "box": {
+          "x": 0.04444,
+          "y": 0.30694,
+          "w": 0.91111,
+          "h": 0.3
+        }
+      },
+      "ms": 37
+    },
+    {
+      "screen": "cart",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 21
+    },
+    {
+      "screen": "checkout",
+      "status": "same",
+      "v": 2,
+      "from": 2,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 23
+    },
+    {
+      "screen": "order_success",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 19
+    },
+    {
+      "screen": "profile",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 19
+    },
+    {
+      "screen": "order_history",
+      "status": "failed",
+      "error": "Maestro dừng giữa đường. Kẹt khi bấm menu_orders trên màn profile.",
+      "failure": {
+        "step": "tapOnElement: Tap on id: menu_orders",
+        "error": "Element not found: Id matching regex: menu_orders",
+        "stuckAt": {
+          "from": "profile",
+          "action": "menu_orders",
+          "to": "order_history",
+          "kind": "tap"
+        },
+        "shot": "R-20261207-120302/order_history/screenshot-failed.png",
+        "log": null
+      },
+      "path": "[chạy trước: login] Mở app → Trang chủ (home) → bấm \"Tài khoản\" [tab_profile] → Tài khoản (profile) → bấm \"Đơn hàng của tôi\" [menu_orders] → Lịch sử đơn hàng (order_history)",
+      "ms": 1
+    },
+    {
+      "screen": "order_detail",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "changedPixels": 0,
+        "box": null,
+        "sizeChanged": false,
+        "size": {
+          "a": [
+            360,
+            720
+          ],
+          "b": [
+            360,
+            720
+          ]
+        },
+        "regions": []
+      },
+      "ms": 17
+    },
+    {
+      "screen": "settings",
+      "status": "changed",
+      "v": 2,
+      "from": 1,
+      "diff": {
+        "ratio": 0.05667,
+        "box": {
+          "x": 0.04444,
+          "y": 0.41389,
+          "w": 0.91111,
+          "h": 0.06111
+        }
+      },
+      "ms": 137
+    }
+  ],
+  "counts": {
+    "total": 12,
+    "failed": 1,
+    "changed": 2,
+    "new": 0,
+    "same": 9
+  }
+}

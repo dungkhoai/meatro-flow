@@ -1,0 +1,1 @@
+[{"command":{"launchAppCommand":{"appId":"com.example.shop"}},"metadata":{"status":"COMPLETED"}},{"command":{"tapOnElement":{"selector":{"idRegex":"menu_orders"},"description":"Tap on id: menu_orders"}},"metadata":{"status":"FAILED","error":{"message":"Element not found: Id matching regex: menu_orders"}}}]

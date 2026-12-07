@@ -1,93 +1,293 @@
 {
   "login": {
     "file": "login.png",
-    "hash": "0be091c8a5b7057567b776403e29b99cd3d64a89",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "584bc8802fbad77b8d89e76c646b06cb91c9d97b",
+    "capturedAt": "2026-12-07T12:03:01.658Z",
+    "checkedAt": "2026-12-07T12:03:02.319Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "584bc8802fbad77b8d89e76c646b06cb91c9d97b",
+        "file": "versions/login/v001-584bc880.png",
+        "capturedAt": "2026-12-07T12:03:01.658Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "forgot_password": {
     "file": "forgot_password.png",
-    "hash": "4d19fd5c9bd73be99baaf8204beb2a612c49f583",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "b7fabc5d53bc18788054d307ba95f3f109611c1e",
+    "capturedAt": "2026-12-07T12:03:01.660Z",
+    "checkedAt": "2026-12-07T12:03:02.351Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "b7fabc5d53bc18788054d307ba95f3f109611c1e",
+        "file": "versions/forgot_password/v001-b7fabc5d.png",
+        "capturedAt": "2026-12-07T12:03:01.660Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "home": {
     "file": "home.png",
-    "hash": "80ff9c4bace837fcf500f68a37bc4909754a820d",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "bab907e4efb70685955db5ef4e8ff8ac5f98054b",
+    "capturedAt": "2026-12-07T12:03:01.662Z",
+    "checkedAt": "2026-12-07T12:03:02.375Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "bab907e4efb70685955db5ef4e8ff8ac5f98054b",
+        "file": "versions/home/v001-bab907e4.png",
+        "capturedAt": "2026-12-07T12:03:01.662Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "product_list": {
     "file": "product_list.png",
-    "hash": "9be6414546595c58b601eb77f0f954490ec672d4",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "ddc4a672a8fd48f4c1624ff33ba7b4518d31b54a",
+    "capturedAt": "2026-12-07T12:03:01.664Z",
+    "checkedAt": "2026-12-07T12:03:02.396Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "ddc4a672a8fd48f4c1624ff33ba7b4518d31b54a",
+        "file": "versions/product_list/v001-ddc4a672.png",
+        "capturedAt": "2026-12-07T12:03:01.664Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "product_detail": {
     "file": "product_detail.png",
-    "hash": "5d0f212b3ab236271094a90243ae7fe6491b06a2",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
-    "changed": false,
-    "history": []
+    "hash": "557d8b0bea4da009e9a09c69016edfb1607fa19b",
+    "capturedAt": "2026-12-07T12:03:02.416Z",
+    "checkedAt": "2026-12-07T12:03:02.416Z",
+    "changed": true,
+    "v": 2,
+    "run": "R-20261207-120302",
+    "versions": [
+      {
+        "v": 2,
+        "hash": "557d8b0bea4da009e9a09c69016edfb1607fa19b",
+        "file": "versions/product_detail/v002-557d8b0b.png",
+        "capturedAt": "2026-12-07T12:03:02.416Z",
+        "run": "R-20261207-120302",
+        "commit": "402d624",
+        "diff": {
+          "ratio": 0.18772,
+          "box": {
+            "x": 0.04444,
+            "y": 0.30694,
+            "w": 0.91111,
+            "h": 0.3
+          }
+        }
+      },
+      {
+        "v": 1,
+        "hash": "05c8ce4253f710e1741f40548dee5750b41bb062",
+        "file": "versions/product_detail/v001-05c8ce42.png",
+        "capturedAt": "2026-12-07T12:03:01.666Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "cart": {
     "file": "cart.png",
-    "hash": "1c81a92206786bcac43f8b94c9500ab969bbf94b",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "7adb39e7a733dcbc622607c2750e91e622330cc9",
+    "capturedAt": "2026-12-07T12:03:01.668Z",
+    "checkedAt": "2026-12-07T12:03:02.452Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "7adb39e7a733dcbc622607c2750e91e622330cc9",
+        "file": "versions/cart/v001-7adb39e7.png",
+        "capturedAt": "2026-12-07T12:03:01.668Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "checkout": {
     "file": "checkout.png",
-    "hash": "2e1e5397f9adc1fef3e09444a3c1db4ab7e817ce",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "fb5298cc2b9f57bb7c6b4632dbafdc57894da417",
+    "capturedAt": "2026-12-07T12:03:01.980Z",
+    "checkedAt": "2026-12-07T12:03:02.473Z",
     "changed": false,
-    "history": []
+    "v": 2,
+    "run": "R-20261207-120301-2",
+    "versions": [
+      {
+        "v": 2,
+        "hash": "fb5298cc2b9f57bb7c6b4632dbafdc57894da417",
+        "file": "versions/checkout/v002-fb5298cc.png",
+        "capturedAt": "2026-12-07T12:03:01.980Z",
+        "run": "R-20261207-120301-2",
+        "commit": "402d624",
+        "diff": {
+          "ratio": 0.06847,
+          "box": {
+            "x": 0.04444,
+            "y": 0.41389,
+            "w": 0.91111,
+            "h": 0.07222
+          }
+        }
+      },
+      {
+        "v": 1,
+        "hash": "60ee507ccccd1ab9e0f2ae614383c4e8432c6a1f",
+        "file": "versions/checkout/v001-60ee507c.png",
+        "capturedAt": "2026-12-07T12:03:01.669Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "order_success": {
     "file": "order_success.png",
-    "hash": "56641b4e284cf1cfe88826a74fe7929b220f5fa0",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "d4c8c1d219a7bf7c435f3d3d0727e9ec363bcc43",
+    "capturedAt": "2026-12-07T12:03:01.671Z",
+    "checkedAt": "2026-12-07T12:03:02.496Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "d4c8c1d219a7bf7c435f3d3d0727e9ec363bcc43",
+        "file": "versions/order_success/v001-d4c8c1d2.png",
+        "capturedAt": "2026-12-07T12:03:01.671Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "profile": {
     "file": "profile.png",
-    "hash": "254840b1578f4038404045bda2fbf8339235b634",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "3deb8625210ce7c61d970090ae5b10ee6608f231",
+    "capturedAt": "2026-12-07T12:03:01.673Z",
+    "checkedAt": "2026-12-07T12:03:02.515Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "3deb8625210ce7c61d970090ae5b10ee6608f231",
+        "file": "versions/profile/v001-3deb8625.png",
+        "capturedAt": "2026-12-07T12:03:01.673Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "order_history": {
     "file": "order_history.png",
-    "hash": "d1553b281186bb7990ca420eecc3fddd8143ea1d",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "3524600bcc6ca0797fb661d986f016433b47afe2",
+    "capturedAt": "2026-12-07T12:03:01.675Z",
+    "checkedAt": "2026-12-07T12:03:01.675Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "3524600bcc6ca0797fb661d986f016433b47afe2",
+        "file": "versions/order_history/v001-3524600b.png",
+        "capturedAt": "2026-12-07T12:03:01.675Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "order_detail": {
     "file": "order_detail.png",
-    "hash": "2a099afb64491ba5e0cbc283494470b317d1c7e6",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "hash": "3fc6b52772ad5765a4afdc7834f2b74f820fe02d",
+    "capturedAt": "2026-12-07T12:03:01.677Z",
+    "checkedAt": "2026-12-07T12:03:02.536Z",
     "changed": false,
-    "history": []
+    "v": 1,
+    "run": "R-20261207-120301",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "3fc6b52772ad5765a4afdc7834f2b74f820fe02d",
+        "file": "versions/order_detail/v001-3fc6b527.png",
+        "capturedAt": "2026-12-07T12:03:01.677Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   },
   "settings": {
     "file": "settings.png",
-    "hash": "715ad5ae06a8175e9f6fac1ab044851824653315",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
-    "changed": false,
-    "history": []
-  },
-  "promo_legacy": {
-    "file": "promo_legacy.png",
-    "hash": "6a9d9d025ac851215b17763423dbd1430ce5d29c",
-    "capturedAt": "2026-12-07T10:30:00.000Z",
-    "changed": false,
-    "history": []
+    "hash": "dd5dee4c667ecb06a6625597b2be65cff66c7c22",
+    "capturedAt": "2026-12-07T12:03:02.553Z",
+    "checkedAt": "2026-12-07T12:03:02.553Z",
+    "changed": true,
+    "v": 2,
+    "run": "R-20261207-120302",
+    "versions": [
+      {
+        "v": 2,
+        "hash": "dd5dee4c667ecb06a6625597b2be65cff66c7c22",
+        "file": "versions/settings/v002-dd5dee4c.png",
+        "capturedAt": "2026-12-07T12:03:02.553Z",
+        "run": "R-20261207-120302",
+        "commit": "402d624",
+        "diff": {
+          "ratio": 0.05667,
+          "box": {
+            "x": 0.04444,
+            "y": 0.41389,
+            "w": 0.91111,
+            "h": 0.06111
+          }
+        }
+      },
+      {
+        "v": 1,
+        "hash": "f056626f81820d4c12d90bf87668f10de276e2f5",
+        "file": "versions/settings/v001-f056626f.png",
+        "capturedAt": "2026-12-07T12:03:01.678Z",
+        "run": "R-20261207-120301",
+        "commit": "402d624",
+        "diff": null
+      }
+    ]
   }
 }

@@ -1,0 +1,126 @@
+{
+  "id": "R-20261207-120301",
+  "label": "Build 1.4.0",
+  "trigger": "capture --all",
+  "device": null,
+  "git": {
+    "commit": "402d624",
+    "branch": "main",
+    "dirty": true
+  },
+  "startedAt": "2026-12-07T12:03:01.642Z",
+  "finishedAt": "2026-12-07T12:03:01.679Z",
+  "results": [
+    {
+      "screen": "login",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 6
+    },
+    {
+      "screen": "forgot_password",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "home",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "product_list",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "product_detail",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "cart",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 1
+    },
+    {
+      "screen": "checkout",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "order_success",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "profile",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 1
+    },
+    {
+      "screen": "order_history",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 2
+    },
+    {
+      "screen": "order_detail",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 1
+    },
+    {
+      "screen": "settings",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 1
+    },
+    {
+      "screen": "promo_legacy",
+      "status": "failed",
+      "error": "Màn \"promo_legacy\" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.",
+      "failure": null,
+      "path": null,
+      "ms": 0
+    }
+  ],
+  "counts": {
+    "total": 13,
+    "failed": 1,
+    "changed": 0,
+    "new": 12,
+    "same": 0
+  }
+}

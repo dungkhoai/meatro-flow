@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { PNG } from 'pngjs';
-import { readSnapshots, saveNotes, screenTag } from './project.mjs';
+import { saveNotes, screenTag } from './project.mjs';
+import { readShots, versionPath } from './versions.mjs';
 import { findPath, pathToText } from './path.mjs';
 
 const OPEN = ['open', 'in_progress'];
@@ -95,11 +96,16 @@ export function taskContext(project, id) {
   code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${screen.id}")` })));
 
   // Ảnh.
-  const snap = readSnapshots(project)[screen.id];
+  const snap = readShots(project)[screen.id];
   const shotFile = snap ? path.join(project.shotsDir, snap.file) : null;
   let images = null;
   if (shotFile && fs.existsSync(shotFile)) {
-    images = { screenshot: shotFile, capturedAt: snap.capturedAt };
+    images = { screenshot: shotFile, capturedAt: snap.capturedAt, version: snap.v };
+    // Ảnh lúc báo task (nếu màn đã được chụp lại sau đó): để so trước/sau.
+    const reported = note.shot ? snap.versions.find((x) => x.hash.startsWith(note.shot)) : null;
+    if (reported && reported.v !== snap.v && fs.existsSync(versionPath(project, reported))) {
+      images.reported = { version: reported.v, file: versionPath(project, reported), compare: `mflow diff ${screen.id} v${reported.v} v${snap.v}` };
+    }
     if (note.region) {
       Object.assign(images, renderImages(shotFile, note.region, path.join(project.generatedDir, 'tasks', note.id)));
       images.regionOnOldShot = Boolean(note.shot && snap.hash && !snap.hash.startsWith(note.shot));
@@ -160,6 +166,7 @@ export function taskToMarkdown(ctx, root) {
       L.push(`- Toàn màn có khung đỏ: \`${rel(images.annotated)}\``);
       L.push(`- Vùng: x=${images.pixels.x}, y=${images.pixels.y}, rộng ${images.pixels.w}, cao ${images.pixels.h} px trên ảnh ${images.size.width}×${images.size.height}`);
       if (images.regionOnOldShot) L.push('- Lưu ý: vùng được khoanh trên ảnh cũ; màn đã được chụp lại sau đó, vị trí có thể lệch.');
+      if (images.reported) L.push(`- Ảnh lúc báo (v${images.reported.version}): \`${rel(images.reported.file)}\`, so với bản hiện tại: \`${images.reported.compare}\``);
     } else {
       L.push(`- Ảnh màn hình: \`${rel(images.screenshot)}\` (task không khoanh vùng)`);
     }

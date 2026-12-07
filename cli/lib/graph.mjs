@@ -1,20 +1,63 @@
 // Gộp screens.yaml + ảnh + ghi chú + cảnh báo thành một JSON cho web viewer.
+import fs from 'node:fs';
+import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describePath, findPath } from './path.mjs';
-import { readSnapshots } from './project.mjs';
+import { listRuns, readShots } from './versions.mjs';
 import { validate } from './validate.mjs';
 
+/**
+ * Màn cần chụp lại và lý do: chưa có ảnh, lượt trước lỗi, file code sửa sau lần chụp gần nhất,
+ * dev báo đã sửa task sau lần chụp. Màn không có đường vào thì không tính (không chụp được).
+ */
+export function staleScreens(project, shots = readShots(project), runs = listRuns(project, 20)) {
+  const last = {};
+  for (const r of runs) for (const x of r.results) if (!last[x.screen]) last[x.screen] = x;
+  const out = {};
+  for (const s of Object.values(project.screens)) {
+    if (!findPath(project, s.id)) continue;
+    const e = shots[s.id];
+    const reasons = [];
+    if (!e) reasons.push('chưa có ảnh');
+    if (last[s.id]?.status === 'failed') reasons.push('lượt trước lỗi');
+    if (e) {
+      const since = new Date(e.checkedAt ?? e.capturedAt).getTime();
+      const edited = s.files.filter((f) => {
+        try { return fs.statSync(path.resolve(project.root, f)).mtimeMs > since; } catch { return false; }
+      });
+      if (edited.length) reasons.push(`sửa code: ${edited.map((f) => path.basename(f)).join(', ')}`);
+      const fixed = project.notes.filter((n) => n.screen === s.id && n.resolution && n.status === 'review' && new Date(n.updated ?? 0).getTime() > since);
+      if (fixed.length) reasons.push(`dev báo đã sửa ${fixed.map((n) => n.id).join(', ')}`);
+    }
+    if (reasons.length) out[s.id] = reasons;
+  }
+  return out;
+}
+
+const shotUrl = (file, hash) => `/shots/${file.split('/').map(encodeURIComponent).join('/')}?v=${hash.slice(0, 8)}`;
+
 export function buildGraph(project) {
-  const snapshots = readSnapshots(project);
+  const shots = readShots(project);
   const issues = validate(project, { code: true });
+  const runs = listRuns(project, 50);
+  // Kết quả gần nhất của mỗi màn (lượt chạy mới nhất có màn đó).
+  const last = {};
+  for (const r of runs) for (const x of r.results) if (!last[x.screen]) last[x.screen] = { run: r.id, at: r.startedAt, ...x };
+  const stale = staleScreens(project, shots, runs);
+
   const screens = Object.values(project.screens).map((s) => {
     const p = findPath(project, s.id);
-    const snap = snapshots[s.id];
+    const e = shots[s.id];
     return {
       ...s,
       path: p ? describePath(project, p) : null,
-      shot: snap
-        ? { url: `/shots/${encodeURIComponent(snap.file)}?v=${snap.hash.slice(0, 8)}`, capturedAt: snap.capturedAt, changed: snap.changed, history: snap.history ?? [] }
+      lastResult: last[s.id] ?? null,
+      stale: stale[s.id] ?? null,
+      shot: e
+        ? {
+          url: shotUrl(e.file, e.hash), capturedAt: e.capturedAt, checkedAt: e.checkedAt, changed: e.changed, v: e.v, run: e.run,
+          versions: e.versions.map((x) => ({ v: x.v, hash: x.hash.slice(0, 8), url: shotUrl(x.file, x.hash), capturedAt: x.capturedAt, run: x.run, commit: x.commit, diff: x.diff })),
+        }
         : null,
     };
   });
@@ -24,6 +67,7 @@ export function buildGraph(project) {
     screens,
     notes: project.notes,
     issues,
+    runs: runs.map(({ results, ...r }) => r),
   };
 }
 

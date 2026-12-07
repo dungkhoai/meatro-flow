@@ -4,6 +4,7 @@ import {
   getBezierPath, getSmoothStepPath,
 } from '@xyflow/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
+import { captureState } from './JobsUI.jsx';
 import { OPEN } from './util.js';
 
 const NODE_W = 180, NODE_H = 368; // khớp với .card trong style.css
@@ -129,10 +130,12 @@ const ScreenNode = memo(({ data }) => {
         {s.shot ? <img src={s.shot.url} alt={`Ảnh màn ${s.name}`} loading="lazy" draggable="false" />
           : <div className="ph"><b>{s.name}</b>Chưa có ảnh</div>}
       </div>
-      {s.shot?.changed && <span className="badge-changed">ảnh mới</span>}
+      {data.cap ? <span className="badge-changed capturing">{data.cap === 'now' ? 'đang chụp…' : 'chờ chụp'}</span>
+        : s.lastResult?.status === 'failed' ? <span className="badge-changed failed" title={s.lastResult.error}>lỗi đường đi</span>
+        : s.shot?.changed && <span className="badge-changed">ảnh mới v{s.shot.v}</span>}
       {openNotes > 0 && <span className="badge-notes" title={`${openNotes} task mở`}>{openNotes}</span>}
       <div className="card-name" title={s.name}>{s.name}</div>
-      <div className="card-id mono">{s.id}{orphan && <span className="orphan-tag"> · không có đường vào</span>}</div>
+      <div className="card-id mono">{s.id}{s.shot && s.shot.v > 1 && <span className="vtag-sm"> · v{s.shot.v}</span>}{orphan && <span className="orphan-tag"> · không có đường vào</span>}</div>
     </div>
   );
 });
@@ -264,7 +267,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       height: NODE_H,
       draggable: false,
       selectable: false,
-      data: { screen: s, openNotes: openCount[s.id] ?? 0, dim: !matches(s) || Boolean(focus && !focus.screens.has(s.id) && !focus.near.has(s.id)), selected: selected === s.id, orphan: !reachable.has(s.id), slots: lay.slotsOf[s.id] ?? 0 },
+      data: { screen: s, openNotes: openCount[s.id] ?? 0, dim: !matches(s) || Boolean(focus && !focus.screens.has(s.id) && !focus.near.has(s.id)), selected: selected === s.id, orphan: !reachable.has(s.id), slots: lay.slotsOf[s.id] ?? 0, cap: captureState(graph, s.id) },
     }));
   }, [lay, graph, openCount, matches, selected, reachable, focus]);
 

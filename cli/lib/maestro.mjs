@@ -1,19 +1,12 @@
-// Chạy Maestro: mở app tới một màn hình (open) hoặc tới đó rồi chụp ảnh (capture).
+// Chạy Maestro: mở app tới một màn hình (open) hoặc chụp lại nhiều màn trong một lượt (capture).
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { buildFlow, findPath, pathToText } from './path.mjs';
-import { readSnapshots, saveNotes, writeSnapshots } from './project.mjs';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { buildFlow, findPath, pathToText, planFlows } from './path.mjs';
+import { saveNotes, writeSnapshots } from './project.mjs';
+import { diffVersions, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
 
-function runMaestro(flowFile, { device, stdoutToStderr } = {}) {
-  const args = [...(device ? ['--device', device] : []), 'test', flowFile];
-  const res = spawnSync('maestro', args, { stdio: stdoutToStderr ? ['inherit', 2, 2] : 'inherit' });
-  if (res.error?.code === 'ENOENT') {
-    throw new Error('Không tìm thấy lệnh "maestro". Cài theo https://maestro.dev rồi thử lại.');
-  }
-  return res.status === 0;
-}
+const NO_MAESTRO = 'Không tìm thấy lệnh "maestro". Cài theo https://maestro.dev rồi thử lại.';
 
 function writeFlow(project, id, suffix, content) {
   const dir = path.join(project.generatedDir, 'paths');
@@ -23,79 +16,238 @@ function writeFlow(project, id, suffix, content) {
   return file;
 }
 
-function resolvePath(project, id) {
+export function openScreen(project, id, opts = {}) {
   const p = findPath(project, id);
   if (!p) throw new Error(`Màn "${id}" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.`);
-  return p;
-}
-
-export function openScreen(project, id, opts = {}) {
-  const p = resolvePath(project, id);
   console.log(`→ ${pathToText(project, p)}`);
   const file = writeFlow(project, id, 'open', buildFlow(project, p));
-  if (!runMaestro(file, opts)) throw new Error(`Không tới được màn "${id}". Xem log Maestro ở trên: step lỗi là chuyển màn bị hỏng.`);
+  const args = [...(opts.device ? ['--device', opts.device] : []), 'test', file];
+  const res = spawnSync('maestro', args, { stdio: 'inherit' });
+  if (res.error?.code === 'ENOENT') throw new Error(NO_MAESTRO);
+  if (res.status !== 0) throw new Error(`Không tới được màn "${id}". Xem log Maestro ở trên: step lỗi là chuyển màn bị hỏng.`);
   console.log(`✓ App đang ở màn ${id}.`);
 }
 
-const sha1 = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
-const stamp = () => new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
+/** Thiết bị đang kết nối: Android qua adb, iOS simulator đang bật. */
+export function detectDevices(platform) {
+  try {
+    if (platform === 'ios') {
+      const data = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { encoding: 'utf8' }));
+      return Object.values(data.devices).flat().map((d) => d.udid);
+    }
+    return execFileSync('adb', ['devices'], { encoding: 'utf8' }).split('\n').slice(1)
+      .map((l) => l.trim().split(/\s+/)).filter((x) => x[1] === 'device').map((x) => x[0]);
+  } catch {
+    return [];
+  }
+}
 
-/** Chụp lại các màn hình. Trả về [{id, ok, changed, error}]. */
-export function capture(project, ids, opts = {}) {
-  const results = [];
-  const snapshots = readSnapshots(project);
-  const historyDir = path.join(project.shotsDir, 'history');
-  fs.mkdirSync(historyDir, { recursive: true });
+/**
+ * Chạy một nhóm flow trong MỘT lần gọi Maestro (khởi động Maestro + driver chỉ một lần).
+ * Trả về Promise<boolean> (true nếu mọi flow qua). `signal` để hủy.
+ */
+function maestroRunner(files, { device, headless, outputDir, onLog, signal }) {
+  return new Promise((resolve, reject) => {
+    const args = [...(device ? ['--device', device] : []), 'test', ...(headless ? ['--headless'] : []), '--test-output-dir', outputDir, ...files];
+    const child = spawn('maestro', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const onAbort = () => child.kill('SIGTERM');
+    signal?.addEventListener('abort', onAbort, { once: true });
+    let buf = '';
+    const feed = (d) => {
+      buf += d;
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop();
+      for (const l of lines) if (l.trim()) onLog?.(l);
+    };
+    child.stdout.on('data', feed);
+    child.stderr.on('data', feed);
+    child.on('error', (e) => reject(e.code === 'ENOENT' ? new Error(NO_MAESTRO) : e));
+    child.on('close', (code) => {
+      signal?.removeEventListener('abort', onAbort);
+      if (buf.trim()) onLog?.(buf);
+      resolve(code === 0);
+    });
+  });
+}
+
+/** Chia flow cho các làn chạy (thiết bị/worker): flow lâu nhất trước, vào làn đang rảnh nhất. */
+function assignLanes(flows, laneCount) {
+  const lanes = Array.from({ length: laneCount }, () => ({ flows: [], cost: 0 }));
+  for (const f of [...flows].sort((a, b) => b.cost - a.cost)) {
+    const lane = lanes.reduce((m, l) => (l.cost < m.cost ? l : m));
+    lane.flows.push(f);
+    lane.cost += f.cost;
+  }
+  return lanes.filter((l) => l.flows.length);
+}
+
+function runShell(cmd, cwd, onLog, signal) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const onAbort = () => child.kill('SIGTERM');
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const feed = (d) => String(d).split(/\r?\n/).filter((l) => l.trim()).forEach((l) => onLog?.(l));
+    child.stdout.on('data', feed);
+    child.stderr.on('data', feed);
+    child.on('error', (e) => { onLog?.(e.message); resolve(false); });
+    child.on('close', (code) => { signal?.removeEventListener('abort', onAbort); resolve(code === 0); });
+  });
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Chụp lại các màn trong một lượt chạy.
+ *
+ * Nhanh nhất có thể trên một máy:
+ *  - gộp màn dọc đường vào một flow (planFlows): 1 lần mở app chụp được nhiều màn;
+ *  - mọi flow của một làn chạy trong một lần gọi Maestro;
+ *  - ảnh được ghi ngay khi chụp xong (không chờ cả lượt), báo tiến độ qua onProgress.
+ * Nhiều thiết bị (opts.devices) hoặc web (opts.workers, headless): các làn chạy song song.
+ *
+ * opts: { label, trigger, devices: [id], workers, build, runner, onLog(line, lane), onProgress(run), signal }
+ * Trả về run (xem versions.mjs).
+ */
+export async function capture(project, ids, opts = {}) {
+  const run = startRun(project, { trigger: opts.trigger, label: opts.label, device: opts.devices?.join(',') ?? null });
+  const shots = readShots(project);
+  fs.mkdirSync(project.shotsDir, { recursive: true });
+  const log = opts.onLog ?? (() => {});
+  const progress = () => opts.onProgress?.(run);
   let notesTouched = false;
+  const { flows, skipped } = planFlows(project, ids);
+  run.plan = { screens: [...new Set(ids)].length, flows: flows.length };
+  run.pending = flows.flatMap((f) => f.screens);
+  for (const s of skipped) run.results.push({ screen: s.screen, status: 'failed', error: s.error, ms: 0 });
 
-  for (const id of ids) {
-    try {
-      const p = resolvePath(project, id);
-      console.log(`\n=== ${id}: ${pathToText(project, p)}`);
-      const tmp = path.join(project.shotsDir, `.tmp-${id}`);
-      for (const f of [tmp, `${tmp}.png`]) fs.rmSync(f, { force: true });
-      const file = writeFlow(project, id, 'capture', buildFlow(project, p, { screenshot: tmp }));
-      if (!runMaestro(file, opts)) throw new Error('Maestro dừng giữa đường. Step lỗi là chuyển màn bị hỏng.');
+  // Ước lượng thời gian mỗi flow: theo lần chạy trước của màn đích, hoặc theo số bước.
+  for (const f of flows) f.cost = (shots[f.target] && opts.lastMs?.[f.target]) || 4000 + 2500 * (f.path.hops.length + f.screens.length);
 
-      const shot = [`${tmp}.png`, tmp].find((f) => fs.existsSync(f));
-      if (!shot) throw new Error('Maestro chạy xong nhưng không thấy file ảnh.');
+  const web = project.app.platform === 'web';
+  const laneDevices = opts.devices?.length ? opts.devices : [null];
+  const laneCount = web ? Math.max(1, Math.min(opts.workers ?? 4, flows.length)) : laneDevices.length;
+  const lanes = assignLanes(flows, laneCount);
+  log(`Lượt ${run.id}: ${run.plan.screens} màn → ${flows.length} flow, ${lanes.length} làn chạy${run.git ? ` · ${run.git.branch}@${run.git.commit}${run.git.dirty ? '*' : ''}` : ''}`);
+  progress();
 
-      const finalFile = path.join(project.shotsDir, `${id}.png`);
-      const hash = sha1(shot);
-      const prev = snapshots[id];
-      const changed = !prev || prev.hash !== hash || !fs.existsSync(finalFile);
-      const capturedAt = new Date().toISOString();
+  const finish = () => {
+    run.pending = [];
+    run.current = [];
+    run.finishedAt = new Date().toISOString();
+    try { fs.rmdirSync(path.dirname(runArtifactsDir(project, run, '_'))); } catch { /* còn output của màn lỗi */ }
+    saveRun(project, run);
+    if (notesTouched) saveNotes(project, project.notes);
+    progress();
+    return run;
+  };
 
-      if (!changed) {
-        fs.rmSync(shot);
-        snapshots[id] = { ...prev, checkedAt: capturedAt, changed: false };
-      } else {
-        const history = prev?.history ?? [];
-        if (prev && fs.existsSync(finalFile)) {
-          const old = `history/${id}-${stamp()}.png`;
-          fs.renameSync(finalFile, path.join(project.shotsDir, old));
-          history.unshift({ file: old, hash: prev.hash, capturedAt: prev.capturedAt });
-        }
-        fs.renameSync(shot, finalFile);
-        snapshots[id] = { file: `${id}.png`, hash, capturedAt, changed: Boolean(prev), history: history.slice(0, 20) };
-
-        // Task đang mở của màn này chuyển sang "chờ kiểm tra" vì đã có ảnh mới.
-        for (const n of project.notes) {
-          if (n.screen === id && (n.status === 'open' || n.status === 'in_progress')) {
-            n.status = 'review';
-            n.updated = capturedAt.slice(0, 19) + 'Z';
-            notesTouched = true;
-          }
-        }
-      }
-      writeSnapshots(project, snapshots);
-      console.log(changed ? (prev ? '✓ Ảnh đã thay đổi so với lần trước.' : '✓ Ảnh đầu tiên của màn này.') : '✓ Ảnh không đổi.');
-      results.push({ id, ok: true, changed });
-    } catch (e) {
-      console.error(`✗ ${id}: ${e.message}`);
-      results.push({ id, ok: false, error: e.message });
+  if (opts.build && project.app.build && flows.length) {
+    log(`Build & cài app: ${project.app.build}`);
+    run.current = ['build'];
+    progress();
+    const ok = await runShell(project.app.build, project.root, (l) => log(l, 'build'), opts.signal);
+    if (!ok) {
+      for (const f of flows) for (const s of f.screens) run.results.push({ screen: s, status: 'failed', error: opts.signal?.aborted ? 'Đã hủy.' : `Build lỗi: ${project.app.build}`, ms: 0 });
+      return finish();
     }
   }
-  if (notesTouched) saveNotes(project, project.notes);
-  return results;
+
+  const t0 = Date.now();
+  const record = (screen, file, flow) => {
+    const at = new Date().toISOString();
+    const rec = recordShot(project, shots, screen, file, { run: run.id, commit: run.git?.commit ?? null, at });
+    writeSnapshots(project, shots);
+    if (rec.status === 'changed') {
+      // Task đang mở của màn này chuyển sang "chờ kiểm tra" vì đã có ảnh mới.
+      for (const n of project.notes) {
+        if (n.screen === screen && (n.status === 'open' || n.status === 'in_progress')) {
+          const rd = n.region ? diffVersions(project, screen, `v${rec.from}`, `v${rec.v}`, { image: false, regions: [n.region] }).regions?.[0] ?? null : null;
+          n.status = 'review';
+          n.updated = at.slice(0, 19) + 'Z';
+          n.review = { run: run.id, from: rec.from, to: rec.v, ...(rd !== null ? { regionChanged: rd > 0.002 } : {}) };
+          notesTouched = true;
+        }
+      }
+    }
+    const pct = rec.diff ? ` (${(rec.diff.ratio * 100).toFixed(2)}% pixel khác)` : '';
+    log({ new: `✓ ${screen}: ảnh đầu tiên (v1)`, changed: `✓ ${screen}: v${rec.from} → v${rec.v}${pct}`, same: `✓ ${screen}: không đổi (v${rec.v})` }[rec.status]);
+    run.results.push({ screen, status: rec.status, v: rec.v, from: rec.from, diff: rec.diff, ms: Date.now() - t0, flow: flow.target });
+    run.pending = run.pending.filter((x) => x !== screen);
+    progress();
+  };
+
+  await Promise.all(lanes.map(async (lane, k) => {
+    const device = web ? null : laneDevices[k];
+    const tag = device ?? (web ? `web-${k + 1}` : 'máy');
+    const out = path.join(path.dirname(runArtifactsDir(project, run, '_')), `lane-${k + 1}`);
+    fs.mkdirSync(out, { recursive: true });
+    const tmpOf = (f, s) => path.join(project.shotsDir, `.tmp-${run.id}-${f.target}-${s}`);
+    const files = lane.flows.map((f) => {
+      for (const s of f.screens) for (const x of [tmpOf(f, s), `${tmpOf(f, s)}.png`]) fs.rmSync(x, { force: true });
+      const shotsAt = Object.fromEntries(f.screens.map((s) => [s, tmpOf(f, s)]));
+      return writeFlow(project, f.target, 'capture', buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}` }));
+    });
+    const done = new Set();
+    // Ảnh nào chụp xong thì ghi luôn (chờ file đứng yên ~0.3s để chắc Maestro đã ghi xong).
+    const sweep = (final = false) => {
+      for (const f of lane.flows) for (const s of f.screens) {
+        const key = `${f.target}/${s}`;
+        if (done.has(key)) continue;
+        const file = [`${tmpOf(f, s)}.png`, tmpOf(f, s)].find((x) => fs.existsSync(x));
+        if (!file) continue;
+        const st = fs.statSync(file);
+        if (!final && (st.size === 0 || Date.now() - st.mtimeMs < 300)) continue;
+        try { record(s, file, f); done.add(key); } catch (e) { if (final) { log(`✗ ${s}: ${e.message}`); done.add(key); } }
+      }
+    };
+    // Flow đang chạy của làn: theo log Maestro (tên flow mflow-<màn>) hoặc flow đầu tiên còn màn chưa chụp.
+    let active = null;
+    const pendingOf = (f) => f.screens.filter((x) => !done.has(`${f.target}/${x}`));
+    const updateCurrent = () => {
+      if (!active || !pendingOf(active).length) active = lane.flows.find((f) => pendingOf(f).length) ?? null;
+      lane.current = active ? pendingOf(active) : [];
+      run.current = lanes.flatMap((l) => l.current ?? []);
+    };
+    const laneLog = (l) => {
+      const hit = lane.flows.find((f) => l.includes(`mflow-${f.target}`) && pendingOf(f).length);
+      if (hit && hit !== active) { active = hit; updateCurrent(); progress(); }
+      log(l, lanes.length > 1 ? tag : undefined);
+    };
+    updateCurrent();
+    const timer = setInterval(() => { sweep(false); updateCurrent(); }, 400);
+    let ok = false;
+    try {
+      const runner = opts.runner ?? maestroRunner;
+      ok = await runner(files, { device, headless: web, outputDir: out, onLog: laneLog, signal: opts.signal }, { flows: lane.flows, shotsAt: (f, s) => tmpOf(f, s) });
+    } catch (e) {
+      log(`✗ ${tag}: ${e.message}`);
+    } finally {
+      clearInterval(timer);
+    }
+    await sleep(opts.runner ? 0 : 300);
+    sweep(true);
+    // Màn không có ảnh = flow dừng trước khi tới đó.
+    for (const f of lane.flows) {
+      const missing = f.screens.filter((s) => !done.has(`${f.target}/${s}`));
+      if (!missing.length) continue;
+      const failure = opts.signal?.aborted ? null : readFailure(project, out, f.path, { match: f.target });
+      const where = failure?.stuckAt
+        ? (failure.stuckAt.kind === 'tap' ? ` Kẹt khi bấm ${failure.stuckAt.action} trên màn ${failure.stuckAt.from}.`
+          : ` Không thấy màn ${failure.stuckAt.to}${failure.stuckAt.action ? ` sau khi bấm ${failure.stuckAt.action}` : ''}.`)
+        : '';
+      for (const s of missing) {
+        const error = opts.signal?.aborted ? 'Đã hủy.' : `Maestro dừng giữa đường.${where}`;
+        log(`✗ ${s}: ${error}`);
+        run.results.push({ screen: s, status: 'failed', error, failure, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target });
+      }
+      run.pending = run.pending.filter((x) => !missing.includes(x));
+    }
+    lane.current = [];
+    run.current = lanes.flatMap((l) => l.current ?? []);
+    if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) fs.rmSync(out, { recursive: true, force: true });
+    progress();
+  }));
+
+  if (opts.signal?.aborted) run.cancelled = true;
+  return finish();
 }

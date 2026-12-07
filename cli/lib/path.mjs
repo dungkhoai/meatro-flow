@@ -82,31 +82,77 @@ export function pathToText(project, p) {
   return d.requires.length ? `[chạy trước: ${d.requires.join(', ')}] ${text}` : text;
 }
 
-/** Sinh nội dung file flow Maestro. `screenshot` = đường dẫn ảnh (không đuôi .png) hoặc null. */
-export function buildFlow(project, p, { screenshot = null } = {}) {
+/**
+ * Sinh nội dung file flow Maestro.
+ * - screenshot: đường dẫn ảnh (không đuôi .png) chụp ở màn cuối, hoặc null.
+ * - shots: { <màn>: đường dẫn } chụp thêm ở các màn dọc đường (gộp nhiều màn vào một flow).
+ */
+export function buildFlow(project, p, { screenshot = null, shots = {}, name = null } = {}) {
   const { screens, app, subflows } = project;
-  if (!app.id) throw new Error('Thiếu app.id trong screens.yaml.');
+  const web = app.platform === 'web';
+  if (!web && !app.id) throw new Error('Thiếu app.id trong screens.yaml.');
+  if (web && !app.url) throw new Error('App web cần app.url trong screens.yaml.');
+
+  const target = screensOnPath(p).at(-1);
+  const at = { ...shots, ...(screenshot ? { [target]: screenshot } : {}) };
+  const snap = (id) => (at[id] ? [{ takeScreenshot: at[id] }] : []);
 
   const steps = [];
   steps.push(app.clearState ? { launchApp: { clearState: true } } : 'launchApp');
-  for (const name of requiresOnPath(project, p)) {
-    const sf = subflows[name];
-    if (!sf?.file) throw new Error(`Màn hình cần subflow "${name}" nhưng subflows.${name} chưa được khai báo.`);
+  for (const sub of requiresOnPath(project, p)) {
+    const sf = subflows[sub];
+    if (!sf?.file) throw new Error(`Màn hình cần subflow "${sub}" nhưng subflows.${sub} chưa được khai báo.`);
     steps.push({ runFlow: path.resolve(project.mflowDir, sf.file) });
   }
   if (p.start.kind === 'deeplink') steps.push({ openLink: screens[p.start.screen].deepLink });
-  steps.push({ assertVisible: { id: screenTag(p.start.screen) } });
+  steps.push({ assertVisible: { id: screenTag(p.start.screen) } }, ...snap(p.start.screen));
   for (const h of p.hops) {
     if (h.action.steps) steps.push(...h.action.steps);
     else steps.push({ tapOn: { id: h.action.id } });
-    steps.push({ assertVisible: { id: screenTag(h.to) } });
+    steps.push({ assertVisible: { id: screenTag(h.to) } }, ...snap(h.to));
   }
-  if (screenshot) steps.push({ takeScreenshot: screenshot });
 
-  const target = screensOnPath(p).at(-1);
+  const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...(name ? [`name: ${name}`] : [])].join('\n');
   return (
     `# Sinh tự động bởi mflow cho màn "${target}". Không sửa tay: sửa .mflow/screens.yaml rồi chạy lại.\n` +
-    `appId: ${app.id}\n---\n` +
+    `${head}\n---\n` +
     YAML.stringify(steps)
   );
+}
+
+const pathKey = (p) => [p.start.kind, p.start.screen, ...p.hops.map((h) => `${h.action.id}>${h.to}`)].join('|');
+
+/**
+ * Gộp các màn cần chụp thành ít flow nhất: màn nằm trên đường đi tới một màn sâu hơn được chụp luôn
+ * dọc đường, miễn là đường đi riêng của nó trùng đoạn đầu và cần đúng các subflow như nhau
+ * (để ảnh giống hệt khi chụp riêng). Trả về { flows: [{target, path, screens}], skipped: [{screen, error}] }.
+ */
+export function planFlows(project, ids) {
+  const paths = {}, skipped = [];
+  for (const id of [...new Set(ids)]) {
+    try {
+      const p = findPath(project, id);
+      if (p) paths[id] = p;
+      else skipped.push({ screen: id, error: `Màn "${id}" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.` });
+    } catch (e) {
+      skipped.push({ screen: id, error: e.message });
+    }
+  }
+  const req = (p) => requiresOnPath(project, p).slice().sort().join(',');
+  const order = Object.keys(paths).sort((a, b) => paths[b].hops.length - paths[a].hops.length);
+  const covered = new Set();
+  const flows = [];
+  for (const id of order) {
+    if (covered.has(id)) continue;
+    const p = paths[id];
+    const full = pathKey(p), r = req(p);
+    const screens = screensOnPath(p).filter((y) => {
+      if (y === id) return true;
+      const q = paths[y];
+      return q && !covered.has(y) && full.startsWith(pathKey(q) + '|') && req(q) === r;
+    });
+    screens.forEach((y) => covered.add(y));
+    flows.push({ target: id, path: p, screens });
+  }
+  return { flows, skipped };
 }

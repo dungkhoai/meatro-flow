@@ -4,25 +4,74 @@ notes:
   - id: N-1
     screen: checkout
     element: btn_pay
-    region: { x: 0.03, y: 0.4, w: 0.94, h: 0.075 }
+    region:
+      x: 0.03
+      y: 0.4
+      w: 0.94
+      h: 0.075
+    shot: 60ee507c
     type: bug
-    status: open
+    status: review
     text: Nút Đặt hàng bị bàn phím che khi nhập mã giảm giá
     author: qa.lan
     created: 2026-12-07T09:12:00Z
+    updated: 2026-12-07T12:03:01Z
+    review:
+      run: R-20261207-120301-2
+      from: 1
+      to: 2
+      regionChanged: true
   - id: N-2
     screen: product_detail
     type: design
-    status: in_progress
+    status: open
     text: Ảnh sản phẩm cần tỉ lệ 1:1 theo thiết kế mới
     author: qa.lan
     created: 2026-12-07T09:30:00Z
+    updated: 2026-12-07T12:26:04Z
+    review:
+      run: R-20261207-120302
+      from: 1
+      to: 2
   - id: N-3
     screen: settings
     element: btn_logout
-    region: { x: 0.03, y: 0.4, w: 0.94, h: 0.075 }
+    region:
+      x: 0.03
+      y: 0.4
+      w: 0.94
+      h: 0.075
+    shot: f056626f
     type: copy
-    status: open
+    status: review
     text: Đổi chữ "Đăng xuất" thành "Thoát tài khoản"
     author: pm.minh
     created: 2026-12-07T10:02:00Z
+    updated: 2026-12-07T12:03:02Z
+    review:
+      run: R-20261207-120302
+      from: 1
+      to: 2
+      regionChanged: true
+  - id: N-4
+    screen: home
+    region:
+      x: 0.04
+      y: 0.1
+      w: 0.92
+      h: 0.2
+    shot: bab907e4
+    type: design
+    status: open
+    text: Banner khuyến mãi bị cắt chữ trên máy màn nhỏ
+    author: qa.lan
+    created: 2026-12-07T12:03:27Z
+  - id: N-5
+    screen: profile
+    element: menu_orders
+    type: bug
+    status: in_progress
+    text: Mục Đơn hàng của tôi đổi id nên Maestro không bấm được (lượt Build 1.4.1)
+    author: qa.lan
+    created: 2026-12-07T12:03:27Z
+    updated: 2026-12-07T12:03:27Z

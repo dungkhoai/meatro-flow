@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { NOTE_STATUSES, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
 import { buildFlow, findPath, pathToText } from './lib/path.mjs';
 import { validate } from './lib/validate.mjs';
-import { capture, openScreen } from './lib/maestro.mjs';
-import { buildGraph, changedScreens } from './lib/graph.mjs';
+import { capture, detectDevices, openScreen } from './lib/maestro.mjs';
+import { buildGraph, changedScreens, staleScreens } from './lib/graph.mjs';
 import { serve } from './lib/serve.mjs';
+import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
 import { nextTask, resolveTask, taskContext, taskToMarkdown } from './lib/task.mjs';
 
 const KIT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,8 +24,17 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
   validate [--code]            Kiểm tra screens.yaml; --code đối chiếu id trong source code
   path <màn>  [--yaml]         In đường đi tới màn hình (dạng chữ hoặc flow Maestro)
   open <màn>  [--device <id>]  Chạy app tới màn hình đó rồi dừng để thao tác tay
-  capture <màn...> | --all | --changed [--base <git ref>] [--device <id>]
-                               Chạy tới từng màn, chụp ảnh, so với ảnh cũ
+  capture <màn...> | --stale | --changed [--base <ref>] | --all   [--label "<tên lượt>"] [--build]
+                               Chạy tới từng màn, chụp ảnh, so với phiên bản trước. Mỗi lần là một lượt (run).
+                               --stale: chỉ màn cần chụp lại (sửa code sau lần chụp, chưa có ảnh, lượt trước lỗi,
+                               dev báo đã sửa). --all: chụp lại tất cả. --build: chạy app.build trước.
+                               Màn dọc đường được chụp chung một flow; cả lượt chỉ gọi Maestro một lần mỗi máy.
+                               [--device <id>] [--devices auto|id1,id2] chia flow cho nhiều máy chạy song song
+                               [--workers N] app web: N trình duyệt headless song song (mặc định 4)
+  runs [<R-id>]                Danh sách lượt chạy, hoặc chi tiết một lượt (màn nào đổi/lỗi)
+  versions <màn>               Các phiên bản ảnh của màn (v1, v2, ...) và lượt chạy tạo ra
+  diff <màn> [<vA>] [<vB>]     So 2 phiên bản (mặc định: bản trước với bản hiện tại),
+                               xuất ảnh diff tô đỏ vùng khác
   note <màn> "<nội dung>" [--element <id nút>] [--region x,y,w,h] [--type bug|design|copy|question] [--author <tên>]
                                --region: vùng khoanh trên ảnh, tỉ lệ 0..1 (vd 0.1,0.6,0.8,0.1)
   notes [--screen <màn>] [--status <trạng thái>]
@@ -38,11 +48,12 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
   resolve <N-id> "<đã sửa gì>" Ghi cách sửa, chuyển task sang review để người báo kiểm tra
 
   graph [--out <file>]         Xuất JSON đầy đủ (màn, chuyển màn, ảnh, ghi chú, cảnh báo)
-  serve [--port 4600] [--host 127.0.0.1]
-                               Mở web viewer xem sơ đồ các màn hình
+  serve [--port 4600] [--host 127.0.0.1] [--jobs] [--watch] [--devices auto|id,...] [--workers N]
+                               Mở web viewer. --jobs: cho phép bấm "Chụp lại" trên viewer (hàng đợi job);
+                               --watch: tự chụp màn bị ảnh hưởng mỗi khi sửa code (build trước nếu có app.build)
 `;
 
-function main(argv) {
+async function main(argv) {
   const { values: o, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -66,6 +77,13 @@ function main(argv) {
       status: { type: 'string' },
       out: { type: 'string' },
       port: { type: 'string' },
+      label: { type: 'string' },
+      stale: { type: 'boolean' },
+      build: { type: 'boolean' },
+      devices: { type: 'string' },
+      workers: { type: 'string' },
+      jobs: { type: 'boolean' },
+      watch: { type: 'boolean' },
       host: { type: 'string' },
       json: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -103,29 +121,80 @@ function main(argv) {
       const p = project();
       let ids = args;
       if (o.all) ids = Object.keys(p.screens);
+      if (o.stale) {
+        const st = staleScreens(p);
+        ids = [...new Set([...ids, ...Object.keys(st)])];
+        if (!ids.length) return console.log('Không có màn nào cần chụp lại.');
+        for (const [id, why] of Object.entries(st)) console.log(`• ${id}: ${why.join('; ')}`);
+      }
       if (o.changed) {
-        ids = changedScreens(p, o.base);
+        ids = [...new Set([...ids, ...changedScreens(p, o.base)])];
         if (!ids.length) return console.log('Không có màn hình nào bị ảnh hưởng bởi thay đổi hiện tại.');
         console.log(`Màn bị ảnh hưởng: ${ids.join(', ')}`);
       }
-      need(ids.length, 'Cần tên màn hình, --all hoặc --changed.');
-      const log = console.log;
-      if (o.json) console.log = console.error; // log tiến trình sang stderr, stdout chỉ còn JSON
-      const results = capture(p, ids, { device: o.device, stdoutToStderr: o.json });
-      console.log = log;
-      if (o.json) {
-        console.log(JSON.stringify({ ok: results.every((r) => r.ok), results }, null, 2));
-        if (!results.every((r) => r.ok)) process.exitCode = 1;
-        return;
-      }
-      const failed = results.filter((r) => !r.ok);
-      const changed = results.filter((r) => r.changed);
-      console.log(`\nXong: ${results.length - failed.length}/${results.length} màn, ${changed.length} màn có ảnh mới.`);
-      if (failed.length) {
-        console.log(`Lỗi: ${failed.map((r) => r.id).join(', ')}`);
-        process.exitCode = 1;
-      }
+      need(ids.length, 'Cần tên màn hình, --stale, --changed hoặc --all.');
+      const print = o.json ? (l) => console.error(l) : (l) => console.log(l);
+      const trigger = `capture ${o.all ? '--all' : o.stale ? '--stale' : o.changed ? `--changed${o.base ? ` --base ${o.base}` : ''}` : ids.join(' ')}`;
+      const devices = o.devices === 'auto' ? detectDevices(p.app.platform) : o.devices ? o.devices.split(',') : o.device ? [o.device] : null;
+      if (o.devices === 'auto') print(`Thiết bị: ${devices.length ? devices.join(', ') : 'không thấy, dùng máy mặc định'}`);
+      const ctl = new AbortController();
+      process.once('SIGINT', () => { print('\nĐang hủy…'); ctl.abort(); });
+      const run = await capture(p, ids, {
+        label: o.label, trigger, build: o.build, devices: devices?.length ? devices : null, workers: o.workers ? Number(o.workers) : undefined,
+        signal: ctl.signal, onLog: (line, lane) => print(lane && (devices?.length > 1 || p.app.platform === 'web' || lane === 'build') ? `[${lane}] ${line}` : line),
+      });
+      const failed = run.results.filter((r) => r.status === 'failed');
+      if (failed.length) process.exitCode = 1;
+      const { pending, current, ...clean } = run;
+      if (o.json) return console.log(JSON.stringify({ ok: !failed.length, ...clean }, null, 2));
+      const c = run.counts;
+      console.log(`\nLượt ${run.id}: ${c.total - c.failed}/${c.total} màn chụp được (${run.plan.flows} flow) · ${c.changed} đổi · ${c.new} mới · ${c.same} giữ nguyên${c.failed ? ` · ${c.failed} lỗi (${failed.map((r) => r.screen).join(', ')})` : ''}.`);
+      console.log(`Xem: mflow runs ${run.id}`);
       return;
+    }
+
+    case 'runs': {
+      const p = project();
+      if (args[0]) {
+        const r = readRun(p, args[0]);
+        return out(r, () => [
+          `${r.id}${r.label ? ` · ${r.label}` : ''} · ${new Date(r.startedAt).toLocaleString('vi-VN')}${r.git ? ` · ${r.git.branch}@${r.git.commit}${r.git.dirty ? '*' : ''}` : ''}${r.device ? ` · ${r.device}` : ''}`,
+          `  ${r.trigger ?? ''}`,
+          ...r.results.map((x) => {
+            const head = { new: '+ mới   ', changed: '~ đổi   ', same: '= giữ   ', failed: '✗ lỗi   ' }[x.status] + x.screen;
+            if (x.status === 'failed') return `${head}: ${x.error}${x.failure?.step ? `\n           step: ${x.failure.step}` : ''}`;
+            if (x.status === 'changed') return `${head}: v${x.from} → v${x.v} (${((x.diff?.ratio ?? 0) * 100).toFixed(2)}% pixel khác)  mflow diff ${x.screen} v${x.from} v${x.v}`;
+            return `${head}: v${x.v}`;
+          }),
+        ].join('\n'));
+      }
+      const list = listRuns(p, 30);
+      return out(list.map(({ results, ...r }) => r), () => (list.length ? list.map((r) => {
+        const c = r.counts ?? {};
+        return `${r.id}  ${new Date(r.startedAt).toLocaleString('vi-VN')}  ${c.total} màn · ${c.changed} đổi · ${c.new} mới · ${c.failed} lỗi${r.git ? `  ${r.git.branch}@${r.git.commit}` : ''}${r.label ? `  “${r.label}”` : ''}`;
+      }).join('\n') : 'Chưa có lượt chạy nào. Chạy: mflow capture --all'));
+    }
+
+    case 'versions': {
+      const p = project();
+      const id = need(args[0], 'Cần tên màn hình: mflow versions <màn>');
+      const e = readShots(p)[id];
+      if (!e) return out([], () => `Màn "${id}" chưa có ảnh. Chạy: mflow capture ${id}`);
+      return out(e.versions, () => e.versions.map((x) =>
+        `v${x.v}${x.v === e.v ? ' (hiện tại)' : ''}  ${new Date(x.capturedAt).toLocaleString('vi-VN')}  ${x.run ?? '-'}${x.commit ? `  @${x.commit}` : ''}${x.diff ? `  ${(x.diff.ratio * 100).toFixed(2)}% khác bản trước` : ''}\n     ${path.join('.mflow/shots', x.file)}`).join('\n'));
+    }
+
+    case 'diff': {
+      const p = project();
+      const d = diffVersions(p, need(args[0], 'Cần tên màn hình: mflow diff <màn> [vA] [vB]'), args[1], args[2]);
+      const rel = (f) => path.relative(process.cwd(), f);
+      return out({ ...d, from: { ...d.from, path: rel(path.join(p.shotsDir, d.from.file)) }, to: { ...d.to, path: rel(path.join(p.shotsDir, d.to.file)) }, image: rel(d.image) }, () => [
+        `${d.screen}: v${d.from.v} → v${d.to.v} · ${(d.ratio * 100).toFixed(2)}% pixel khác${d.sizeChanged ? ' · kích thước ảnh khác nhau' : ''}`,
+        d.box ? `Vùng khác: x=${d.box.x}, y=${d.box.y}, w=${d.box.w}, h=${d.box.h} (tỉ lệ 0..1)` : 'Không có vùng khác.',
+        `Ảnh diff (đỏ = khác): ${rel(d.image)}`,
+        `Trước: ${rel(path.join(p.shotsDir, d.from.file))}`,
+        `Sau:   ${rel(path.join(p.shotsDir, d.to.file))}`,
+      ].join('\n'));
     }
 
     case 'note': {
@@ -184,7 +253,11 @@ function main(argv) {
 
     case 'serve': {
       const p = project();
-      return serve(p.root, { port: Number(o.port ?? 4600), host: o.host ?? '127.0.0.1' });
+      return serve(p.root, {
+        port: Number(o.port ?? 4600), host: o.host ?? '127.0.0.1', jobs: o.jobs || o.watch, watch: o.watch,
+        devices: o.devices === 'auto' ? 'auto' : o.devices ? o.devices.split(',') : o.device ? [o.device] : null,
+        workers: o.workers ? Number(o.workers) : null,
+      });
     }
 
     default:
@@ -233,9 +306,7 @@ function init(o) {
   3. mflow validate --code, rồi mflow capture home.`);
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (e) {
+main(process.argv.slice(2)).catch((e) => {
   console.error(`✗ ${e.message}`);
   process.exitCode = 1;
-}
+});

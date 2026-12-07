@@ -7,6 +7,12 @@ app:
   platform: android         # android | ios
   root: home                # màn hiện ra đầu tiên khi mở app (sau splash). Bắt buộc.
   clearState: true          # xóa dữ liệu app trước mỗi lần chạy (mặc định true)
+  build: ./gradlew installDebug   # lệnh build + cài app, chạy khi capture --build hoặc job từ viewer/--watch
+  # platform: web + url: https://staging.example.com   → app web, chụp song song nhiều trình duyệt headless
+  shotIgnore:               # vùng bỏ qua khi so ảnh, tỉ lệ 0..1 (mặc định: thanh trạng thái)
+    - { x: 0, y: 0, w: 1, h: 0.045 }
+  shotThreshold: 0.001      # tỉ lệ pixel khác tối thiểu để thành phiên bản mới
+  keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn
 
 subflows:                   # flow Maestro dùng chung, đường dẫn tính từ .mflow/
   login:
@@ -22,6 +28,8 @@ screens:
       - app/src/main/java/.../CheckoutScreen.kt
     requires: [login]       # subflow chạy ngay sau launchApp khi đường đi qua màn này
     deepLink: shop://checkout   # có deep link thì mflow mở thẳng, không bấm qua nhiều màn
+    shotIgnore:             # vùng nội dung tự đổi của riêng màn này (giờ, banner chạy, số ngẫu nhiên)
+      - { x: 0, y: 0.1, w: 1, h: 0.25 }
     actions:                # phần tử gây chuyển màn
       - id: btn_pay         # id gắn trong code (mflowAction / android:id / accessibilityIdentifier)
         label: Đặt hàng     # chữ trên nút, hiện trên mũi tên của sơ đồ

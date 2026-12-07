@@ -1,19 +1,9 @@
 import React, { useState } from 'react';
 import ShotEditor from './ShotEditor.jsx';
 import NoteEditor from './NoteEditor.jsx';
-import { ACTIVE, OPEN, STATUS, TYPES, agentPrompt, copyText, isStale, noteNum } from './util.js';
-
-function CopyButton({ text, label = 'Copy' }) {
-  const [state, setState] = useState(label);
-  return (
-    <button className="btn small" type="button" onClick={async () => {
-      setState((await copyText(text)) ? 'Đã copy' : 'Không copy được');
-      setTimeout(() => setState(label), 1200);
-    }}>{state}</button>
-  );
-}
-
-const Cmd = ({ cmd }) => <div className="cmd"><code>{cmd}</code><CopyButton text={cmd} /></div>;
+import { CopyButton, Cmd, RunChip } from './Bits.jsx';
+import { CAPTURE_LABEL, captureState, useStartJob } from './JobsUI.jsx';
+import { ACTIVE, OPEN, STATUS, TYPES, agentPrompt, fmtPct, fmtTime, isStale, noteNum, reportedVersion } from './util.js';
 
 function Crumbs({ path, onSelect }) {
   if (!path) return <p className="error-text">Không có đường vào màn này. Thêm action trỏ tới nó hoặc khai báo deepLink.</p>;
@@ -35,7 +25,10 @@ function Crumbs({ path, onSelect }) {
   );
 }
 
-function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, mutate }) {
+function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, mutate, onCompareNote }) {
+  const before = reportedVersion(n, s);
+  const canCompare = before && s.shot && before.v !== s.shot.v;
+  const setStatus = (status) => mutate(`/api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
   const el = n.element ? (s.actions.find((a) => a.id === n.element)?.label ?? n.element) : null;
   return (
     <div className={`note s-${n.status}${editing ? ' editing' : ''}`} onMouseEnter={() => onHover(n.id)} onMouseLeave={() => onHover(null)}>
@@ -52,11 +45,23 @@ function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, muta
       <div className="note-text">{n.text}</div>
       {n.resolution && <div className="note-res">Đã sửa: {n.resolution}{n.resolvedBy ? ` · ${n.resolvedBy}` : ''}</div>}
       {el && <div className="muted">Tại: {el} <code>{n.element}</code></div>}
-      {isStale(n, s) && <div className="muted">Vùng này khoanh trên ảnh cũ, màn hình đã được chụp lại sau đó.</div>}
+      {isStale(n, s) && <div className="muted">Vùng này khoanh trên ảnh v{before?.v ?? 'cũ'}, màn hình đã được chụp lại sau đó.</div>}
+      {n.status === 'review' && n.review && (
+        <div className={`review-hint${n.review.regionChanged === false ? ' warn' : ''}`}>
+          Ảnh mới v{n.review.from}→v{n.review.to}
+          {n.review.regionChanged === true && ' · vùng task có thay đổi'}
+          {n.review.regionChanged === false && ' · vùng task KHÔNG đổi, kiểm tra kỹ'}
+        </div>
+      )}
       {children}
       {!editing && (
         <div className="note-actions">
           <button className="btn small" type="button" onClick={onEdit}>Sửa</button>
+          {canCompare && <button className="btn small" type="button" onClick={() => onCompareNote(n)}>Trước / sau</button>}
+          {n.status === 'review' && <>
+            <button className="btn small ok" type="button" onClick={() => setStatus('done')}>Đạt</button>
+            <button className="btn small danger" type="button" onClick={() => setStatus('open')}>Chưa đạt</button>
+          </>}
           {ACTIVE.has(n.status) && <CopyButton text={agentPrompt(n, s)} label="Copy cho agent" />}
         </div>
       )}
@@ -64,7 +69,7 @@ function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, muta
   );
 }
 
-export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate }) {
+export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, onCompare, onCompareNote, onRun }) {
   const [draft, setDraft] = useState(null);
   const [hoverId, setHoverId] = useState(null);
 
@@ -94,6 +99,8 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate }
 
   // Popover nằm trên ảnh khi task có vùng; không có vùng thì form nằm trong thẻ task / cuối danh sách.
   const inlineEdit = draft && !draft.region;
+  const [startJob, jobMsg] = useStartJob(mutate);
+  const cap = captureState(graph, s.id);
   const editorProps = { draft, screen: s, onChange: setDraft, onSave: save, onCancel: () => setDraft(null), onDelete: remove };
 
   return (
@@ -111,13 +118,32 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate }
       <ShotEditor screen={s} notes={notes} draft={draft} setDraft={setDraft} onSave={save} onDelete={remove} hoverId={hoverId} />
       {s.shot && (
         <div className="shot-meta">
-          Chụp lúc {new Date(s.shot.capturedAt).toLocaleString('vi-VN')}{s.shot.history.length ? ` · ${s.shot.history.length} bản cũ` : ''}
+          <b>v{s.shot.v}</b> · chụp {fmtTime(s.shot.capturedAt)}{s.shot.checkedAt && s.shot.checkedAt !== s.shot.capturedAt ? ` · kiểm tra lại ${fmtTime(s.shot.checkedAt)}, không đổi` : ''}
+        </div>
+      )}
+      <div className="cap-row">
+        {s.stale && !cap && <span className="stale-chip" title={s.stale.join('\n')}>Cần chụp lại: {s.stale.join(' · ')}</span>}
+        {cap && <span className={`stale-chip cap-${cap}`}>{cap === 'now' && <span className="spin" />} {CAPTURE_LABEL[cap]}</span>}
+        <span className="spacer" />
+        {s.path && (graph.jobsEnabled
+          ? <button className="btn small primary" type="button" disabled={Boolean(cap)} onClick={() => startJob({ mode: 'screens', screens: [s.id], build: false })}>Chụp lại màn này</button>
+          : <span className="muted small" title="Chạy mflow serve --jobs để chụp từ viewer">Chụp: <code>mflow capture {s.id}</code></span>)}
+      </div>
+      {jobMsg && <div className="muted small">{jobMsg}</div>}
+      {s.lastResult && (
+        <div className={`last-run r-${s.lastResult.status}`}>
+          <div>
+            <RunChip status={s.lastResult.status} />{' '}
+            Lượt gần nhất: <span className="go" onClick={() => onRun(s.lastResult.run)}>{graph.runs.find((r) => r.id === s.lastResult.run)?.label || s.lastResult.run}</span>
+            <span className="muted"> · {fmtTime(s.lastResult.at)}</span>
+          </div>
+          {s.lastResult.status === 'failed' && <div className="error-text">{s.lastResult.error}{s.lastResult.failure?.step ? ` (${s.lastResult.failure.step})` : ''}</div>}
         </div>
       )}
 
       <h3>Ghi chú & task ({notes.length})</h3>
       {notes.map((n) => (
-        <NoteCard key={n.id} note={n} screen={s} mutate={mutate} onHover={setHoverId}
+        <NoteCard key={n.id} note={n} screen={s} mutate={mutate} onHover={setHoverId} onCompareNote={onCompareNote}
           editing={draft?.mode === 'edit' && draft.noteId === n.id} onEdit={() => startEdit(n)}>
           {inlineEdit && draft.mode === 'edit' && draft.noteId === n.id && <NoteEditor {...editorProps} />}
         </NoteCard>
@@ -131,6 +157,28 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate }
         </button>
       )}
       {s.shot && <p className="muted small">Muốn ghi đúng vị trí: kéo hoặc bấm lên ảnh ở trên.</p>}
+
+      {s.shot && (
+        <>
+          <h3>Phiên bản ảnh ({s.shot.versions.length})</h3>
+          <div className="vstrip">
+            {s.shot.versions.map((x, i) => {
+              const prev = s.shot.versions[i + 1];
+              return (
+                <button key={x.v} type="button" className={`vthumb${i === 0 ? ' cur' : ''}`} disabled={!prev && i === 0}
+                  title={prev ? `So v${prev.v} với v${x.v}` : i ? `So v${x.v} với bản hiện tại` : 'Bản đầu tiên'}
+                  onClick={() => (prev ? onCompare(s.id, prev.v, x.v) : onCompare(s.id, x.v, s.shot.v))}>
+                  <img src={x.url} alt={`v${x.v}`} loading="lazy" draggable="false" />
+                  <b>v{x.v}{i === 0 ? ' · hiện tại' : ''}</b>
+                  <span className="muted">{fmtTime(x.capturedAt)}</span>
+                  <span className="muted">{x.diff ? `khác ${fmtPct(x.diff.ratio)}` : 'bản đầu'}</span>
+                </button>
+              );
+            })}
+          </div>
+          {s.shot.versions.length > 1 && <Cmd cmd={`mflow diff ${s.id} v${s.shot.versions[1].v} v${s.shot.v}`} />}
+        </>
+      )}
 
       <h3>Cách tới màn này</h3>
       <Crumbs path={s.path} onSelect={onSelect} />

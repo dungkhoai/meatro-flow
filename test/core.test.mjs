@@ -60,6 +60,129 @@ test('task context: tìm đúng file:dòng và cắt vùng ảnh', async () => {
 
 test('next ưu tiên task đang làm', async () => {
   const { nextTask } = await import('../cli/lib/task.mjs');
-  assert.equal(nextTask(project).id, 'N-2');
-  assert.equal(nextTask(project, { screen: 'settings' }).id, 'N-3');
+  const fake = { ...project, notes: [
+    { id: 'N-1', screen: 'home', status: 'open', created: '2026-01-01T00:00:00Z' },
+    { id: 'N-2', screen: 'cart', status: 'in_progress', created: '2026-01-02T00:00:00Z' },
+    { id: 'N-3', screen: 'settings', status: 'open', created: '2026-01-03T00:00:00Z' },
+    { id: 'N-4', screen: 'settings', status: 'review', created: '2025-01-01T00:00:00Z' },
+  ] };
+  assert.equal(nextTask(fake).id, 'N-2');
+  assert.equal(nextTask(fake, { screen: 'settings' }).id, 'N-3');
+});
+
+test('capture: lưu phiên bản theo lượt chạy, bỏ qua thanh trạng thái, ghi lỗi đường đi', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { PNG } = await import('pngjs');
+  const { capture } = await import('../cli/lib/maestro.mjs');
+  const { readShots, listRuns, diffVersions } = await import('../cli/lib/versions.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(root, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const p = loadProject(tmp);
+  // Ảnh 100x200: nền trắng, "thanh trạng thái" 4px trên cùng, một khối màu ở giữa.
+  const png = (status, block) => {
+    const img = new PNG({ width: 100, height: 200 });
+    for (let y = 0; y < 200; y++) for (let x = 0; x < 100; x++) {
+      const i = (100 * y + x) << 2;
+      const c = y < 4 ? status : (y >= 80 && y < 100 && x >= 10 && x < 90 ? block : [255, 255, 255]);
+      img.data.set([...c, 255], i);
+    }
+    return PNG.sync.write(img);
+  };
+  let frame = {};
+  // Runner giả thay Maestro: mỗi flow chụp lần lượt các màn dọc đường, màn không có trong frame = kẹt.
+  const runner = async (files, opts, { flows, shotsAt }) => {
+    let ok = true;
+    for (const f of flows) {
+      for (const s of f.screens) {
+        if (!frame[s]) {
+          ok = false;
+          fs.mkdirSync(opts.outputDir, { recursive: true });
+          fs.writeFileSync(path.join(opts.outputDir, `commands-mflow-${f.target}.json`), JSON.stringify([{ command: { tapOnElement: { description: 'Tap on id: tab_cart' } }, metadata: { status: 'FAILED' } }]));
+          break;
+        }
+        fs.writeFileSync(`${shotsAt(f, s)}.png`, frame[s]);
+      }
+    }
+    return ok;
+  };
+  const log = console.log, err = console.error;
+  console.log = console.error = () => {};
+  try {
+    frame = { home: png([0, 0, 0], [0, 0, 255]) };
+    const r1 = await capture(p, ['home', 'cart'], { runner, label: 'một' });
+    frame = { home: png([90, 90, 90], [0, 0, 255]), cart: png([0, 0, 0], [0, 0, 0]) }; // chỉ đổi giờ
+    const r2 = await capture(p, ['home', 'cart'], { runner });
+    frame = { home: png([0, 0, 0], [255, 0, 0]) };
+    const r3 = await capture(p, ['home'], { runner });
+    const st = (r) => Object.fromEntries(r.results.map((x) => [x.screen, x.status]));
+    assert.deepEqual(st(r1), { home: 'new', cart: 'failed' });
+    assert.equal(r1.results.find((x) => x.screen === 'cart').failure.stuckAt.action, 'tab_cart');
+    assert.deepEqual(st(r2), { home: 'same', cart: 'new' });
+    assert.equal(r3.results[0].status, 'changed');
+    const shots = readShots(p);
+    assert.deepEqual(shots.home.versions.map((x) => x.v), [2, 1]);
+    assert.equal(shots.home.versions[0].run, r3.id);
+    assert.equal(listRuns(p).length, 3);
+    const d = diffVersions(p, 'home', 'v1', 'v2');
+    assert.equal(d.changedPixels, 80 * 20); // tỉ lệ tính trên phần không bị bỏ qua
+    assert.deepEqual(d.box, { x: 0.1, y: 0.4, w: 0.8, h: 0.1 });
+    assert.ok(fs.existsSync(d.image));
+  } finally {
+    console.log = log; console.error = err;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('gộp màn dọc đường vào một flow, không gộp khi cần subflow khác', async () => {
+  const { planFlows } = await import('../cli/lib/path.mjs');
+  const { flows, skipped } = planFlows(project, ['home', 'profile', 'order_history', 'order_detail', 'cart', 'checkout', 'promo_legacy']);
+  const byTarget = Object.fromEntries(flows.map((f) => [f.target, f.screens]));
+  assert.deepEqual(byTarget.order_detail, ['home', 'profile', 'order_history', 'order_detail']);
+  assert.deepEqual(byTarget.checkout, ['checkout']); // checkout cần cart_has_item, cart thì không
+  assert.deepEqual(byTarget.cart, ['cart']);
+  assert.deepEqual(skipped.map((x) => x.screen), ['promo_legacy']);
+  const yaml = buildFlow(project, flows.find((f) => f.target === 'order_detail').path, { shots: { home: '/t/home', order_detail: '/t/od' } });
+  assert.equal((yaml.match(/takeScreenshot/g) ?? []).length, 2);
+});
+
+test('hàng đợi job: gộp yêu cầu, bỏ màn đang chờ chụp, màn cần chụp lại', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { createJobQueue } = await import('../cli/lib/jobs.mjs');
+  const { staleScreens } = await import('../cli/lib/graph.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(root, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const png = fs.readFileSync(path.join(root, '.mflow/shots/home.png'));
+  const runner = async (files, opts, { flows, shotsAt }) => {
+    await new Promise((r) => setTimeout(r, 30));
+    for (const f of flows) for (const s of f.screens) fs.writeFileSync(`${shotsAt(f, s)}.png`, png);
+    return true;
+  };
+  const q = createJobQueue(tmp, { runner, log: () => {} });
+  const err = console.error; console.error = () => {};
+  try {
+    const a = q.enqueue({ mode: 'screens', screens: ['home'] });
+    await new Promise((r) => setTimeout(r, 5)); // a đang chạy
+    const b = q.enqueue({ mode: 'screens', screens: ['cart'] });
+    const c = q.enqueue({ mode: 'screens', screens: ['settings', 'cart'] });
+    assert.equal(c.merged, true);
+    assert.equal(c.job.id, b.job.id);
+    assert.deepEqual(c.job.screens, ['cart', 'settings']);
+    const d = q.enqueue({ mode: 'screens', screens: ['home'] }); // home đang chờ chụp trong job a
+    assert.equal(d.job.id, a.job.id);
+    for (let i = 0; i < 100 && q.list().some((j) => j.status !== 'done'); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(q.list().map((j) => [j.id, j.status]), [[b.job.id, 'done'], [a.job.id, 'done']]);
+    const p = loadProject(tmp);
+    const stale = staleScreens(p);
+    assert.equal(stale.home, undefined);
+    assert.deepEqual(stale.login, ['chưa có ảnh']);
+    assert.equal(stale.promo_legacy, undefined); // không có đường vào thì không chụp được
+  } finally {
+    console.error = err;
+    q.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
