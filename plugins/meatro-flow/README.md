@@ -73,7 +73,17 @@ Bật plugin xong, `mflow` có trên PATH của Claude, và có thêm các lện
 | `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
 
 Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình (giữ `screens.yaml` khớp code).
-Cả team: thêm plugin vào `.claude/settings.json` của app bằng `--scope project`, mỗi người cài một lần.
+
+**Cài theo project.** Chạy trong thư mục app (Claude Code lấy thư mục gốc repo git làm project):
+
+| Phạm vi | Lệnh | Ghi vào |
+| --- | --- | --- |
+| Chỉ mình bạn, chỉ app này | `claude plugin install meatro-flow@meatro-tools --scope local` | `.claude/settings.local.json` (không commit) |
+| Cả team của app | `claude plugin install meatro-flow@meatro-tools --scope project` | `.claude/settings.json` (commit), mỗi người vẫn cài một lần |
+| Mọi project của bạn | `claude plugin install meatro-flow@meatro-tools` | cấu hình user |
+
+Trong Claude Code ở terminal, `/plugin install` cũng hỏi phạm vi. Muốn plugin chỉ bật ở app đã chọn thì gỡ bản
+user: `claude plugin uninstall meatro-flow@meatro-tools --scope user`.
 
 Sửa mã nguồn kit thì build lại plugin: `npm run build` (viewer + plugin), rồi commit `plugins/meatro-flow/`.
 
