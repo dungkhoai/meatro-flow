@@ -1,0 +1,175 @@
+// Ngữ cảnh đầy đủ của một task cho agent: nội dung, màn hình, vị trí trong code,
+// đường đi tới màn, ảnh có khung vùng lỗi và ảnh cắt đúng vùng đó.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { PNG } from 'pngjs';
+import { readSnapshots, saveNotes, screenTag } from './project.mjs';
+import { findPath, pathToText } from './path.mjs';
+
+const OPEN = ['open', 'in_progress'];
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Tìm `term` (nguyên từ) trong các file; trả về [{file, line, text}]. */
+function grepFiles(root, files, term, limit = 10) {
+  const re = new RegExp(`\\b${escapeRe(term)}\\b`);
+  const hits = [];
+  for (const f of files) {
+    const abs = path.resolve(root, f);
+    if (!fs.existsSync(abs)) continue;
+    fs.readFileSync(abs, 'utf8').split('\n').forEach((text, i) => {
+      if (hits.length < limit && re.test(text)) hits.push({ file: f, line: i + 1, text: text.trim() });
+    });
+  }
+  return hits;
+}
+
+/** Không thấy trong files của màn thì tìm cả repo bằng git grep (nếu có git). */
+function grepRepo(root, term, limit = 10) {
+  try {
+    const out = execFileSync('git', ['-C', root, 'grep', '-n', '-w', '-I', '--', term, ':!.mflow'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return out.split('\n').filter(Boolean).slice(0, limit).map((l) => {
+      const m = /^(.*?):(\d+):(.*)$/.exec(l);
+      return m ? { file: m[1], line: Number(m[2]), text: m[3].trim() } : null;
+    }).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function toPixels(region, width, height) {
+  const x = Math.round(region.x * width), y = Math.round(region.y * height);
+  return { x, y, w: Math.max(1, Math.round(region.w * width)), h: Math.max(1, Math.round(region.h * height)) };
+}
+
+/** Vẽ khung đỏ 4px lên ảnh toàn màn, và cắt vùng (thêm lề) ra một ảnh riêng. */
+function renderImages(shotFile, region, outBase) {
+  const src = PNG.sync.read(fs.readFileSync(shotFile));
+  const { width, height } = src;
+  const px = toPixels(region, width, height);
+
+  // Ảnh cắt: vùng + lề 25% mỗi phía (tối thiểu 24px) để thấy ngữ cảnh xung quanh.
+  const padX = Math.max(24, Math.round(px.w * 0.25)), padY = Math.max(24, Math.round(px.h * 0.25));
+  const cx = Math.max(0, px.x - padX), cy = Math.max(0, px.y - padY);
+  const cw = Math.min(width, px.x + px.w + padX) - cx, ch = Math.min(height, px.y + px.h + padY) - cy;
+  const crop = new PNG({ width: cw, height: ch });
+  PNG.bitblt(src, crop, cx, cy, cw, ch, 0, 0);
+
+  const stroke = (img, rx, ry, rw, rh, t = 4) => {
+    const put = (x, y) => {
+      if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
+      const i = (y * img.width + x) * 4;
+      img.data[i] = 230; img.data[i + 1] = 40; img.data[i + 2] = 40; img.data[i + 3] = 255;
+    };
+    for (let k = 0; k < t; k++) {
+      for (let x = rx - k; x <= rx + rw + k; x++) { put(x, ry - k); put(x, ry + rh + k); }
+      for (let y = ry - k; y <= ry + rh + k; y++) { put(rx - k, y); put(rx + rw + k, y); }
+    }
+  };
+  stroke(src, px.x, px.y, px.w, px.h);
+  stroke(crop, px.x - cx, px.y - cy, px.w, px.h, 2);
+
+  fs.mkdirSync(path.dirname(outBase), { recursive: true });
+  fs.writeFileSync(`${outBase}.png`, PNG.sync.write(src));
+  fs.writeFileSync(`${outBase}.crop.png`, PNG.sync.write(crop));
+  return { annotated: `${outBase}.png`, crop: `${outBase}.crop.png`, pixels: px, size: { width, height } };
+}
+
+export function taskContext(project, id) {
+  const note = project.notes.find((n) => n.id === id);
+  if (!note) throw new Error(`Không có task ${id}.`);
+  const screen = project.screens[note.screen];
+  if (!screen) throw new Error(`Task ${id} gắn với màn "${note.screen}" không còn trong screens.yaml.`);
+
+  const element = note.element ? screen.actions.find((a) => a.id === note.element) ?? { id: note.element, label: null, to: null } : null;
+  const p = findPath(project, screen.id);
+
+  // Vị trí trong code: id phần tử trước, rồi id màn hình.
+  const code = [];
+  if (element) {
+    const hits = grepFiles(project.root, screen.files, element.id);
+    code.push(...(hits.length ? hits : grepRepo(project.root, element.id)).map((h) => ({ ...h, match: element.id })));
+  }
+  const screenHits = grepFiles(project.root, screen.files, screenTag(screen.id));
+  const markerHits = screenHits.length ? screenHits : grepFiles(project.root, screen.files, screen.id).filter((h) => /mflowScreen/.test(h.text));
+  code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${screen.id}")` })));
+
+  // Ảnh.
+  const snap = readSnapshots(project)[screen.id];
+  const shotFile = snap ? path.join(project.shotsDir, snap.file) : null;
+  let images = null;
+  if (shotFile && fs.existsSync(shotFile)) {
+    images = { screenshot: shotFile, capturedAt: snap.capturedAt };
+    if (note.region) {
+      Object.assign(images, renderImages(shotFile, note.region, path.join(project.generatedDir, 'tasks', note.id)));
+      images.regionOnOldShot = Boolean(note.shot && snap.hash && !snap.hash.startsWith(note.shot));
+    }
+  }
+
+  return {
+    task: note,
+    screen: { id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires },
+    element,
+    code,
+    path: p ? pathToText(project, p) : null,
+    commands: { open: `mflow open ${screen.id}`, capture: `mflow capture ${screen.id}`, resolve: `mflow resolve ${note.id} "<đã sửa gì>"` },
+    images,
+  };
+}
+
+/** Task tiếp theo cần làm: đang làm trước, rồi mở; cũ nhất trước. */
+export function nextTask(project, { screen, type } = {}) {
+  const rank = (s) => (s === 'in_progress' ? 0 : 1);
+  return project.notes
+    .filter((n) => OPEN.includes(n.status) && (!screen || n.screen === screen) && (!type || n.type === type))
+    .sort((a, b) => rank(a.status) - rank(b.status) || String(a.created).localeCompare(String(b.created)))[0] ?? null;
+}
+
+export function resolveTask(project, id, resolution, author) {
+  const note = project.notes.find((n) => n.id === id);
+  if (!note) throw new Error(`Không có task ${id}.`);
+  if (!resolution || !String(resolution).trim()) throw new Error('Cần mô tả đã sửa gì.');
+  note.status = 'review';
+  note.resolution = String(resolution).trim();
+  note.resolvedBy = author || process.env.USER || 'agent';
+  note.updated = new Date().toISOString().slice(0, 19) + 'Z';
+  saveNotes(project, project.notes);
+  return note;
+}
+
+const TYPE_VI = { bug: 'Lỗi', design: 'Thiết kế', copy: 'Nội dung chữ', question: 'Câu hỏi' };
+
+/** Bản tóm tắt dạng Markdown cho agent đọc. */
+export function taskToMarkdown(ctx, root) {
+  const { task: t, screen: s, element: e, images } = ctx;
+  const rel = (f) => path.relative(root, f);
+  const L = [];
+  L.push(`# ${t.id} · ${TYPE_VI[t.type] ?? t.type} · ${t.status}`);
+  L.push('', `**Cần sửa:** ${t.text}`, '');
+  L.push(`- Màn hình: ${s.name} (\`${s.id}\`, view gốc \`${screenTag(s.id)}\`)`);
+  if (e) L.push(`- Phần tử: ${e.label ? `"${e.label}" ` : ''}\`${e.id}\`${e.to ? ` (mở màn \`${e.to}\`)` : ''}`);
+  L.push(`- Người báo: ${t.author}, lúc ${t.created}`);
+  if (t.resolution) L.push(`- Đã sửa trước đó: ${t.resolution}`);
+  L.push('', '## Vị trí trong code');
+  if (ctx.code.length) for (const c of ctx.code) L.push(`- \`${c.file}:${c.line}\` ${c.match}: \`${c.text.slice(0, 140)}\``);
+  else L.push(`- Không tìm thấy id trong code. Files khai báo của màn: ${s.files.map((f) => `\`${f}\``).join(', ') || '(chưa khai báo)'}`);
+  if (images) {
+    L.push('', '## Ảnh');
+    if (images.crop) {
+      L.push(`- Vùng cần sửa (ảnh cắt): \`${rel(images.crop)}\``);
+      L.push(`- Toàn màn có khung đỏ: \`${rel(images.annotated)}\``);
+      L.push(`- Vùng: x=${images.pixels.x}, y=${images.pixels.y}, rộng ${images.pixels.w}, cao ${images.pixels.h} px trên ảnh ${images.size.width}×${images.size.height}`);
+      if (images.regionOnOldShot) L.push('- Lưu ý: vùng được khoanh trên ảnh cũ; màn đã được chụp lại sau đó, vị trí có thể lệch.');
+    } else {
+      L.push(`- Ảnh màn hình: \`${rel(images.screenshot)}\` (task không khoanh vùng)`);
+    }
+  } else {
+    L.push('', '## Ảnh', `- Màn chưa có ảnh. Chạy \`${ctx.commands.capture}\` để chụp.`);
+  }
+  L.push('', '## Cách tới màn hình', ctx.path ?? 'Không có đường vào màn này.');
+  L.push('', '## Sau khi sửa');
+  L.push(`1. \`mflow validate --code\``);
+  L.push(`2. \`${ctx.commands.capture}\` (cần thiết bị; xóa dữ liệu app)`);
+  L.push(`3. \`${ctx.commands.resolve}\``);
+  return L.join('\n');
+}

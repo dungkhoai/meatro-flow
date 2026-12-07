@@ -1,0 +1,16 @@
+// Mã minh họa cho ví dụ meatro-flow (không build được độc lập).
+package com.example.shop.checkout
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import dev.meatroflow.mflowAction
+import dev.meatroflow.mflowScreen
+
+@Composable
+fun CheckoutScreen(
+    onOrderPlaced: () -> Unit,
+) {
+    Column(modifier = Modifier.mflowScreen("checkout")) {
+        Button(onClick = onOrderPlaced, modifier = Modifier.mflowAction("btn_pay")) { /* ... */ }
+    }
+}

@@ -1,0 +1,93 @@
+{
+  "login": {
+    "file": "login.png",
+    "hash": "0be091c8a5b7057567b776403e29b99cd3d64a89",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "forgot_password": {
+    "file": "forgot_password.png",
+    "hash": "4d19fd5c9bd73be99baaf8204beb2a612c49f583",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "home": {
+    "file": "home.png",
+    "hash": "80ff9c4bace837fcf500f68a37bc4909754a820d",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "product_list": {
+    "file": "product_list.png",
+    "hash": "9be6414546595c58b601eb77f0f954490ec672d4",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "product_detail": {
+    "file": "product_detail.png",
+    "hash": "5d0f212b3ab236271094a90243ae7fe6491b06a2",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "cart": {
+    "file": "cart.png",
+    "hash": "1c81a92206786bcac43f8b94c9500ab969bbf94b",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "checkout": {
+    "file": "checkout.png",
+    "hash": "2e1e5397f9adc1fef3e09444a3c1db4ab7e817ce",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "order_success": {
+    "file": "order_success.png",
+    "hash": "56641b4e284cf1cfe88826a74fe7929b220f5fa0",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "profile": {
+    "file": "profile.png",
+    "hash": "254840b1578f4038404045bda2fbf8339235b634",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "order_history": {
+    "file": "order_history.png",
+    "hash": "d1553b281186bb7990ca420eecc3fddd8143ea1d",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "order_detail": {
+    "file": "order_detail.png",
+    "hash": "2a099afb64491ba5e0cbc283494470b317d1c7e6",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "settings": {
+    "file": "settings.png",
+    "hash": "715ad5ae06a8175e9f6fac1ab044851824653315",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  },
+  "promo_legacy": {
+    "file": "promo_legacy.png",
+    "hash": "6a9d9d025ac851215b17763423dbd1430ce5d29c",
+    "capturedAt": "2026-12-07T10:30:00.000Z",
+    "changed": false,
+    "history": []
+  }
+}

@@ -1,0 +1,4 @@
+# Sinh tự động, không commit
+generated/
+shots/.tmp-*
+shots/history/

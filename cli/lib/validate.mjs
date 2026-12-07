@@ -1,0 +1,76 @@
+// Kiểm tra screens.yaml (và tùy chọn: đối chiếu với source code).
+import fs from 'node:fs';
+import path from 'node:path';
+import { ID_RE, NOTE_STATUSES, NOTE_TYPES, parseRegion, screenTag } from './project.mjs';
+import { findPath } from './path.mjs';
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function validate(project, { code = false } = {}) {
+  const issues = [];
+  const err = (message, screen = null) => issues.push({ level: 'error', screen, message });
+  const warn = (message, screen = null) => issues.push({ level: 'warn', screen, message });
+  const { app, screens, subflows } = project;
+
+  if (!app.id) err('Thiếu app.id (applicationId của Android hoặc bundle id của iOS).');
+  if (!['android', 'ios'].includes(app.platform)) err(`app.platform phải là android hoặc ios, đang là "${app.platform}".`);
+  if (!app.root) err('Thiếu app.root (màn hình hiện ra đầu tiên sau khi mở app).');
+  else if (!screens[app.root]) err(`app.root = "${app.root}" không có trong screens.`);
+
+  for (const [name, sf] of Object.entries(subflows)) {
+    if (!sf.file) err(`subflows.${name} thiếu file.`);
+    else if (!fs.existsSync(path.resolve(project.mflowDir, sf.file))) err(`subflows.${name}: không thấy file ${sf.file}.`);
+  }
+
+  for (const s of Object.values(screens)) {
+    if (!ID_RE.test(s.id)) err(`Id màn hình "${s.id}" phải là snake_case chữ thường.`, s.id);
+    for (const r of s.requires) if (!subflows[r]) err(`requires "${r}" chưa khai báo trong subflows.`, s.id);
+    if (s.deepLink && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.deepLink)) warn(`deepLink "${s.deepLink}" không giống một URL.`, s.id);
+
+    const seen = new Set();
+    for (const a of s.actions) {
+      if (!a.id) { err('Có action thiếu id.', s.id); continue; }
+      if (!ID_RE.test(a.id)) err(`Id nút "${a.id}" phải là snake_case chữ thường.`, s.id);
+      if (seen.has(a.id) && !a.steps) err(`Nút "${a.id}" khai báo hai lần mà không có steps riêng.`, s.id);
+      seen.add(a.id);
+      if (a.to && !screens[a.to]) err(`Nút "${a.id}" trỏ tới màn "${a.to}" không tồn tại.`, s.id);
+      if (a.steps && !Array.isArray(a.steps)) err(`Nút "${a.id}": steps phải là danh sách lệnh Maestro.`, s.id);
+    }
+    if (s.id !== app.root && screens[app.root] && !findPath(project, s.id)) {
+      warn('Không có đường vào: không màn nào trỏ tới và không có deepLink.', s.id);
+    }
+    if (!s.files.length) warn('Chưa khai báo files (file code của màn hình).', s.id);
+  }
+
+  for (const n of project.notes) {
+    if (!screens[n.screen]) err(`Ghi chú ${n.id} gắn với màn "${n.screen}" không tồn tại.`);
+    if (n.status && !NOTE_STATUSES.includes(n.status)) err(`Ghi chú ${n.id}: status "${n.status}" không hợp lệ.`, n.screen);
+    if (n.type && !NOTE_TYPES.includes(n.type)) err(`Ghi chú ${n.id}: type "${n.type}" không hợp lệ.`, n.screen);
+    if (n.region) { try { parseRegion(n.region); } catch (e) { err(`Ghi chú ${n.id}: ${e.message}`, n.screen); } }
+  }
+
+  if (code) checkCode(project, err, warn);
+  return issues;
+}
+
+/** Đối chiếu id trong screens.yaml với code: màn hình có gắn screen_<id>, nút có gắn id. */
+function checkCode(project, err, warn) {
+  for (const s of Object.values(project.screens)) {
+    if (!s.files.length) continue;
+    let source = '';
+    for (const f of s.files) {
+      const abs = path.resolve(project.root, f);
+      if (!fs.existsSync(abs)) { err(`File ${f} không tồn tại.`, s.id); continue; }
+      source += fs.readFileSync(abs, 'utf8') + '\n';
+    }
+    if (!source) continue;
+    const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*\\)|\\b${escapeRe(screenTag(s.id))}\\b`);
+    if (!screenRe.test(source)) err(`Code chưa gắn id màn hình: thêm mflowScreen("${s.id}") hoặc id ${screenTag(s.id)} vào view gốc.`, s.id);
+    for (const a of s.actions) {
+      if (!a.id || a.steps) continue;
+      if (!new RegExp(`\\b${escapeRe(a.id)}\\b`).test(source)) {
+        warn(`Không thấy id nút "${a.id}" trong files của màn. Gắn mflowAction("${a.id}") hoặc thêm file chứa nút vào files.`, s.id);
+      }
+    }
+  }
+}

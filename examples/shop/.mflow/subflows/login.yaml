@@ -1,0 +1,12 @@
+appId: com.example.shop
+---
+- runFlow:
+    when:
+      visible:
+        id: screen_login
+    commands:
+      - tapOn: { id: input_email }
+      - inputText: ${MAESTRO_TEST_USER}
+      - tapOn: { id: input_password }
+      - inputText: ${MAESTRO_TEST_PASSWORD}
+      - tapOn: { id: btn_login }

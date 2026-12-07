@@ -1,0 +1,133 @@
+# Ví dụ: app bán hàng Android (Jetpack Compose). Chạy: npm run demo
+app:
+  id: com.example.shop
+  name: Shop demo
+  platform: android
+  root: home
+  clearState: true
+
+subflows:
+  login:
+    file: subflows/login.yaml
+    description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
+  cart_has_item:
+    file: subflows/seed_cart.yaml
+    description: Thêm 1 sản phẩm vào giỏ qua deep link debug
+
+screens:
+  login:
+    name: Đăng nhập
+    group: Auth
+    files: [app/src/main/java/com/example/shop/auth/LoginScreen.kt]
+    deepLink: shop://login
+    actions:
+      - { id: btn_login, label: Đăng nhập, to: home }
+      - { id: link_forgot_password, label: Quên mật khẩu?, to: forgot_password }
+
+  forgot_password:
+    name: Quên mật khẩu
+    group: Auth
+    files: [app/src/main/java/com/example/shop/auth/ForgotPasswordScreen.kt]
+    actions:
+      - { id: btn_send_otp, label: Gửi mã, to: login }
+
+  home:
+    name: Trang chủ
+    group: Main
+    files: [app/src/main/java/com/example/shop/home/HomeScreen.kt]
+    requires: [login]
+    actions:
+      - { id: card_category, label: Danh mục, to: product_list }
+      - { id: tab_cart, label: Giỏ hàng, to: cart }
+      - { id: tab_profile, label: Tài khoản, to: profile }
+      - id: cell_product
+        label: Sản phẩm nổi bật
+        to: product_detail
+        steps:
+          - tapOn: { id: cell_product, index: 0 }
+
+  product_list:
+    name: Danh sách sản phẩm
+    group: Mua hàng
+    files: [app/src/main/java/com/example/shop/catalog/ProductListScreen.kt]
+    requires: [login]
+    actions:
+      - id: cell_product
+        label: Sản phẩm
+        to: product_detail
+        steps:
+          - tapOn: { id: cell_product, index: 0 }
+
+  product_detail:
+    name: Chi tiết sản phẩm
+    group: Mua hàng
+    files: [app/src/main/java/com/example/shop/catalog/ProductDetailScreen.kt]
+    requires: [login]
+    actions:
+      - { id: btn_add_to_cart, label: Thêm vào giỏ, to: cart }
+
+  cart:
+    name: Giỏ hàng
+    group: Mua hàng
+    files: [app/src/main/java/com/example/shop/cart/CartScreen.kt]
+    requires: [login]
+    actions:
+      - { id: btn_checkout, label: Thanh toán, to: checkout }
+
+  checkout:
+    name: Thanh toán
+    group: Mua hàng
+    files: [app/src/main/java/com/example/shop/checkout/CheckoutScreen.kt]
+    requires: [login, cart_has_item]
+    actions:
+      - { id: btn_pay, label: Đặt hàng, to: order_success }
+
+  order_success:
+    name: Đặt hàng thành công
+    group: Mua hàng
+    files: [app/src/main/java/com/example/shop/checkout/OrderSuccessScreen.kt]
+    actions:
+      - { id: btn_view_order, label: Xem đơn hàng, to: order_detail }
+      - { id: btn_back_home, label: Về trang chủ, to: home }
+
+  profile:
+    name: Tài khoản
+    group: Tài khoản
+    files: [app/src/main/java/com/example/shop/profile/ProfileScreen.kt]
+    requires: [login]
+    actions:
+      - { id: menu_orders, label: Đơn hàng của tôi, to: order_history }
+      - { id: menu_settings, label: Cài đặt, to: settings }
+
+  order_history:
+    name: Lịch sử đơn hàng
+    group: Tài khoản
+    files: [app/src/main/java/com/example/shop/orders/OrderHistoryScreen.kt]
+    requires: [login]
+    actions:
+      - id: cell_order
+        label: Đơn hàng
+        to: order_detail
+        steps:
+          - tapOn: { id: cell_order, index: 0 }
+
+  order_detail:
+    name: Chi tiết đơn hàng
+    group: Tài khoản
+    files: [app/src/main/java/com/example/shop/orders/OrderDetailScreen.kt]
+    requires: [login]
+    actions: []
+
+  settings:
+    name: Cài đặt
+    group: Tài khoản
+    files: [app/src/main/java/com/example/shop/settings/SettingsScreen.kt]
+    requires: [login]
+    actions:
+      - { id: btn_logout, label: Đăng xuất, to: login }
+
+  promo_legacy:
+    name: Khuyến mãi (cũ)
+    group: Khác
+    files: [app/src/main/java/com/example/shop/promo/PromoScreen.kt]
+    actions: []
