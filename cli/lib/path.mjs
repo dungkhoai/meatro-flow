@@ -55,6 +55,23 @@ export function requiresOnPath(project, p) {
   return out;
 }
 
+/** Cách chạy subflow: shell (1 lần mỗi lượt), seed (app tự nạp qua launch argument), ui (chạy file flow). */
+export const subflowKind = (sf) => (sf?.shell ? 'shell' : sf?.seed ? 'seed' : 'ui');
+
+/**
+ * Khóa phiên: các flow chỉ cần cùng một nhóm subflow `keep` (vd. login) dùng chung phiên trên một máy:
+ * flow đầu chạy login, flow sau mở lại app không clearState và bỏ qua login. null = luôn clearState.
+ */
+export function sessionKey(project, p) {
+  const reqs = requiresOnPath(project, p).filter((r) => subflowKind(project.subflows[r]) !== 'shell');
+  if (!reqs.length || !reqs.every((r) => subflowKind(project.subflows[r]) === 'ui' && project.subflows[r].keep)) return null;
+  return reqs.slice().sort().join(',');
+}
+
+/** Subflow shell cần chạy trước các flow (mỗi lệnh một lần). */
+export const shellSubflows = (project, paths) =>
+  [...new Set(paths.flatMap((p) => requiresOnPath(project, p)))].filter((r) => subflowKind(project.subflows[r]) === 'shell');
+
 /** Đường đi dạng dữ liệu, cho viewer và lệnh `mflow path`. */
 export function describePath(project, p) {
   const { screens } = project;
@@ -86,8 +103,9 @@ export function pathToText(project, p) {
  * Sinh nội dung file flow Maestro.
  * - screenshot: đường dẫn ảnh (không đuôi .png) chụp ở màn cuối, hoặc null.
  * - shots: { <màn>: đường dẫn } chụp thêm ở các màn dọc đường (gộp nhiều màn vào một flow).
+ * - continueSession: flow trước trên cùng máy đã chạy các subflow `keep` này → không clearState, bỏ qua chúng.
  */
-export function buildFlow(project, p, { screenshot = null, shots = {}, name = null } = {}) {
+export function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false } = {}) {
   const { screens, app, subflows } = project;
   const web = app.platform === 'web';
   if (!web && !app.id) throw new Error('Thiếu app.id trong screens.yaml.');
@@ -98,10 +116,17 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
   const snap = (id) => (at[id] ? [{ takeScreenshot: at[id] }] : []);
 
   const steps = [];
-  steps.push(app.clearState ? { launchApp: { clearState: true } } : 'launchApp');
-  for (const sub of requiresOnPath(project, p)) {
+  const reqs = requiresOnPath(project, p);
+  for (const sub of reqs) if (!subflows[sub]) throw new Error(`Màn hình cần subflow "${sub}" nhưng subflows.${sub} chưa được khai báo.`);
+  const seeds = reqs.filter((r) => subflowKind(subflows[r]) === 'seed').map((r) => subflows[r].seed);
+  const launch = {};
+  if (app.clearState && !continueSession) launch.clearState = true;
+  if (seeds.length) launch.arguments = { mflow_seed: seeds.join(',') };
+  steps.push(Object.keys(launch).length ? { launchApp: launch } : 'launchApp');
+  for (const sub of reqs) {
     const sf = subflows[sub];
-    if (!sf?.file) throw new Error(`Màn hình cần subflow "${sub}" nhưng subflows.${sub} chưa được khai báo.`);
+    if (subflowKind(sf) !== 'ui' || (continueSession && sf.keep)) continue; // shell chạy ngoài, seed qua launch argument
+    if (!sf.file) throw new Error(`subflows.${sub} cần file, seed hoặc shell.`);
     steps.push({ runFlow: path.resolve(project.mflowDir, sf.file) });
   }
   if (p.start.kind === 'deeplink') steps.push({ openLink: screens[p.start.screen].deepLink });

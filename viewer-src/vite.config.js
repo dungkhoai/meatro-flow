@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
 
 // Build ra ../viewer (được commit) để `mflow serve` chạy không cần build.
-// Dev: chạy `mflow serve` ở cổng 4600 rồi `npm run dev:viewer` (proxy /api, /shots).
+// Dev: chạy `mflow serve` ở cổng 4600 rồi `npm run dev:viewer` (proxy /api, /p/<id>/api…).
 export default defineConfig({
   root: here,
   base: '/',
@@ -13,6 +13,6 @@ export default defineConfig({
   build: { outDir: '../viewer', emptyOutDir: true, chunkSizeWarningLimit: 2000 },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:4600', '/shots': 'http://127.0.0.1:4600' },
+    proxy: { '/api': 'http://127.0.0.1:4600', '^/p/[^/]+/(api|shots|runs)/': 'http://127.0.0.1:4600' },
   },
 });

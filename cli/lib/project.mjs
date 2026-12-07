@@ -46,7 +46,15 @@ export function loadProject(root) {
   const subflows = {};
   for (const [name, value] of Object.entries(raw.subflows ?? {})) {
     const def = typeof value === 'string' ? { file: value } : value ?? {};
-    subflows[name] = { name, file: def.file, description: def.description ?? null };
+    subflows[name] = {
+      name, file: def.file ?? null, description: def.description ?? null,
+      // keep: trạng thái còn sau khi mở lại app (đăng nhập) → mỗi máy chỉ chạy lần đầu của lượt.
+      keep: def.keep === true,
+      // seed: app tự nạp dữ liệu qua launch argument mflow_seed (SDK), không bấm UI. Chuỗi = tên seed khác tên subflow.
+      seed: def.seed === true ? name : typeof def.seed === 'string' && def.seed ? def.seed : null,
+      // shell: lệnh chạy một lần mỗi lượt chụp trên máy chạy mflow (seed backend qua API, ...).
+      shell: typeof def.shell === 'string' && def.shell ? def.shell : null,
+    };
   }
 
   const screens = {};

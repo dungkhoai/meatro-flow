@@ -34,7 +34,7 @@ export function staleScreens(project, shots = readShots(project), runs = listRun
   return out;
 }
 
-const shotUrl = (file, hash) => `/shots/${file.split('/').map(encodeURIComponent).join('/')}?v=${hash.slice(0, 8)}`;
+const shotUrl = (file, hash) => `shots/${file.split('/').map(encodeURIComponent).join('/')}?v=${hash.slice(0, 8)}`;
 
 export function buildGraph(project) {
   const shots = readShots(project);

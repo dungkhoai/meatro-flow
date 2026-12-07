@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { buildFlow, findPath, pathToText, planFlows } from './path.mjs';
+import { buildFlow, findPath, pathToText, planFlows, requiresOnPath, sessionKey, shellSubflows } from './path.mjs';
 import { saveNotes, writeSnapshots } from './project.mjs';
 import { diffVersions, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
 
@@ -20,6 +20,12 @@ export function openScreen(project, id, opts = {}) {
   const p = findPath(project, id);
   if (!p) throw new Error(`Màn "${id}" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.`);
   console.log(`→ ${pathToText(project, p)}`);
+  for (const name of shellSubflows(project, [p])) {
+    const cmd = project.subflows[name].shell;
+    console.log(`→ ${name}: ${cmd}`);
+    const r = spawnSync(cmd, { cwd: project.root, shell: true, stdio: 'inherit', env: { ...process.env, MFLOW_DEVICES: opts.device ?? '' } });
+    if (r.status !== 0) throw new Error(`subflows.${name} lỗi: ${cmd}`);
+  }
   const file = writeFlow(project, id, 'open', buildFlow(project, p));
   const args = [...(opts.device ? ['--device', opts.device] : []), 'test', file];
   const res = spawnSync('maestro', args, { stdio: 'inherit' });
@@ -81,9 +87,32 @@ function assignLanes(flows, laneCount) {
   return lanes.filter((l) => l.flows.length);
 }
 
-function runShell(cmd, cwd, onLog, signal) {
+/**
+ * Thứ tự flow trên một làn: các flow cùng khóa phiên (chỉ cần subflow keep như login) đứng liền nhau,
+ * flow sau trong nhóm mở lại app không clearState và bỏ qua login. Trả về số flow dùng lại phiên.
+ */
+export function orderForSessions(project, laneFlows) {
+  const key = new Map(laneFlows.map((f) => [f, sessionKey(project, f.path)]));
+  const groups = new Map();
+  for (const f of laneFlows) {
+    const k = key.get(f) ?? `\0${groups.size}`; // flow không có khóa: nhóm riêng
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(f);
+  }
+  laneFlows.splice(0, laneFlows.length, ...[...groups.values()].flat());
+  let prev = null, reused = 0;
+  for (const f of laneFlows) {
+    const k = key.get(f);
+    f.continueSession = k !== null && k === prev;
+    if (f.continueSession) reused++;
+    prev = k;
+  }
+  return reused;
+}
+
+function runShell(cmd, cwd, onLog, signal, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
     const onAbort = () => child.kill('SIGTERM');
     signal?.addEventListener('abort', onAbort, { once: true });
     const feed = (d) => String(d).split(/\r?\n/).filter((l) => l.trim()).forEach((l) => onLog?.(l));
@@ -152,6 +181,31 @@ export async function capture(project, ids, opts = {}) {
     }
   }
 
+  // Subflow shell (seed backend...): mỗi lệnh chạy một lần cho cả lượt, trước khi mở app.
+  for (const name of shellSubflows(project, flows.map((f) => f.path))) {
+    const cmd = project.subflows[name].shell;
+    log(`Seed ${name}: ${cmd}`);
+    run.current = [name];
+    progress();
+    const ok = await runShell(cmd, project.root, (l) => log(l, name), opts.signal, { MFLOW_DEVICES: laneDevices.filter(Boolean).join(','), MFLOW_RUN: run.id });
+    if (ok) continue;
+    const error = opts.signal?.aborted ? 'Đã hủy.' : `subflows.${name} lỗi: ${cmd}`;
+    for (const f of flows.filter((x) => requiresOnPath(project, x.path).includes(name))) {
+      for (const s of f.screens) run.results.push({ screen: s, status: 'failed', error, ms: 0, flow: f.target });
+      run.pending = run.pending.filter((x) => !f.screens.includes(x));
+      for (const l of lanes) l.flows = l.flows.filter((x) => x !== f);
+    }
+    if (opts.signal?.aborted) return finish();
+  }
+  run.current = [];
+
+  const reused = lanes.reduce((t, l) => t + orderForSessions(project, l.flows), 0);
+  run.plan.reusedSessions = reused;
+  if (reused) {
+    const keeps = [...new Set(flows.filter((f) => f.continueSession).flatMap((f) => requiresOnPath(project, f.path)).filter((r) => project.subflows[r]?.keep))];
+    log(`Giữ phiên: ${reused} flow mở lại app không xóa dữ liệu, bỏ qua ${keeps.join(', ')}`);
+  }
+
   const t0 = Date.now();
   const record = (screen, file, flow) => {
     const at = new Date().toISOString();
@@ -177,15 +231,22 @@ export async function capture(project, ids, opts = {}) {
   };
 
   await Promise.all(lanes.map(async (lane, k) => {
+    if (!lane.flows.length) return;
     const device = web ? null : laneDevices[k];
     const tag = device ?? (web ? `web-${k + 1}` : 'máy');
     const out = path.join(path.dirname(runArtifactsDir(project, run, '_')), `lane-${k + 1}`);
     fs.mkdirSync(out, { recursive: true });
     const tmpOf = (f, s) => path.join(project.shotsDir, `.tmp-${run.id}-${f.target}-${s}`);
-    const files = lane.flows.map((f) => {
+    // Mỗi làn một thư mục, file đánh số để Maestro chạy đúng thứ tự (cần cho giữ phiên).
+    const flowDir = path.join(project.generatedDir, 'paths', `lane-${k + 1}`);
+    fs.rmSync(flowDir, { recursive: true, force: true });
+    fs.mkdirSync(flowDir, { recursive: true });
+    const files = lane.flows.map((f, i) => {
       for (const s of f.screens) for (const x of [tmpOf(f, s), `${tmpOf(f, s)}.png`]) fs.rmSync(x, { force: true });
       const shotsAt = Object.fromEntries(f.screens.map((s) => [s, tmpOf(f, s)]));
-      return writeFlow(project, f.target, 'capture', buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}` }));
+      const file = path.join(flowDir, `${String(i + 1).padStart(2, '0')}-${f.target}.yaml`);
+      fs.writeFileSync(file, buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession }));
+      return file;
     });
     const done = new Set();
     // Ảnh nào chụp xong thì ghi luôn (chờ file đứng yên ~0.3s để chắc Maestro đã ghi xong).

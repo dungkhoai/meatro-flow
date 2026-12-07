@@ -55,6 +55,10 @@ vào `requires`. Subflow nằm trong `.mflow/subflows/*.yaml` và khai báo tron
 Chưa có subflow phù hợp thì tạo mới bằng lệnh Maestro. Không ghi mật khẩu hay dữ liệu thật vào
 subflow: dùng biến `${MAESTRO_TEST_...}` và hỏi người dùng giá trị test nếu cần.
 
+Để không chạy lại mỗi flow: đăng nhập còn sau khi mở lại app thì thêm `keep: true`; app có chỗ nạp dữ liệu test
+trong bản debug thì dùng `seed: true` (gắn `MeatroFlow.seed` vào code khởi động, xem references/screens-yaml.md);
+dữ liệu ở backend thì `shell: <lệnh>`. Chỉ đề xuất `seed` khi được phép sửa code khởi động app.
+
 ## Khi đổi tên hoặc xóa màn hình
 
 - Tránh đổi id màn đã có, vì ảnh, ghi chú và lịch sử bám theo id. Bắt buộc đổi thì sửa cùng lúc:
@@ -123,4 +127,4 @@ hoặc "làm các task còn mở":
 
 "Màn X vào từ đâu", "nút Y mở màn nào" thì trả lời từ `screens.yaml` và `mflow path <id>`,
 không đoán từ code. Thấy code và `screens.yaml` lệch nhau thì báo và đề xuất sửa.
-Muốn xem toàn bộ sơ đồ thì chạy `mflow serve` (web viewer tại http://127.0.0.1:4600).
+Muốn xem toàn bộ sơ đồ thì chạy `mflow serve` (web viewer tại http://127.0.0.1:4600, trang đầu chọn project).

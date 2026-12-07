@@ -28,7 +28,7 @@ function Crumbs({ path, onSelect }) {
 function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, mutate, onCompareNote }) {
   const before = reportedVersion(n, s);
   const canCompare = before && s.shot && before.v !== s.shot.v;
-  const setStatus = (status) => mutate(`/api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
+  const setStatus = (status) => mutate(`api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
   const el = n.element ? (s.actions.find((a) => a.id === n.element)?.label ?? n.element) : null;
   return (
     <div className={`note s-${n.status}${editing ? ' editing' : ''}`} onMouseEnter={() => onHover(n.id)} onMouseLeave={() => onHover(null)}>
@@ -38,7 +38,7 @@ function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, muta
           <b>{n.id}</b> · {TYPES[n.type] ?? n.type} · {n.author}
         </span>
         <select value={n.status} aria-label={`Trạng thái ${n.id}`}
-          onChange={(e) => mutate(`/api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status: e.target.value })}>
+          onChange={(e) => mutate(`api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status: e.target.value })}>
           {Object.entries(STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       </div>
@@ -84,18 +84,18 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
 
   const save = async (d) => {
     if (d.mode === 'new') {
-      await mutate('/api/notes', 'POST', { screen: s.id, text: d.text, type: d.type, element: d.element || undefined, region: d.region ?? undefined, author: d.author });
+      await mutate('api/notes', 'POST', { screen: s.id, text: d.text, type: d.type, element: d.element || undefined, region: d.region ?? undefined, author: d.author });
     } else {
       const orig = graph.notes.find((n) => n.id === d.noteId);
       const sameRegion = JSON.stringify(orig?.region ?? null) === JSON.stringify(d.region ?? null);
-      await mutate(`/api/notes/${encodeURIComponent(d.noteId)}`, 'PATCH', {
+      await mutate(`api/notes/${encodeURIComponent(d.noteId)}`, 'PATCH', {
         text: d.text, type: d.type, status: d.status, element: d.element || null,
         ...(sameRegion ? {} : { region: d.region ?? null }),
       });
     }
     setDraft(null);
   };
-  const remove = async (id) => { await mutate(`/api/notes/${encodeURIComponent(id)}`, 'DELETE'); setDraft(null); };
+  const remove = async (id) => { await mutate(`api/notes/${encodeURIComponent(id)}`, 'DELETE'); setDraft(null); };
 
   // Popover nằm trên ảnh khi task có vùng; không có vùng thì form nằm trong thẻ task / cuối danh sách.
   const inlineEdit = draft && !draft.region;

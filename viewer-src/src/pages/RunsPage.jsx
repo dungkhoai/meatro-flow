@@ -24,7 +24,7 @@ function ResultRow({ x, run, byId, onSelect, onCompare, mutate }) {
   const f = x.failure;
   const makeTask = async () => {
     const where = f?.stuckAt?.from ?? x.screen;
-    const n = await mutate('/api/notes', 'POST', {
+    const n = await mutate('api/notes', 'POST', {
       screen: byId[where] ? where : x.screen,
       type: 'bug',
       element: f?.stuckAt?.action ?? undefined,
@@ -63,7 +63,7 @@ function ResultRow({ x, run, byId, onSelect, onCompare, mutate }) {
         )}
         {x.status === 'new' && ver(x.v) && <img src={ver(x.v).url} alt={`v${x.v}`} loading="lazy" />}
         {x.status === 'failed' && f?.shot && (
-          <a href={`/runs/${f.shot}`} target="_blank" rel="noreferrer" title="Màn hình lúc Maestro dừng"><img src={`/runs/${f.shot}`} alt="Lúc lỗi" loading="lazy" /></a>
+          <a href={`runs/${f.shot}`} target="_blank" rel="noreferrer" title="Màn hình lúc Maestro dừng"><img src={`runs/${f.shot}`} alt="Lúc lỗi" loading="lazy" /></a>
         )}
       </div>
     </div>
@@ -80,7 +80,7 @@ export default function RunsPage({ graph, byId, sub, onRun, onSelect, onCompare,
   useEffect(() => {
     if (!id) return;
     let alive = true;
-    api(`/api/runs/${encodeURIComponent(id)}`).then((r) => { if (alive) { setRun(r); setErr(null); } }, (e) => alive && setErr(e.message));
+    api(`api/runs/${encodeURIComponent(id)}`).then((r) => { if (alive) { setRun(r); setErr(null); } }, (e) => alive && setErr(e.message));
     return () => { alive = false; };
   }, [id, graph.runs]);
 

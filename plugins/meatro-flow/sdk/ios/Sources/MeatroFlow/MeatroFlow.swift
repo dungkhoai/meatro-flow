@@ -19,6 +19,41 @@ public enum MeatroFlow {
     public static let screenPrefix = "screen_"
 
     public static func screenTag(_ name: String) -> String { screenPrefix + name }
+
+    public static let seedArgument = "mflow_seed"
+
+    /// Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item").
+    /// Đọc từ launch arguments (`-mflow_seed a,b` hoặc `mflow_seed=a,b`) hoặc UserDefaults.
+    public static func seeds(arguments: [String] = ProcessInfo.processInfo.arguments) -> [String] {
+        var raw = UserDefaults.standard.string(forKey: seedArgument)
+        for (i, arg) in arguments.enumerated() {
+            if arg.hasPrefix("\(seedArgument)=") || arg.hasPrefix("-\(seedArgument)=") {
+                raw = String(arg.split(separator: "=", maxSplits: 1)[1])
+            } else if (arg == seedArgument || arg == "-\(seedArgument)"), i + 1 < arguments.count {
+                raw = arguments[i + 1]
+            }
+        }
+        return (raw ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Nạp dữ liệu test thay cho bấm qua UI (subflow khai báo `seed: true` trong screens.yaml).
+    /// Gọi lúc app khởi động, chỉ trong bản debug:
+    ///
+    ///     #if DEBUG
+    ///     MeatroFlow.seed { name in
+    ///         switch name {
+    ///         case "login": Session.shared.signInTestUser()
+    ///         case "cart_has_item": Cart.shared.add("DEMO-001")
+    ///         default: break
+    ///         }
+    ///     }
+    ///     #endif
+    @discardableResult
+    public static func seed(_ run: (String) -> Void) -> [String] {
+        let names = seeds()
+        names.forEach(run)
+        return names
+    }
 }
 
 public extension View {

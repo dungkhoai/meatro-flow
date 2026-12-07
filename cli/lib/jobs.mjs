@@ -13,7 +13,28 @@ import { findPath } from './path.mjs';
 
 const MODE_LABEL = { screens: 'Chụp lại màn đã chọn', stale: 'Chụp màn cần chụp lại', all: 'Chụp lại tất cả' };
 
-export function createJobQueue(root, { devices = null, workers = null, watch = false, log = console.log, runner = undefined } = {}) {
+/**
+ * Khóa dùng chung giữa các hàng đợi (nhiều project trên một server cùng điều khiển một thiết bị):
+ * mỗi lúc chỉ một job chạy, job khác chờ theo thứ tự.
+ */
+export function createLock() {
+  let holder = null;
+  const waiters = [];
+  return {
+    get holder() { return holder; },
+    acquire(who) {
+      if (!holder) { holder = who; return Promise.resolve(); }
+      return new Promise((resolve) => waiters.push({ who, resolve }));
+    },
+    release() {
+      const n = waiters.shift();
+      holder = n?.who ?? null;
+      n?.resolve();
+    },
+  };
+}
+
+export function createJobQueue(root, { devices = null, workers = null, watch = false, log = console.log, runner = undefined, lock = null, name = null } = {}) {
   const jobs = [];
   let seq = 0;
   let running = null;
@@ -21,7 +42,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
   const pub = (j) => ({
     id: j.id, mode: j.mode, label: j.label, source: j.source, build: j.build, status: j.status, screens: j.screens,
     createdAt: j.createdAt, startedAt: j.startedAt, finishedAt: j.finishedAt, error: j.error, runId: j.runId,
-    progress: j.progress, pending: j.pending ?? null, log: j.log.slice(-60),
+    progress: j.progress, pending: j.pending ?? null, waitingFor: j.waitingFor ?? null, log: j.log.slice(-60),
   });
 
   const resolveScreens = (project, j) => {
@@ -36,6 +57,13 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
     if (!next) return;
     running = next;
     const j = next;
+    if (lock) {
+      // Project khác đang chụp: chờ tới lượt (job vẫn ở trạng thái chờ, hủy được).
+      if (lock.holder) j.waitingFor = lock.holder;
+      await lock.acquire(name ?? root);
+      delete j.waitingFor;
+      if (j.status !== 'queued') { lock.release(); running = null; setImmediate(runNext); return; }
+    }
     j.status = 'running';
     j.startedAt = new Date().toISOString();
     j.controller = new AbortController();
@@ -76,6 +104,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
       j.finishedAt = new Date().toISOString();
       delete j.controller;
       running = null;
+      lock?.release();
       // Giữ 20 job gần nhất.
       const old = jobs.filter((x) => ['done', 'failed', 'cancelled'].includes(x.status));
       for (const x of old.slice(0, Math.max(0, old.length - 20))) jobs.splice(jobs.indexOf(x), 1);
@@ -150,12 +179,12 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
           clearTimeout(timer);
           timer = setTimeout(() => {
             const { job, merged } = enqueue({ mode: 'stale', build: true, source: 'watch', label: 'Tự chụp sau khi sửa code' });
-            log(`[watch] code đổi → ${merged ? 'gộp vào' : 'tạo'} ${job.id}`);
+            log(`[watch]${name ? ` ${name}:` : ''} code đổi → ${merged ? 'gộp vào' : 'tạo'} ${job.id}`);
           }, 4000);
         }));
       } catch { /* thư mục không theo dõi được */ }
     }
-    log(`[watch] theo dõi ${files.size} file trong ${dirs.size} thư mục`);
+    log(`[watch]${name ? ` ${name}:` : ''} theo dõi ${files.size} file trong ${dirs.size} thư mục`);
   }
 
   return {

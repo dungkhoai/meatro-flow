@@ -12,14 +12,18 @@ export function validate(project, { code = false } = {}) {
   const warn = (message, screen = null) => issues.push({ level: 'warn', screen, message });
   const { app, screens, subflows } = project;
 
-  if (!app.id) err('Thiếu app.id (applicationId của Android hoặc bundle id của iOS).');
-  if (!['android', 'ios'].includes(app.platform)) err(`app.platform phải là android hoặc ios, đang là "${app.platform}".`);
+  if (app.platform === 'web') { if (!app.url) err('App web cần app.url (trang mở đầu tiên).'); }
+  else if (!app.id) err('Thiếu app.id (applicationId của Android hoặc bundle id của iOS).');
+  if (!['android', 'ios', 'web'].includes(app.platform)) err(`app.platform phải là android, ios hoặc web, đang là "${app.platform}".`);
   if (!app.root) err('Thiếu app.root (màn hình hiện ra đầu tiên sau khi mở app).');
   else if (!screens[app.root]) err(`app.root = "${app.root}" không có trong screens.`);
 
   for (const [name, sf] of Object.entries(subflows)) {
-    if (!sf.file) err(`subflows.${name} thiếu file.`);
-    else if (!fs.existsSync(path.resolve(project.mflowDir, sf.file))) err(`subflows.${name}: không thấy file ${sf.file}.`);
+    if (sf.file && !fs.existsSync(path.resolve(project.mflowDir, sf.file))) err(`subflows.${name}: không thấy file ${sf.file}.`);
+    if (!sf.file && !sf.seed && !sf.shell) err(`subflows.${name} cần file (flow Maestro), seed (app tự nạp qua SDK) hoặc shell (lệnh chạy một lần).`);
+    if (sf.keep && (sf.seed || sf.shell)) warn(`subflows.${name}: keep chỉ có tác dụng với subflow chạy bằng file.`);
+    if (sf.seed && sf.shell) warn(`subflows.${name}: có cả seed và shell, chỉ dùng shell.`);
+    if (sf.seed && app.platform === 'web') warn(`subflows.${name}: seed qua launch argument không dùng được cho app web.`);
   }
 
   for (const s of Object.values(screens)) {

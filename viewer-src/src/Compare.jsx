@@ -48,7 +48,7 @@ export default function Compare({ screen, a: a0, b: b0, region = null, title = n
     let alive = true;
     setStats(null); setErr(null);
     if (a === b) return undefined;
-    fetch(`/api/diff?screen=${encodeURIComponent(screen.id)}&a=${a}&b=${b}`).then(async (r) => {
+    fetch(`api/diff?screen=${encodeURIComponent(screen.id)}&a=${a}&b=${b}`).then(async (r) => {
       const d = await r.json();
       if (!alive) return;
       if (!r.ok) setErr(d.error); else setStats(d);
@@ -111,7 +111,7 @@ export default function Compare({ screen, a: a0, b: b0, region = null, title = n
           )}
           {mode === 'diff' && a !== b && (
             <figure>
-              <div className="cmp-img"><img src={`/api/diff.png?screen=${encodeURIComponent(screen.id)}&a=${a}&b=${b}`} alt="Ảnh khác biệt" draggable="false" /><Marks box={null} region={region} /></div>
+              <div className="cmp-img"><img src={`api/diff.png?screen=${encodeURIComponent(screen.id)}&a=${a}&b=${b}`} alt="Ảnh khác biệt" draggable="false" /><Marks box={null} region={region} /></div>
               <div className="cmp-cap">Màu đỏ: pixel khác giữa v{a} và v{b} (đã bỏ qua thanh trạng thái)</div>
             </figure>
           )}

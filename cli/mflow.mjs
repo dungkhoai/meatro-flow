@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { IS_PLUGIN, SDK_DIR, SKILL_DIR, TEMPLATES_DIR } from './lib/kit.mjs';
-import { NOTE_STATUSES, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
+import { NOTE_STATUSES, findProjectRoot, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
+import { addProject, configDir, listProjects, removeProject } from './lib/registry.mjs';
 import { buildFlow, findPath, pathToText } from './lib/path.mjs';
 import { validate } from './lib/validate.mjs';
 import { capture, detectDevices, openScreen } from './lib/maestro.mjs';
@@ -48,8 +49,12 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
 
   graph [--out <file>]         Xuất JSON đầy đủ (màn, chuyển màn, ảnh, ghi chú, cảnh báo)
   serve [--port 4600] [--host 127.0.0.1] [--jobs] [--watch] [--devices auto|id,...] [--workers N]
-                               Mở web viewer. --jobs: cho phép bấm "Chụp lại" trên viewer (hàng đợi job);
+                               Mở web viewer cho mọi project trên máy (trang / để chọn project).
+                               Chạy trong thư mục app thì app đó được thêm vào danh sách và mở sẵn.
+                               --jobs: cho phép bấm "Chụp lại" trên viewer (hàng đợi job; các project chụp lần lượt);
                                --watch: tự chụp màn bị ảnh hưởng mỗi khi sửa code (build trước nếu có app.build)
+  projects [add <thư mục> | remove <id|thư mục>]
+                               Danh sách project mà viewer cho chọn (lưu ở ~/.config/meatro-flow/projects.json)
 `;
 
 async function main(argv) {
@@ -250,9 +255,28 @@ async function main(argv) {
       return;
     }
 
+    case 'projects': {
+      const [sub, dir] = args;
+      if (sub === 'add') {
+        const p = addProject(dir ?? o.dir ?? '.');
+        return out(p, () => `✓ ${p.name} (${p.id}) · ${p.root}`);
+      }
+      if (sub === 'remove' || sub === 'rm') {
+        const p = removeProject(need(dir, 'Cần id hoặc thư mục: mflow projects remove <id>'));
+        return out(p, () => `✓ Đã bỏ ${p.name} khỏi danh sách (dữ liệu .mflow/ vẫn giữ nguyên).`);
+      }
+      if (sub) throw new Error(`Không rõ: mflow projects ${sub}. Dùng add hoặc remove.`);
+      const list = listProjects();
+      return out(list, () => list.length
+        ? list.map((p) => `${p.missing ? '✗' : '•'} ${p.id.padEnd(20)} ${p.name}  ${p.root}${p.missing ? '  (không còn .mflow/)' : ''}`).join('\n') + `\n\n${configDir()}/projects.json`
+        : 'Chưa có project. Chạy "mflow projects add <thư mục app>" hoặc "mflow init".');
+    }
+
     case 'serve': {
-      const p = project();
-      return serve(p.root, {
+      // Ngoài thư mục app vẫn mở được: chỉ có trang chọn project.
+      const root = findProjectRoot(o.dir ?? process.cwd());
+      if (!root && o.dir) throw new Error(`Không thấy .mflow/screens.yaml trong ${o.dir}.`);
+      return serve(root, {
         port: Number(o.port ?? 4600), host: o.host ?? '127.0.0.1', jobs: o.jobs || o.watch, watch: o.watch,
         devices: o.devices === 'auto' ? 'auto' : o.devices ? o.devices.split(',') : o.device ? [o.device] : null,
         workers: o.workers ? Number(o.workers) : null,
@@ -301,6 +325,7 @@ function init(o) {
     fs.cpSync(SKILL_DIR, dst, { recursive: true });
     console.log(`+ ${path.relative(root, dst)}/ (Claude Code skill)`);
   }
+  try { addProject(root); } catch { /* không ghi được cấu hình thì thôi */ }
   console.log(`\nTiếp theo:
   1. Thêm SDK: ${platform === 'android' ? `copy ${path.join(SDK_DIR, 'android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt')} vào app` : `thêm Swift package ${path.join(SDK_DIR, 'ios')}`}.
   2. Gắn mflowScreen("home") vào màn gốc, khai báo màn hình trong .mflow/screens.yaml.

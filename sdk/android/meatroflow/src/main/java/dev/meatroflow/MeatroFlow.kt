@@ -1,5 +1,6 @@
 package dev.meatroflow
 
+import android.content.Intent
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -22,8 +23,28 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
  */
 object MeatroFlow {
     const val SCREEN_PREFIX = "screen_"
+    const val SEED_ARG = "mflow_seed"
 
     fun screenTag(name: String): String = SCREEN_PREFIX + name
+
+    /** Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item"). */
+    fun seeds(intent: Intent?): List<String> =
+        intent?.getStringExtra(SEED_ARG)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+
+    /**
+     * Nạp dữ liệu test thay cho bấm qua UI (subflow khai báo `seed: true` trong screens.yaml).
+     * Gọi trong Activity.onCreate của bản debug, trước setContent, khi savedInstanceState == null:
+     *
+     *   if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { name ->
+     *       when (name) {
+     *           "login" -> session.signInTestUser()
+     *           "cart_has_item" -> cart.add("DEMO-001")
+     *       }
+     *   }
+     *
+     * Seed nên chạy đồng bộ (hoặc chặn tới khi xong) để màn đầu tiên đã thấy dữ liệu. Trả về các seed đã chạy.
+     */
+    fun seed(intent: Intent?, run: (String) -> Unit): List<String> = seeds(intent).onEach(run)
 }
 
 /**

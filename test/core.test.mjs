@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { loadProject } from '../cli/lib/project.mjs';
 import { buildFlow, findPath, pathToText } from '../cli/lib/path.mjs';
 import { validate } from '../cli/lib/validate.mjs';
+import os from 'node:os';
+import fsSync from 'node:fs';
+
+// Không đụng danh sách project thật của máy (~/.config/meatro-flow).
+process.env.MFLOW_CONFIG_DIR = fsSync.mkdtempSync(path.join(os.tmpdir(), 'mflow-cfg-'));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../examples/shop');
 const project = loadProject(root);
@@ -183,6 +188,103 @@ test('hàng đợi job: gộp yêu cầu, bỏ màn đang chờ chụp, màn c�
   } finally {
     console.error = err;
     q.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('danh sách project + server nhiều project: /p/<id>/, API tương đối, khóa chụp chung', async () => {
+  const fs = await import('node:fs');
+  const { addProject, listProjects, removeProject } = await import('../cli/lib/registry.mjs');
+  const { serve } = await import('../cli/lib/serve.mjs');
+  const { createLock } = await import('../cli/lib/jobs.mjs');
+  const p = addProject(path.join(root, 'app')); // thư mục con vẫn tìm ra gốc app
+  assert.equal(p.root, root);
+  assert.match(p.id, /^shop-[0-9a-f]{4}$/);
+  assert.equal(addProject(root).id, p.id); // thêm lại không nhân đôi
+  assert.equal(listProjects().length, 1);
+  assert.throws(() => addProject(os.tmpdir()), /mflow init/);
+
+  const log = console.log; console.log = () => {};
+  const server = serve(null, { port: 0 });
+  await new Promise((r) => server.once('listening', r));
+  console.log = log;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const list = await (await fetch(`${base}/api/projects`)).json();
+    assert.equal(list.projects[0].name, 'Shop demo');
+    assert.equal(list.projects[0].screens, 13);
+    const redirect = await fetch(`${base}/p/${p.id}`, { redirect: 'manual' });
+    assert.equal(redirect.headers.get('location'), `/p/${p.id}/`);
+    const g = await (await fetch(`${base}/p/${p.id}/api/graph`)).json();
+    const shot = g.screens.find((s) => s.id === 'home').shot.url;
+    assert.match(shot, /^shots\/home\.png\?v=/); // tương đối với /p/<id>/
+    assert.equal((await fetch(`${base}/p/${p.id}/${shot}`)).headers.get('content-type'), 'image/png');
+    assert.equal((await fetch(`${base}/p/nope/api/graph`)).status, 404);
+    assert.equal((await fetch(`${base}/p/${p.id}/shots/../../screens.yaml`)).status, 404);
+    assert.equal((await fetch(`${base}/p/${p.id}/api/jobs`)).status, 403); // không --jobs
+  } finally {
+    server.close();
+  }
+  removeProject(p.id);
+  assert.equal(listProjects().length, 0);
+
+  // Khóa chung: job của project thứ hai chờ project thứ nhất xong.
+  const lock = createLock();
+  const order = [];
+  await Promise.all(['a', 'b'].map(async (who) => {
+    await lock.acquire(who);
+    order.push(`${who}+`);
+    await new Promise((r) => setTimeout(r, 10));
+    order.push(`${who}-`);
+    lock.release();
+  }));
+  assert.deepEqual(order, ['a+', 'a-', 'b+', 'b-']);
+  assert.equal(lock.holder, null);
+  void fs;
+});
+
+test('bỏ qua bước lặp: keep giữ phiên đăng nhập, seed qua launch argument, shell chạy một lần', async () => {
+  const fs = await import('node:fs');
+  const { planFlows, requiresOnPath } = await import('../cli/lib/path.mjs');
+  const { capture, orderForSessions } = await import('../cli/lib/maestro.mjs');
+  const { flows } = planFlows(project, Object.keys(project.screens));
+  const lane = [...flows];
+  const reused = orderForSessions(project, lane);
+  const onlyLogin = lane.filter((f) => requiresOnPath(project, f.path).join() === 'login');
+  assert.ok(onlyLogin.length >= 2);
+  assert.equal(reused, onlyLogin.length - 1); // chỉ flow đầu của nhóm đăng nhập
+  assert.equal(lane.indexOf(onlyLogin.at(-1)) - lane.indexOf(onlyLogin[0]), onlyLogin.length - 1); // đứng liền nhau
+  const first = buildFlow(project, onlyLogin[0].path, { continueSession: onlyLogin[0].continueSession });
+  const next = buildFlow(project, onlyLogin[1].path, { continueSession: onlyLogin[1].continueSession });
+  assert.match(first, /clearState: true[\s\S]*login\.yaml/);
+  assert.doesNotMatch(next, /clearState|login\.yaml/);
+  const checkout = lane.find((f) => f.screens.includes('checkout'));
+  assert.equal(checkout.continueSession, false); // cần seed → luôn clearState
+  assert.match(buildFlow(project, checkout.path), /clearState: true\n\s+arguments:\n\s+mflow_seed: cart_has_item/);
+
+  // shell: chạy một lần cho cả lượt; lỗi thì chỉ màn cần nó báo lỗi.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(root, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const p2 = loadProject(tmp);
+  p2.subflows.orders = { name: 'orders', shell: 'echo seeded >> seed.log' };
+  p2.subflows.broken = { name: 'broken', shell: 'exit 3' };
+  p2.screens.order_history.requires = ['login', 'orders'];
+  p2.screens.settings.requires = ['login', 'broken'];
+  const png = fs.readFileSync(path.join(root, '.mflow/shots/home.png'));
+  const seen = [];
+  const runner = async (files, opts, { flows: fl, shotsAt }) => {
+    seen.push(...files.map((f) => path.basename(f)));
+    for (const f of fl) for (const s of f.screens) fs.writeFileSync(`${shotsAt(f, s)}.png`, png);
+    return true;
+  };
+  try {
+    const run = await capture(p2, ['order_history', 'settings', 'home'], { runner, trigger: 'test' });
+    assert.equal(fs.readFileSync(path.join(tmp, 'seed.log'), 'utf8'), 'seeded\n');
+    assert.match(run.results.find((r) => r.screen === 'settings').error, /subflows\.broken lỗi/);
+    assert.ok(['new'].includes(run.results.find((r) => r.screen === 'order_history').status));
+    assert.ok(seen.every((f, i) => f.startsWith(String(i + 1).padStart(2, '0') + '-'))); // file đánh số theo thứ tự chạy
+  } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

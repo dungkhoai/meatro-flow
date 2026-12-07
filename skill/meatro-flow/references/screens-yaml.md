@@ -14,10 +14,15 @@ app:
   shotThreshold: 0.001      # tỉ lệ pixel khác tối thiểu để thành phiên bản mới
   keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn
 
-subflows:                   # flow Maestro dùng chung, đường dẫn tính từ .mflow/
+subflows:                   # bước chuẩn bị dùng chung (đăng nhập, dữ liệu mẫu), màn nào cần thì ghi vào requires
   login:
-    file: subflows/login.yaml
+    file: subflows/login.yaml   # flow Maestro, đường dẫn tính từ .mflow/
+    keep: true                  # trạng thái còn sau khi mở lại app → mỗi máy chỉ chạy lần đầu của lượt chụp
     description: Đăng nhập tài khoản test, kết thúc ở màn home
+  cart_has_item:
+    seed: true                  # không bấm UI: app tự nạp dữ liệu khi mở với mflow_seed=cart_has_item (SDK)
+  orders:
+    shell: ./scripts/seed-orders.sh   # chạy một lần mỗi lượt chụp trên máy chạy mflow (seed backend qua API)
 
 screens:
   <id>:                     # snake_case; code gắn screen_<id> vào view gốc
@@ -44,9 +49,35 @@ screens:
 ## mflow ghép đường đi như thế nào
 
 1. Tìm đường ngắn nhất, xuất phát từ `app.root` (mở app) hoặc từ một màn có `deepLink`.
-2. Gộp `requires` của mọi màn trên đường đi, chạy theo thứ tự ngay sau `launchApp`.
+2. Gộp `requires` của mọi màn trên đường đi, chạy theo thứ tự ngay sau `launchApp`
+   (`seed` đi theo `launchApp.arguments.mflow_seed`, `shell` chạy trước cả lượt).
 3. Mỗi bước: chạy `steps` (hoặc `tapOn: {id}`) rồi `assertVisible: {id: screen_<đích>}`.
 4. `capture` thêm `takeScreenshot` ở cuối. Flow sinh ra nằm ở `.mflow/generated/paths/`.
+
+## Bỏ qua bước lặp lại (đăng nhập, dữ liệu mẫu)
+
+Mặc định mỗi flow mở app với `clearState` rồi chạy lại mọi subflow trong `requires`, nên chụp 10 màn là
+đăng nhập 10 lần. Ba cách bớt, chọn theo từng subflow:
+
+| Khai báo | Khi nào dùng | Cách chạy |
+|---|---|---|
+| `keep: true` | Trạng thái còn sau khi tắt mở app (token đăng nhập) | Flow đầu trên mỗi máy chạy subflow; các flow sau chỉ cần đúng nhóm subflow `keep` đó thì mở lại app **không** clearState và bỏ qua nó. mflow tự xếp các flow này liền nhau. |
+| `seed: true` (hoặc `seed: <tên>`) | App bản debug tự nạp được dữ liệu | `launchApp: {clearState: true, arguments: {mflow_seed: "login,cart_has_item"}}`. App gọi `MeatroFlow.seed(...)` (SDK) lúc khởi động. Không bấm UI, ảnh vẫn sạch vì vẫn clearState. Không dùng cho web. |
+| `shell: <lệnh>` | Dữ liệu nằm ở backend | Lệnh chạy một lần cho cả lượt chụp, trước khi mở app (`MFLOW_DEVICES`, `MFLOW_RUN` có trong env). Lệnh lỗi thì các màn cần nó báo lỗi, màn khác vẫn chụp. |
+
+Ưu tiên `seed` khi sửa được code app (nhanh nhất, ảnh giống hệt chạy riêng). `keep` không cần sửa app nhưng
+màn trong cùng phiên thấy dữ liệu do flow trước để lại (vd. đơn hàng vừa đặt), nên chỉ đánh dấu `keep` cho
+subflow mà các màn sau không bị ảnh hưởng. Flow cần thêm subflow không `keep` (hoặc `seed`) luôn clearState.
+
+Android (Activity.onCreate, bản debug):
+
+```kotlin
+if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { name ->
+    when (name) { "login" -> session.signInTestUser(); "cart_has_item" -> cart.add("DEMO-001") }
+}
+```
+
+iOS (lúc khởi động, `#if DEBUG`): `MeatroFlow.seed { name in switch name { case "login": ...; default: break } }`.
 
 ## .mflow/notes.yaml
 

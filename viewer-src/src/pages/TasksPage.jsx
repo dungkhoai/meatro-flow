@@ -54,7 +54,7 @@ export default function TasksPage({ graph, byId, search, onSelect, onCompare, mu
   const q = search.trim().toLowerCase();
   const notes = graph.notes.filter((n) => (!type || n.type === type) && (!author || n.author === author)
     && (!q || [n.id, n.text, n.screen, byId[n.screen]?.name, n.element].some((v) => String(v ?? '').toLowerCase().includes(q))));
-  const setStatus = (n, status) => mutate(`/api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
+  const setStatus = (n, status) => mutate(`api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
 
   return (
     <div className="page board-page">

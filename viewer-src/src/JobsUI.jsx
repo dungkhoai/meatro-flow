@@ -21,7 +21,7 @@ export function useStartJob(mutate) {
   const [msg, setMsg] = useState(null);
   const start = async (body) => {
     try {
-      const r = await mutate('/api/jobs', 'POST', body);
+      const r = await mutate('api/jobs', 'POST', body);
       setMsg(r.merged ? `Đã gộp vào ${r.job.id}${r.skipped?.length ? ` (${r.skipped.join(', ')} đang chờ chụp)` : ''}` : `Đã tạo ${r.job.id}`);
     } catch (e) {
       setMsg(e.message);
@@ -107,7 +107,7 @@ export function JobWidget({ graph, mutate, onOpen }) {
           {p ? `${p.done + p.failed}/${p.total} màn${p.flows ? ` · ${p.flows} flow` : ''}${p.failed ? ` · ${p.failed} lỗi` : ''}` : 'Đang chuẩn bị…'}
         </div>
         {p?.current?.length > 0 && <div className="muted small ellipsis">{p.current.includes('build') ? 'Đang build app…' : `Đang chạy: ${p.current.map((x) => byId[x] ?? x).join(', ')}`}</div>}
-        <button className="btn small" type="button" onClick={(e) => { e.stopPropagation(); mutate(`/api/jobs/${run.id}`, 'DELETE'); }}>Hủy</button>
+        <button className="btn small" type="button" onClick={(e) => { e.stopPropagation(); mutate(`api/jobs/${run.id}`, 'DELETE'); }}>Hủy</button>
       </>}
       {queued.length > 0 && <div className="muted small">{queued.length} job đang chờ: {queued.map((j) => j.mode === 'screens' ? j.screens.join(', ') : MODE[j.mode]).join(' · ')}</div>}
     </div>
@@ -130,7 +130,7 @@ export function JobCard({ job: j, graph, mutate }) {
         {j.source === 'watch' && <span className="chip r-changed">tự chụp khi sửa code</span>}
         {j.build && <span className="chip r-same">build trước</span>}
         <span className="spacer" />
-        {(j.status === 'running' || j.status === 'queued') && <button className="btn small danger" type="button" onClick={() => mutate(`/api/jobs/${j.id}`, 'DELETE')}>Hủy</button>}
+        {(j.status === 'running' || j.status === 'queued') && <button className="btn small danger" type="button" onClick={() => mutate(`api/jobs/${j.id}`, 'DELETE')}>Hủy</button>}
       </div>
       {j.screens && <div className="muted small">Màn: {j.screens.map((x) => byId[x] ?? x).join(', ')}</div>}
       {p && <>

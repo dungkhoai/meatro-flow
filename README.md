@@ -158,7 +158,8 @@ Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Andr
 | `mflow next [--screen] [--type] [--json]` | Task tiếp theo cần làm, kèm ngữ cảnh như `task` |
 | `mflow resolve <N-id> "<đã sửa gì>"` | Ghi cách sửa, chuyển task sang review |
 | `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON |
-| `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
+| `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
+| `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
 
 ## Chụp nhanh và đúng màn
 
@@ -173,6 +174,19 @@ mở app thay vì chạy song song:
   giống hệt lúc chụp riêng, để ảnh không lệch). App mẫu: 13 màn chỉ còn 7 lần mở app.
 - Mọi flow của một lượt chạy trong **một lần gọi Maestro** (khởi động Maestro và driver một lần).
 - Ảnh nào chụp xong được ghi ngay; flow dừng giữa đường thì các màn đã chụp trước đó vẫn được giữ.
+- **Không lặp lại đăng nhập, seed dữ liệu** (khai báo trong `subflows:`):
+  - `keep: true` (đăng nhập): mỗi máy chỉ chạy lần đầu, các flow sau cần đúng subflow đó thì mở lại app
+    không xóa dữ liệu. App mẫu: login từ 7 lần còn 2.
+  - `seed: true`: app bản debug tự nạp dữ liệu khi Maestro mở app với `mflow_seed=…` (`MeatroFlow.seed` trong SDK),
+    không bấm UI, ảnh vẫn sạch.
+  - `shell: ./seed.sh`: seed backend, chạy một lần cho cả lượt chụp.
+
+  ```yaml
+  subflows:
+    login:         { file: subflows/login.yaml, keep: true }
+    cart_has_item: { seed: true }
+    orders:        { shell: ./scripts/seed-orders.sh }
+  ```
 
 **Song song khi có thể.** Nhiều thiết bị: `--devices auto` (hoặc `--devices id1,id2`) chia flow cho từng máy,
 flow lâu nhất trước. App web (`platform: web`, `url: …`): `--workers 10` chạy 10 trình duyệt headless cùng lúc.
@@ -208,6 +222,12 @@ screens:
 ```
 
 ## Viewer
+
+Một server cho mọi app trên máy: mở http://localhost:4600/ để **chọn project** (thẻ mỗi app: số màn, task mở,
+chờ QC, lượt chụp gần nhất), hoặc bấm tên app ở góc trên thanh bên để đổi nhanh. Danh sách lưu ở
+`~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó, thêm tay
+bằng ô *Thêm project* hoặc `mflow projects add <thư mục>`. Đã có server chạy ở cổng 4600 thì `mflow serve`
+ở app khác chỉ thêm app vào server đó. Với `--jobs`, job của các project chụp lần lượt vì dùng chung thiết bị.
 
 Thanh bên trái có 5 trang:
 
@@ -259,7 +279,7 @@ Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
 
 ```
 npm run demo            # server API ở cổng 4600
-npm run dev:viewer      # Vite dev server ở 5173, proxy /api và /shots sang 4600
+npm run dev:viewer      # Vite dev server ở 5173, proxy /api và /p/<id>/api… sang 4600 (mở /p/<id>/)
 npm run build:viewer    # build ra viewer/ (nhớ commit)
 ```
 

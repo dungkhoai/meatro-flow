@@ -9,6 +9,7 @@ import RunsPage from './pages/RunsPage.jsx';
 import IssuesPage from './pages/IssuesPage.jsx';
 import { Icon } from './Bits.jsx';
 import { CaptureMenu, JobWidget } from './JobsUI.jsx';
+import { ProjectSwitcher } from './Projects.jsx';
 import { OPEN, api, fmtTime, parseRoute, reportedVersion, routeHash, runName } from './util.js';
 
 const TITLES = { flow: 'Sơ đồ màn hình', screens: 'Danh sách màn', tasks: 'Task', runs: 'Lượt chạy', issues: 'Cảnh báo' };
@@ -25,7 +26,7 @@ export default function App() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch('/api/graph', { cache: 'no-store' });
+      const res = await fetch('api/graph', { cache: 'no-store' });
       const text = await res.text();
       if (!res.ok) throw new Error(text);
       setError(null);
@@ -81,6 +82,8 @@ export default function App() {
     return data;
   }, [load]);
 
+  useEffect(() => { if (graph) document.title = `${graph.app.name} · Meatro Flow`; }, [graph?.app.name]);
+
   const byId = useMemo(() => Object.fromEntries((graph?.screens ?? []).map((s) => [s.id, s])), [graph]);
 
   const openCompare = useCallback((screenId, a, b, extra = {}) => setCompare({ screen: screenId, a, b, ...extra }), []);
@@ -90,7 +93,7 @@ export default function App() {
     if (s?.shot && before) setCompare({ screen: s.id, a: before.v, b: s.shot.v, region: n.region ?? null, title: `${n.id} · trước / sau · ${s.name}` });
   }, [byId]);
 
-  if (error && !graph) return <p className="error-text" style={{ padding: 16 }}>{error}</p>;
+  if (error && !graph) return <p className="error-text" style={{ padding: 16 }}>{error} · <a href="/">Chọn project khác</a></p>;
   if (!graph) return <p className="muted" style={{ padding: 16 }}>Đang tải…</p>;
 
   const { page } = route;
@@ -111,10 +114,7 @@ export default function App() {
   return (
     <div className="app">
       <aside className="side">
-        <div className="side-brand">
-          <strong>{graph.app.name}</strong>
-          <span className="muted small">{graph.app.platform === 'ios' ? 'iOS' : 'Android'} · {graph.app.id}</span>
-        </div>
+        <ProjectSwitcher app={graph.app} />
         <nav className="side-nav">
           {nav.map((n) => (
             <a key={n.key} href={routeHash({ page: n.key, screen: route.screen })} className={page === n.key ? 'on' : ''}

@@ -9,10 +9,11 @@ app:
 subflows:
   login:
     file: subflows/login.yaml
+    keep: true          # đăng nhập còn sau khi mở lại app: mỗi máy chỉ đăng nhập một lần mỗi lượt chụp
     description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
   cart_has_item:
-    file: subflows/seed_cart.yaml
-    description: Thêm 1 sản phẩm vào giỏ qua deep link debug
+    seed: true          # app bản debug tự thêm hàng vào giỏ khi mở với mflow_seed=cart_has_item (SDK)
+    description: Giỏ hàng có sẵn 1 sản phẩm
 
 screens:
   login:
