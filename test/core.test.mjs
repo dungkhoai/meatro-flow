@@ -186,3 +186,18 @@ test('hàng đợi job: gộp yêu cầu, bỏ màn đang chờ chụp, màn c�
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('plugin đã đóng gói chạy được và khớp mã nguồn skill', async () => {
+  const fs = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const plugin = path.resolve(root, '../../plugins/meatro-flow');
+  const out = execFileSync(path.join(plugin, 'bin/mflow'), ['validate', '--dir', root], { encoding: 'utf8' });
+  assert.match(out, /0 lỗi/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin/plugin.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(root, '../../package.json'), 'utf8'));
+  assert.equal(manifest.version, pkg.version, 'chạy npm run build:plugin');
+  for (const f of ['references/screens-yaml.md', 'references/android.md']) {
+    assert.equal(fs.readFileSync(path.join(plugin, 'skills/meatro-flow', f), 'utf8'),
+      fs.readFileSync(path.resolve(root, '../../skill/meatro-flow', f), 'utf8'), `${f} cũ, chạy npm run build:plugin`);
+  }
+});

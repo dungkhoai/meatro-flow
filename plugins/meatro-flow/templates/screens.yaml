@@ -1,0 +1,22 @@
+# Bản đồ màn hình của app. Nguồn sự thật cho mflow và web viewer.
+# Quy ước đầy đủ: CONVENTIONS.md của meatro-flow.
+app:
+  id: __APP_ID__          # applicationId (Android) hoặc bundle id (iOS)
+  name: __APP_NAME__
+  platform: __PLATFORM__  # android | ios
+  root: home              # màn hình hiện ra đầu tiên khi mở app (sau splash)
+  clearState: true        # xóa dữ liệu app trước mỗi lần chạy để ảnh ổn định
+
+# Flow Maestro dùng chung để đưa app vào trạng thái cần thiết.
+subflows:
+  login:
+    file: subflows/login.yaml
+    description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
+
+screens:
+  home:
+    name: Trang chủ
+    group: Main
+    files: []             # file code của màn, đường dẫn tính từ thư mục gốc app
+    requires: [login]     # subflow cần chạy trước khi vào màn này
+    actions: []           # các nút gây chuyển màn: { id, label, to }

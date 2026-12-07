@@ -1,0 +1,3 @@
+#!/bin/sh
+# Lệnh mflow của plugin meatro-flow (Claude Code đưa thư mục bin/ vào PATH).
+exec node "$(dirname "$0")/../dist/mflow.mjs" "$@"

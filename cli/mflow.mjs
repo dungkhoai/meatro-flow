@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { fileURLToPath } from 'node:url';
+import { IS_PLUGIN, SDK_DIR, SKILL_DIR, TEMPLATES_DIR } from './lib/kit.mjs';
 import { NOTE_STATUSES, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
 import { buildFlow, findPath, pathToText } from './lib/path.mjs';
 import { validate } from './lib/validate.mjs';
@@ -13,7 +13,6 @@ import { serve } from './lib/serve.mjs';
 import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
 import { nextTask, resolveTask, taskContext, taskToMarkdown } from './lib/task.mjs';
 
-const KIT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const HELP = `mflow: bản đồ màn hình cho app native (Android/iOS) dùng Maestro
 
@@ -280,7 +279,7 @@ function init(o) {
   const appId = o['app-id'] ?? 'com.example.app';
   const fill = (s) => s.replaceAll('__APP_ID__', appId).replaceAll('__PLATFORM__', platform).replaceAll('__APP_NAME__', o.name ?? path.basename(root));
 
-  const tpl = path.join(KIT_DIR, 'templates');
+  const tpl = TEMPLATES_DIR;
   const files = [
     ['screens.yaml', 'screens.yaml'],
     ['notes.yaml', 'notes.yaml'],
@@ -295,13 +294,15 @@ function init(o) {
     console.log(`+ ${path.relative(root, target)}`);
   }
 
-  if (!o['no-skill']) {
+  if (IS_PLUGIN) {
+    console.log('- skill meatro-flow đã có qua plugin Claude Code, không chép vào .claude/skills/');
+  } else if (!o['no-skill']) {
     const dst = path.join(root, '.claude', 'skills', 'meatro-flow');
-    fs.cpSync(path.join(KIT_DIR, 'skill', 'meatro-flow'), dst, { recursive: true });
+    fs.cpSync(SKILL_DIR, dst, { recursive: true });
     console.log(`+ ${path.relative(root, dst)}/ (Claude Code skill)`);
   }
   console.log(`\nTiếp theo:
-  1. Thêm SDK: ${platform === 'android' ? 'copy sdk/android/.../MeatroFlow.kt vào app' : 'thêm Swift package sdk/ios'} (xem README).
+  1. Thêm SDK: ${platform === 'android' ? `copy ${path.join(SDK_DIR, 'android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt')} vào app` : `thêm Swift package ${path.join(SDK_DIR, 'ios')}`}.
   2. Gắn mflowScreen("home") vào màn gốc, khai báo màn hình trong .mflow/screens.yaml.
   3. mflow validate --code, rồi mflow capture home.`);
 }

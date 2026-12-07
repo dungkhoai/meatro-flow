@@ -2,13 +2,12 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { addNote, deleteNote, loadProject, updateNote } from './project.mjs';
 import { buildGraph } from './graph.mjs';
 import { diffVersions, readRun } from './versions.mjs';
 import { createJobQueue } from './jobs.mjs';
+import { VIEWER_DIR } from './kit.mjs';
 
-const VIEWER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../viewer');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 function send(res, status, body, type = 'application/json; charset=utf-8') {

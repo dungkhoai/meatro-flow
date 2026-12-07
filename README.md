@@ -15,6 +15,33 @@ mflow diff checkout        # so phiên bản trước với hiện tại, ảnh 
 mflow serve                # web viewer: sơ đồ, danh sách màn, bảng task, lượt chạy
 ```
 
+## Cài làm plugin Claude Code
+
+Repo này kiêm marketplace (`.claude-plugin/marketplace.json`), plugin nằm ở `plugins/meatro-flow/`:
+lệnh `mflow` (đã bundle, không cần `npm install`), skill, viewer, SDK và template.
+
+```
+/plugin marketplace add dungkhoai/meatro-flow   # hoặc đường dẫn local: /plugin marketplace add ./meatro-flow
+/plugin install meatro-flow@meatro-tools
+# một bước (Claude Code 2.1.275+):
+/plugin install meatro-flow --marketplace dungkhoai/meatro-flow
+```
+
+Bật plugin xong, `mflow` có trên PATH của Claude, và có thêm các lệnh:
+
+| Lệnh | Việc |
+| --- | --- |
+| `/meatro-flow:setup` | Tích hợp vào app đang mở: init `.mflow/`, thêm SDK, tìm màn và nút trong code, khai báo, validate |
+| `/meatro-flow:capture [màn…\|--stale\|--all]` | Chụp lại (mặc định màn cần chụp lại), hỏi trước khi xóa dữ liệu app |
+| `/meatro-flow:fix [N-id\|next]` | Sửa task: ảnh vùng lỗi, `file:dòng`, sửa, chụp lại, diff, resolve |
+| `/meatro-flow:viewer [--jobs]` | Mở web viewer |
+| `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
+
+Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình (giữ `screens.yaml` khớp code).
+Cả team: thêm plugin vào `.claude/settings.json` của app bằng `--scope project`, mỗi người cài một lần.
+
+Sửa mã nguồn kit thì build lại plugin: `npm run build` (viewer + plugin), rồi commit `plugins/meatro-flow/`.
+
 ## Bộ base gồm gì
 
 | Thư mục | Nội dung |
@@ -25,6 +52,8 @@ mflow serve                # web viewer: sơ đồ, danh sách màn, bảng task
 | `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
 | `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
 | `skill/meatro-flow/` | Claude Code skill: khi Claude code màn hình sẽ tự gắn id, cập nhật `screens.yaml`, chạy validate |
+| `plugin-src/` | Lệnh riêng của plugin (`/meatro-flow:setup`, `capture`, `fix`, `viewer`, `status`) |
+| `plugins/meatro-flow/` | Plugin đã đóng gói (sinh bởi `npm run build:plugin`, commit để cài qua marketplace) |
 | `templates/` | File mẫu cho `mflow init` |
 | `examples/shop/` | App mẫu 13 màn hình để xem thử viewer |
 | `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |

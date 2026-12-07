@@ -1,0 +1,8 @@
+# Sinh tự động, không commit
+generated/
+shots/.tmp-*
+shots/history/
+# Output Maestro của màn chạy lỗi (log, ảnh lúc dừng). Kết quả lượt chạy (runs/R-*.json) vẫn commit.
+runs/*/
+# Mọi phiên bản ảnh của từng màn. Bỏ dòng này nếu muốn chia sẻ lịch sử ảnh qua git (repo sẽ nặng hơn).
+shots/versions/

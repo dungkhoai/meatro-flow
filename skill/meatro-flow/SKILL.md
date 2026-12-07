@@ -13,6 +13,11 @@ trong cùng một thay đổi, không để lại cho người khác.
 Trước khi làm, đọc `.mflow/screens.yaml` để biết id đang có. Cú pháp đầy đủ: `references/screens-yaml.md`.
 Mẫu code theo nền tảng: `references/android.md`, `references/ios.md`.
 
+<!-- mflow-cli -->
+Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua npx từ repo kit
+(`npx mflow …` nếu app đã cài kit làm devDependency), không tự cài gói lạ.
+<!-- /mflow-cli -->
+
 ## Khi tạo màn hình mới
 
 1. Chọn id snake_case, tiếng Anh, theo nghĩa màn hình: `checkout`, `order_detail`, `edit_profile`.
