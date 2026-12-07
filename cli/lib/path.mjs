@@ -121,7 +121,8 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
   const seeds = reqs.filter((r) => subflowKind(subflows[r]) === 'seed').map((r) => subflows[r].seed);
   const launch = {};
   if (app.clearState && !continueSession) launch.clearState = true;
-  if (seeds.length) launch.arguments = { mflow_seed: seeds.join(',') };
+  const args = { ...(app.launchArgs ?? {}), ...(seeds.length ? { mflow_seed: seeds.join(',') } : {}) };
+  if (Object.keys(args).length) launch.arguments = args;
   steps.push(Object.keys(launch).length ? { launchApp: launch } : 'launchApp');
   for (const sub of reqs) {
     const sf = subflows[sub];
@@ -129,12 +130,18 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
     if (!sf.file) throw new Error(`subflows.${sub} cần file, seed hoặc shell.`);
     steps.push({ runFlow: path.resolve(project.mflowDir, sf.file) });
   }
+  // Tới màn: chờ id màn (SDK chỉ gắn khi hết loading) và phần tử `ready` (dữ liệu API đã về).
+  const arrive = (id) => {
+    const s = screens[id], t = s.timeout ?? app.timeout;
+    const wait = (el) => (t ? { extendedWaitUntil: { visible: { id: el }, timeout: t } } : { assertVisible: { id: el } });
+    return [wait(screenTag(id)), ...(s.ready ? [wait(s.ready)] : [])];
+  };
   if (p.start.kind === 'deeplink') steps.push({ openLink: screens[p.start.screen].deepLink });
-  steps.push({ assertVisible: { id: screenTag(p.start.screen) } }, ...snap(p.start.screen));
+  steps.push(...arrive(p.start.screen), ...snap(p.start.screen));
   for (const h of p.hops) {
     if (h.action.steps) steps.push(...h.action.steps);
     else steps.push({ tapOn: { id: h.action.id } });
-    steps.push({ assertVisible: { id: screenTag(h.to) } }, ...snap(h.to));
+    steps.push(...arrive(h.to), ...snap(h.to));
   }
 
   const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...(name ? [`name: ${name}`] : [])].join('\n');

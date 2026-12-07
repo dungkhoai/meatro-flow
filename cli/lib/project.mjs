@@ -69,6 +69,9 @@ export function loadProject(root) {
       requires: def.requires ?? [],
       deepLink: def.deepLink ?? null,
       shotIgnore: def.shotIgnore ?? [],
+      // Dữ liệu từ API: chờ phần tử này hiện (danh sách đã tải xong) rồi mới đi tiếp / chụp.
+      ready: typeof def.ready === 'string' && def.ready ? def.ready : null,
+      timeout: Number(def.timeout) > 0 ? Number(def.timeout) : null, // ms chờ màn (và ready) hiện ra
       actions: (def.actions ?? []).map((a) => ({
         id: a?.id,
         label: a?.label ?? a?.id,
@@ -96,6 +99,9 @@ export function loadProject(root) {
       keepVersions: app.keepVersions ?? null,
       build: app.build ?? null,
       url: app.url ?? null,
+      timeout: Number(app.timeout) > 0 ? Number(app.timeout) : null, // ms chờ mỗi màn, mặc định của Maestro nếu bỏ trống
+      retries: Number.isInteger(app.retries) && app.retries >= 0 ? app.retries : 1, // chạy lại flow lỗi (API chập chờn)
+      launchArgs: app.launchArgs && typeof app.launchArgs === 'object' ? app.launchArgs : null, // truyền vào mọi launchApp
     },
     subflows,
     screens,

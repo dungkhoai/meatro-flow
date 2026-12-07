@@ -21,6 +21,16 @@ public enum MeatroFlow {
     public static func screenTag(_ name: String) -> String { screenPrefix + name }
 
     public static let seedArgument = "mflow_seed"
+    public static let loadingSuffix = "__loading"
+
+    /// Đối số mflow truyền khi mở app (app.launchArgs trong screens.yaml), vd. "api" → URL server mock.
+    public static func arg(_ key: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
+        for (i, a) in arguments.enumerated() {
+            if a.hasPrefix("\(key)=") || a.hasPrefix("-\(key)=") { return String(a.split(separator: "=", maxSplits: 1)[1]) }
+            if (a == key || a == "-\(key)"), i + 1 < arguments.count { return arguments[i + 1] }
+        }
+        return UserDefaults.standard.string(forKey: key)
+    }
 
     /// Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item").
     /// Đọc từ launch arguments (`-mflow_seed a,b` hoặc `mflow_seed=a,b`) hoặc UserDefaults.
@@ -59,9 +69,11 @@ public enum MeatroFlow {
 public extension View {
     /// Đánh dấu view gốc của một màn hình. `.contain` giữ các phần tử con vẫn bấm/tìm được riêng,
     /// thay vì để id của màn hình đè lên toàn bộ con.
-    func mflowScreen(_ name: String) -> some View {
+    /// Màn lấy dữ liệu từ API: `.mflowScreen("orders", loading: vm.isLoading)`; đang tải thì id là
+    /// screen_<tên>__loading, Maestro chờ tới khi dữ liệu về mới coi là đã tới màn.
+    func mflowScreen(_ name: String, loading: Bool = false) -> some View {
         accessibilityElement(children: .contain)
-            .accessibilityIdentifier(MeatroFlow.screenTag(name))
+            .accessibilityIdentifier(MeatroFlow.screenTag(name) + (loading ? MeatroFlow.loadingSuffix : ""))
     }
 
     /// Đánh dấu phần tử gây chuyển màn (nút, tab, ô trong danh sách...).
@@ -72,9 +84,9 @@ public extension View {
 
 #if canImport(UIKit)
 public extension UIViewController {
-    /// Gọi trong viewDidLoad.
-    func mflowScreen(_ name: String) {
-        view.accessibilityIdentifier = MeatroFlow.screenTag(name)
+    /// Gọi trong viewDidLoad (loading: true), gọi lại với loading: false khi dữ liệu đã về.
+    func mflowScreen(_ name: String, loading: Bool = false) {
+        view.accessibilityIdentifier = MeatroFlow.screenTag(name) + (loading ? MeatroFlow.loadingSuffix : "")
     }
 }
 

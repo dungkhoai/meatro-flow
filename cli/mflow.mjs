@@ -153,6 +153,8 @@ async function main(argv) {
       if (o.json) return console.log(JSON.stringify({ ok: !failed.length, ...clean }, null, 2));
       const c = run.counts;
       console.log(`\nLượt ${run.id}: ${c.total - c.failed}/${c.total} màn chụp được (${run.plan.flows} flow) · ${c.changed} đổi · ${c.new} mới · ${c.same} giữ nguyên${c.failed ? ` · ${c.failed} lỗi (${failed.map((r) => r.screen).join(', ')})` : ''}.`);
+      const flaky = run.results.filter((r) => r.retried && r.status !== 'failed').map((r) => r.screen);
+      if (flaky.length) console.log(`↻ Chập chờn (lần đầu lỗi, chạy lại thì qua): ${flaky.join(', ')}. Xem API của các màn này hoặc tăng timeout.`);
       console.log(`Xem: mflow runs ${run.id}`);
       return;
     }

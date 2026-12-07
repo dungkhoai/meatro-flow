@@ -289,6 +289,55 @@ test('bỏ qua bước lặp: keep giữ phiên đăng nhập, seed qua launch a
   }
 });
 
+test('màn gọi API: chờ ready + timeout, chạy lại flow chập chờn, báo dữ liệu chưa tải', async () => {
+  const fs = await import('node:fs');
+  const { capture } = await import('../cli/lib/maestro.mjs');
+  const p = loadProject(root);
+  p.app.timeout = 15000;
+  p.app.launchArgs = { api: 'http://10.0.2.2:4010' };
+  const yaml = buildFlow(p, findPath(p, 'order_history'));
+  assert.match(yaml, /extendedWaitUntil:\n\s+visible:\n\s+id: screen_order_history\n\s+timeout: 15000\n- extendedWaitUntil:\n\s+visible:\n\s+id: cell_order/);
+  assert.match(yaml, /arguments:\n\s+api: http:\/\/10\.0\.2\.2:4010/);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(root, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const png = fs.readFileSync(path.join(root, '.mflow/shots/home.png'));
+  let calls = 0;
+  // Lần 1: cart lỗi (API chậm); order_history luôn kẹt chờ cell_order. Lần 2: cart qua.
+  const runner = async (files, opts, { flows, shotsAt }) => {
+    calls++;
+    for (const f of flows) {
+      for (const s of f.screens) {
+        if (s === 'order_history' || s === 'order_detail' || (s === 'cart' && calls === 1)) {
+          if (s !== 'order_detail') {
+            const cmd = s === 'cart' ? { assertConditionCommand: { condition: { visible: { idRegex: 'screen_cart' } } } }
+              : { assertConditionCommand: { condition: { visible: { idRegex: 'cell_order' } } } };
+            fs.writeFileSync(path.join(opts.outputDir, `commands-(mflow-${f.target}).json`), JSON.stringify([{ command: cmd, metadata: { status: 'FAILED' } }]));
+          }
+          break;
+        }
+        fs.writeFileSync(`${shotsAt(f, s)}.png`, png);
+      }
+    }
+    return false;
+  };
+  const err = console.error; console.error = () => {};
+  try {
+    const run = await capture(loadProject(tmp), ['cart', 'order_history'], { runner, trigger: 'test' });
+    const by = Object.fromEntries(run.results.map((r) => [r.screen, r]));
+    assert.equal(calls, 2);
+    assert.equal(by.cart.status, 'new');
+    assert.equal(by.cart.retried, true); // chập chờn
+    assert.equal(by.order_history.status, 'failed');
+    assert.equal(by.order_history.failure.stuckAt.kind, 'ready');
+    assert.match(by.order_history.error, /dữ liệu chưa tải xong \(không thấy cell_order\)/);
+  } finally {
+    console.error = err;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('plugin đã đóng gói chạy được và khớp mã nguồn skill', async () => {
   const fs = await import('node:fs');
   const { execFileSync } = await import('node:child_process');

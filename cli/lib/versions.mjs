@@ -267,7 +267,18 @@ export function readFailure(project, dir, pathInfo, { match = null } = {}) {
   const shot = files.find((x) => x.endsWith('.png'));
   let stuckAt = null;
   if (raw && pathInfo) {
-    for (const h of pathInfo.hops) {
+    // Chờ phần tử `ready` quá lâu: màn đã mở nhưng dữ liệu API chưa về (hoặc API lỗi).
+    if (!/tapOn/i.test(raw)) {
+      for (const [i, id] of [pathInfo.start.screen, ...pathInfo.hops.map((h) => h.to)].entries()) {
+        const ready = project.screens[id]?.ready;
+        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`screen_${id}"`)) {
+          const h = pathInfo.hops[i - 1];
+          stuckAt = { from: h?.from ?? null, action: h?.action.id ?? null, to: id, kind: 'ready', ready };
+          break;
+        }
+      }
+    }
+    for (const h of stuckAt ? [] : pathInfo.hops) {
       if (raw.includes(`screen_${h.to}`)) { stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: 'arrive' }; break; }
       if (raw.includes(h.action.id)) { stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: 'tap' }; break; }
     }

@@ -225,7 +225,7 @@ export async function capture(project, ids, opts = {}) {
     }
     const pct = rec.diff ? ` (${(rec.diff.ratio * 100).toFixed(2)}% pixel khác)` : '';
     log({ new: `✓ ${screen}: ảnh đầu tiên (v1)`, changed: `✓ ${screen}: v${rec.from} → v${rec.v}${pct}`, same: `✓ ${screen}: không đổi (v${rec.v})` }[rec.status]);
-    run.results.push({ screen, status: rec.status, v: rec.v, from: rec.from, diff: rec.diff, ms: Date.now() - t0, flow: flow.target });
+    run.results.push({ screen, status: rec.status, v: rec.v, from: rec.from, diff: rec.diff, ms: Date.now() - t0, flow: flow.target, ...(flow.retrying ? { retried: true } : {}) });
     run.pending = run.pending.filter((x) => x !== screen);
     progress();
   };
@@ -276,36 +276,62 @@ export async function capture(project, ids, opts = {}) {
     };
     updateCurrent();
     const timer = setInterval(() => { sweep(false); updateCurrent(); }, 400);
-    let ok = false;
-    try {
-      const runner = opts.runner ?? maestroRunner;
-      ok = await runner(files, { device, headless: web, outputDir: out, onLog: laneLog, signal: opts.signal }, { flows: lane.flows, shotsAt: (f, s) => tmpOf(f, s) });
-    } catch (e) {
-      log(`✗ ${tag}: ${e.message}`);
-    } finally {
-      clearInterval(timer);
+    const runner = opts.runner ?? maestroRunner;
+    const attempt = async (runFiles, runFlows, outputDir) => {
+      try {
+        return await runner(runFiles, { device, headless: web, outputDir, onLog: laneLog, signal: opts.signal }, { flows: runFlows, shotsAt: (f, s) => tmpOf(f, s) });
+      } catch (e) {
+        log(`✗ ${tag}: ${e.message}`);
+        return false;
+      } finally {
+        await sleep(opts.runner ? 0 : 300);
+        sweep(true);
+      }
+    };
+    let ok = await attempt(files, lane.flows, out);
+    // API chậm/chập chờn: chạy lại flow lỗi (mở app sạch), chỉ chụp các màn chưa có ảnh.
+    let failOut = out;
+    for (let i = 1; i <= (project.app.retries ?? 0) && !ok && !opts.signal?.aborted; i++) {
+      const again = lane.flows.filter((f) => pendingOf(f).length);
+      if (!again.length) break;
+      log(`↻ Chạy lại ${again.length} flow lỗi (lần ${i}): ${again.map((f) => f.target).join(', ')}`, lanes.length > 1 ? tag : undefined);
+      const retryFiles = again.map((f, j) => {
+        const missing = pendingOf(f);
+        for (const s of missing) for (const x of [tmpOf(f, s), `${tmpOf(f, s)}.png`]) fs.rmSync(x, { force: true });
+        f.retrying = true;
+        const file = path.join(flowDir, `retry${i}-${String(j + 1).padStart(2, '0')}-${f.target}.yaml`);
+        fs.writeFileSync(file, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, tmpOf(f, s)])), name: `mflow-${f.target}` }));
+        return file;
+      });
+      failOut = `${out}-retry${i}`;
+      fs.mkdirSync(failOut, { recursive: true });
+      ok = await attempt(retryFiles, again.map((f) => ({ ...f, screens: pendingOf(f) })), failOut);
     }
-    await sleep(opts.runner ? 0 : 300);
-    sweep(true);
+    clearInterval(timer);
     // Màn không có ảnh = flow dừng trước khi tới đó.
     for (const f of lane.flows) {
       const missing = f.screens.filter((s) => !done.has(`${f.target}/${s}`));
       if (!missing.length) continue;
-      const failure = opts.signal?.aborted ? null : readFailure(project, out, f.path, { match: f.target });
-      const where = failure?.stuckAt
-        ? (failure.stuckAt.kind === 'tap' ? ` Kẹt khi bấm ${failure.stuckAt.action} trên màn ${failure.stuckAt.from}.`
-          : ` Không thấy màn ${failure.stuckAt.to}${failure.stuckAt.action ? ` sau khi bấm ${failure.stuckAt.action}` : ''}.`)
-        : '';
+      const failure = opts.signal?.aborted ? null : readFailure(project, f.retrying ? failOut : out, f.path, { match: f.target });
+      const st = failure?.stuckAt;
+      const where = !st ? ''
+        : st.kind === 'tap' ? ` Kẹt khi bấm ${st.action} trên màn ${st.from}.`
+        : st.kind === 'ready' ? ` Màn ${st.to} mở rồi nhưng dữ liệu chưa tải xong (không thấy ${st.ready}).`
+        : ` Không thấy màn ${st.to}${st.action ? ` sau khi bấm ${st.action}` : ''}.`;
       for (const s of missing) {
         const error = opts.signal?.aborted ? 'Đã hủy.' : `Maestro dừng giữa đường.${where}`;
         log(`✗ ${s}: ${error}`);
-        run.results.push({ screen: s, status: 'failed', error, failure, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target });
+        run.results.push({ screen: s, status: 'failed', error, failure, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target, ...(f.retrying ? { retried: true } : {}) });
       }
       run.pending = run.pending.filter((x) => !missing.includes(x));
     }
     lane.current = [];
     run.current = lanes.flatMap((l) => l.current ?? []);
-    if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) fs.rmSync(out, { recursive: true, force: true });
+    if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) {
+      for (const d of fs.readdirSync(path.dirname(out)).filter((x) => x === path.basename(out) || x.startsWith(`${path.basename(out)}-retry`))) {
+        fs.rmSync(path.join(path.dirname(out), d), { recursive: true, force: true });
+      }
+    } else if (failOut !== out) fs.rmSync(out, { recursive: true, force: true }); // lỗi cuối nằm ở lần chạy lại
     progress();
   }));
 

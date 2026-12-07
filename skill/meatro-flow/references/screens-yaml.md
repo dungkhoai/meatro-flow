@@ -13,6 +13,10 @@ app:
     - { x: 0, y: 0, w: 1, h: 0.045 }
   shotThreshold: 0.001      # tỉ lệ pixel khác tối thiểu để thành phiên bản mới
   keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn
+  timeout: 15000            # ms chờ mỗi màn hiện ra (màn gọi API chậm); bỏ trống = mặc định của Maestro
+  retries: 1                # flow lỗi được chạy lại mấy lần (API chập chờn); 0 = không chạy lại
+  launchArgs:               # truyền vào mọi launchApp: bản debug đọc để trỏ tới server mock/staging cố định
+    api: http://10.0.2.2:4010
 
 subflows:                   # bước chuẩn bị dùng chung (đăng nhập, dữ liệu mẫu), màn nào cần thì ghi vào requires
   login:
@@ -33,6 +37,8 @@ screens:
       - app/src/main/java/.../CheckoutScreen.kt
     requires: [login]       # subflow chạy ngay sau launchApp khi đường đi qua màn này
     deepLink: shop://checkout   # có deep link thì mflow mở thẳng, không bấm qua nhiều màn
+    ready: cell_order       # dữ liệu từ API: chờ phần tử này hiện (danh sách đã tải) rồi mới bấm tiếp / chụp
+    timeout: 20000          # ms, riêng màn này (ghi đè app.timeout)
     shotIgnore:             # vùng nội dung tự đổi của riêng màn này (giờ, banner chạy, số ngẫu nhiên)
       - { x: 0, y: 0.1, w: 1, h: 0.25 }
     actions:                # phần tử gây chuyển màn
@@ -53,6 +59,24 @@ screens:
    (`seed` đi theo `launchApp.arguments.mflow_seed`, `shell` chạy trước cả lượt).
 3. Mỗi bước: chạy `steps` (hoặc `tapOn: {id}`) rồi `assertVisible: {id: screen_<đích>}`.
 4. `capture` thêm `takeScreenshot` ở cuối. Flow sinh ra nằm ở `.mflow/generated/paths/`.
+
+## Màn lấy dữ liệu từ API
+
+Mặc định mflow coi là đã tới màn khi thấy `screen_<id>`, nên màn đang loading có thể bị chụp lúc còn skeleton.
+
+1. **Chờ dữ liệu về.** Cách gọn nhất là SDK: `Modifier.mflowScreen("orders", loading = state.isLoading)` (Compose),
+   `.mflowScreen("orders", loading: vm.isLoading)` (SwiftUI). Lúc đang tải, id là `screen_orders__loading`, Maestro
+   tự chờ. Không sửa được code thì khai báo `ready: <id phần tử chỉ có khi đã có dữ liệu>` (ô đầu danh sách...).
+   API chậm thì tăng `timeout` của màn hoặc `app.timeout`.
+2. **API chập chờn.** Flow lỗi được chạy lại `app.retries` lần (mặc định 1) với app sạch, chỉ chụp các màn còn
+   thiếu. Màn qua ở lần chạy lại được đánh dấu *chập chờn* trên trang Lượt chạy và cuối lệnh `capture`.
+   Lỗi vì chờ `ready` quá lâu được báo riêng: "màn mở rồi nhưng dữ liệu chưa tải xong".
+3. **Dữ liệu cố định để ảnh không lệch.** Dữ liệu thật đổi liên tục thì mỗi lượt đều thành phiên bản mới. Chọn:
+   - `app.launchArgs` trỏ bản debug tới server mock hoặc tài khoản staging cố định
+     (`MeatroFlow.arg(intent, "api")` / `MeatroFlow.arg("api")`); trên máy ảo Android, máy host là `10.0.2.2`,
+     máy thật thì `adb reverse tcp:4010 tcp:4010`.
+   - Subflow `shell` reset dữ liệu backend trước mỗi lượt.
+   - `shotIgnore` cho vùng luôn đổi (giờ, số dư, banner).
 
 ## Bỏ qua bước lặp lại (đăng nhập, dữ liệu mẫu)
 

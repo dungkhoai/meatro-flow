@@ -536,3 +536,4 @@ a.switch-item[href]:hover { background: var(--surface-2); }
 }
 .picker-add p { margin: 8px 0 0; }
 @media (max-width: 600px) { .picker { padding: 24px 16px 40px; } }
+.flaky { font-size: 11px; padding: 0 7px; border-radius: 9px; line-height: 18px; background: var(--warn-soft); color: var(--warn); font-weight: 600; white-space: nowrap; }

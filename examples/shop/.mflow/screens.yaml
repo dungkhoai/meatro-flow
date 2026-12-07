@@ -105,6 +105,7 @@ screens:
     group: Tài khoản
     files: [app/src/main/java/com/example/shop/orders/OrderHistoryScreen.kt]
     requires: [login]
+    ready: cell_order   # danh sách đơn tải từ API: chờ có ô đầu tiên mới chụp
     actions:
       - id: cell_order
         label: Đơn hàng

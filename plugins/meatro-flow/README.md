@@ -188,6 +188,12 @@ mở app thay vì chạy song song:
     orders:        { shell: ./scripts/seed-orders.sh }
   ```
 
+**Màn lấy dữ liệu từ API.** Không chụp lúc còn loading: `mflowScreen("orders", loading = isLoading)` trong SDK
+(đang tải thì id là `screen_orders__loading`, Maestro tự chờ), hoặc `ready: cell_order` trong screens.yaml.
+API chậm: `timeout` cho màn hoặc `app.timeout`. API chập chờn: flow lỗi được chạy lại (`app.retries`, mặc định 1),
+màn qua ở lần chạy lại được đánh dấu *chập chờn*. Dữ liệu đổi liên tục: `app.launchArgs` cho bản debug trỏ tới
+server mock/staging cố định, `shell` reset dữ liệu, `shotIgnore` cho vùng luôn đổi.
+
 **Song song khi có thể.** Nhiều thiết bị: `--devices auto` (hoặc `--devices id1,id2`) chia flow cho từng máy,
 flow lâu nhất trước. App web (`platform: web`, `url: …`): `--workers 10` chạy 10 trình duyệt headless cùng lúc.
 

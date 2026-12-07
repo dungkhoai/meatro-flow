@@ -9540,6 +9540,10 @@ function loadProject(root) {
       requires: def.requires ?? [],
       deepLink: def.deepLink ?? null,
       shotIgnore: def.shotIgnore ?? [],
+      // Dữ liệu từ API: chờ phần tử này hiện (danh sách đã tải xong) rồi mới đi tiếp / chụp.
+      ready: typeof def.ready === "string" && def.ready ? def.ready : null,
+      timeout: Number(def.timeout) > 0 ? Number(def.timeout) : null,
+      // ms chờ màn (và ready) hiện ra
       actions: (def.actions ?? []).map((a) => ({
         id: a?.id,
         label: a?.label ?? a?.id,
@@ -9565,7 +9569,13 @@ function loadProject(root) {
       shotThreshold: app.shotThreshold ?? null,
       keepVersions: app.keepVersions ?? null,
       build: app.build ?? null,
-      url: app.url ?? null
+      url: app.url ?? null,
+      timeout: Number(app.timeout) > 0 ? Number(app.timeout) : null,
+      // ms chờ mỗi màn, mặc định của Maestro nếu bỏ trống
+      retries: Number.isInteger(app.retries) && app.retries >= 0 ? app.retries : 1,
+      // chạy lại flow lỗi (API chập chờn)
+      launchArgs: app.launchArgs && typeof app.launchArgs === "object" ? app.launchArgs : null
+      // truyền vào mọi launchApp
     },
     subflows,
     screens,
@@ -9814,7 +9824,8 @@ function buildFlow(project, p, { screenshot = null, shots = {}, name = null, con
   const seeds = reqs.filter((r) => subflowKind(subflows[r]) === "seed").map((r) => subflows[r].seed);
   const launch = {};
   if (app.clearState && !continueSession) launch.clearState = true;
-  if (seeds.length) launch.arguments = { mflow_seed: seeds.join(",") };
+  const args = { ...app.launchArgs ?? {}, ...seeds.length ? { mflow_seed: seeds.join(",") } : {} };
+  if (Object.keys(args).length) launch.arguments = args;
   steps.push(Object.keys(launch).length ? { launchApp: launch } : "launchApp");
   for (const sub of reqs) {
     const sf = subflows[sub];
@@ -9822,12 +9833,17 @@ function buildFlow(project, p, { screenshot = null, shots = {}, name = null, con
     if (!sf.file) throw new Error(`subflows.${sub} c\u1EA7n file, seed ho\u1EB7c shell.`);
     steps.push({ runFlow: path4.resolve(project.mflowDir, sf.file) });
   }
+  const arrive = (id) => {
+    const s = screens[id], t = s.timeout ?? app.timeout;
+    const wait = (el) => t ? { extendedWaitUntil: { visible: { id: el }, timeout: t } } : { assertVisible: { id: el } };
+    return [wait(screenTag(id)), ...s.ready ? [wait(s.ready)] : []];
+  };
   if (p.start.kind === "deeplink") steps.push({ openLink: screens[p.start.screen].deepLink });
-  steps.push({ assertVisible: { id: screenTag(p.start.screen) } }, ...snap(p.start.screen));
+  steps.push(...arrive(p.start.screen), ...snap(p.start.screen));
   for (const h of p.hops) {
     if (h.action.steps) steps.push(...h.action.steps);
     else steps.push({ tapOn: { id: h.action.id } });
-    steps.push({ assertVisible: { id: screenTag(h.to) } }, ...snap(h.to));
+    steps.push(...arrive(h.to), ...snap(h.to));
   }
   const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...name ? [`name: ${name}`] : []].join("\n");
   return `# Sinh t\u1EF1 \u0111\u1ED9ng b\u1EDFi mflow cho m\xE0n "${target}". Kh\xF4ng s\u1EEDa tay: s\u1EEDa .mflow/screens.yaml r\u1ED3i ch\u1EA1y l\u1EA1i.
@@ -9937,8 +9953,11 @@ function checkCode(project, err, warn) {
       source += fs4.readFileSync(abs, "utf8") + "\n";
     }
     if (!source) continue;
-    const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*\\)|\\b${escapeRe(screenTag(s.id))}\\b`);
+    const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*[,)]|\\b${escapeRe(screenTag(s.id))}\\b`);
     if (!screenRe.test(source)) err(`Code ch\u01B0a g\u1EAFn id m\xE0n h\xECnh: th\xEAm mflowScreen("${s.id}") ho\u1EB7c id ${screenTag(s.id)} v\xE0o view g\u1ED1c.`, s.id);
+    if (s.ready && !new RegExp(`\\b${escapeRe(s.ready)}\\b`).test(source)) {
+      warn(`Kh\xF4ng th\u1EA5y id ready "${s.ready}" trong files c\u1EE7a m\xE0n. G\u1EAFn id \u0111\xF3 v\xE0o ph\u1EA7n t\u1EED ch\u1EC9 hi\u1EC7n khi d\u1EEF li\u1EC7u \u0111\xE3 t\u1EA3i.`, s.id);
+    }
     for (const a of s.actions) {
       if (!a.id || a.steps) continue;
       if (!new RegExp(`\\b${escapeRe(a.id)}\\b`).test(source)) {
@@ -10174,7 +10193,17 @@ function readFailure(project, dir, pathInfo, { match = null } = {}) {
   const shot = files.find((x) => x.endsWith(".png"));
   let stuckAt = null;
   if (raw && pathInfo) {
-    for (const h of pathInfo.hops) {
+    if (!/tapOn/i.test(raw)) {
+      for (const [i, id] of [pathInfo.start.screen, ...pathInfo.hops.map((h) => h.to)].entries()) {
+        const ready = project.screens[id]?.ready;
+        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`screen_${id}"`)) {
+          const h = pathInfo.hops[i - 1];
+          stuckAt = { from: h?.from ?? null, action: h?.action.id ?? null, to: id, kind: "ready", ready };
+          break;
+        }
+      }
+    }
+    for (const h of stuckAt ? [] : pathInfo.hops) {
       if (raw.includes(`screen_${h.to}`)) {
         stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: "arrive" };
         break;
@@ -10379,7 +10408,7 @@ async function capture(project, ids, opts = {}) {
     }
     const pct = rec.diff ? ` (${(rec.diff.ratio * 100).toFixed(2)}% pixel kh\xE1c)` : "";
     log({ new: `\u2713 ${screen}: \u1EA3nh \u0111\u1EA7u ti\xEAn (v1)`, changed: `\u2713 ${screen}: v${rec.from} \u2192 v${rec.v}${pct}`, same: `\u2713 ${screen}: kh\xF4ng \u0111\u1ED5i (v${rec.v})` }[rec.status]);
-    run.results.push({ screen, status: rec.status, v: rec.v, from: rec.from, diff: rec.diff, ms: Date.now() - t0, flow: flow.target });
+    run.results.push({ screen, status: rec.status, v: rec.v, from: rec.from, diff: rec.diff, ms: Date.now() - t0, flow: flow.target, ...flow.retrying ? { retried: true } : {} });
     run.pending = run.pending.filter((x) => x !== screen);
     progress();
   };
@@ -10441,32 +10470,57 @@ async function capture(project, ids, opts = {}) {
       sweep(false);
       updateCurrent();
     }, 400);
-    let ok = false;
-    try {
-      const runner = opts.runner ?? maestroRunner;
-      ok = await runner(files, { device, headless: web, outputDir: out, onLog: laneLog, signal: opts.signal }, { flows: lane.flows, shotsAt: (f, s) => tmpOf(f, s) });
-    } catch (e) {
-      log(`\u2717 ${tag}: ${e.message}`);
-    } finally {
-      clearInterval(timer);
+    const runner = opts.runner ?? maestroRunner;
+    const attempt = async (runFiles, runFlows, outputDir) => {
+      try {
+        return await runner(runFiles, { device, headless: web, outputDir, onLog: laneLog, signal: opts.signal }, { flows: runFlows, shotsAt: (f, s) => tmpOf(f, s) });
+      } catch (e) {
+        log(`\u2717 ${tag}: ${e.message}`);
+        return false;
+      } finally {
+        await sleep(opts.runner ? 0 : 300);
+        sweep(true);
+      }
+    };
+    let ok = await attempt(files, lane.flows, out);
+    let failOut = out;
+    for (let i = 1; i <= (project.app.retries ?? 0) && !ok && !opts.signal?.aborted; i++) {
+      const again = lane.flows.filter((f) => pendingOf(f).length);
+      if (!again.length) break;
+      log(`\u21BB Ch\u1EA1y l\u1EA1i ${again.length} flow l\u1ED7i (l\u1EA7n ${i}): ${again.map((f) => f.target).join(", ")}`, lanes.length > 1 ? tag : void 0);
+      const retryFiles = again.map((f, j) => {
+        const missing = pendingOf(f);
+        for (const s of missing) for (const x of [tmpOf(f, s), `${tmpOf(f, s)}.png`]) fs6.rmSync(x, { force: true });
+        f.retrying = true;
+        const file2 = path7.join(flowDir, `retry${i}-${String(j + 1).padStart(2, "0")}-${f.target}.yaml`);
+        fs6.writeFileSync(file2, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, tmpOf(f, s)])), name: `mflow-${f.target}` }));
+        return file2;
+      });
+      failOut = `${out}-retry${i}`;
+      fs6.mkdirSync(failOut, { recursive: true });
+      ok = await attempt(retryFiles, again.map((f) => ({ ...f, screens: pendingOf(f) })), failOut);
     }
-    await sleep(opts.runner ? 0 : 300);
-    sweep(true);
+    clearInterval(timer);
     for (const f of lane.flows) {
       const missing = f.screens.filter((s) => !done.has(`${f.target}/${s}`));
       if (!missing.length) continue;
-      const failure = opts.signal?.aborted ? null : readFailure(project, out, f.path, { match: f.target });
-      const where = failure?.stuckAt ? failure.stuckAt.kind === "tap" ? ` K\u1EB9t khi b\u1EA5m ${failure.stuckAt.action} tr\xEAn m\xE0n ${failure.stuckAt.from}.` : ` Kh\xF4ng th\u1EA5y m\xE0n ${failure.stuckAt.to}${failure.stuckAt.action ? ` sau khi b\u1EA5m ${failure.stuckAt.action}` : ""}.` : "";
+      const failure = opts.signal?.aborted ? null : readFailure(project, f.retrying ? failOut : out, f.path, { match: f.target });
+      const st = failure?.stuckAt;
+      const where = !st ? "" : st.kind === "tap" ? ` K\u1EB9t khi b\u1EA5m ${st.action} tr\xEAn m\xE0n ${st.from}.` : st.kind === "ready" ? ` M\xE0n ${st.to} m\u1EDF r\u1ED3i nh\u01B0ng d\u1EEF li\u1EC7u ch\u01B0a t\u1EA3i xong (kh\xF4ng th\u1EA5y ${st.ready}).` : ` Kh\xF4ng th\u1EA5y m\xE0n ${st.to}${st.action ? ` sau khi b\u1EA5m ${st.action}` : ""}.`;
       for (const s of missing) {
         const error = opts.signal?.aborted ? "\u0110\xE3 h\u1EE7y." : `Maestro d\u1EEBng gi\u1EEFa \u0111\u01B0\u1EDDng.${where}`;
         log(`\u2717 ${s}: ${error}`);
-        run.results.push({ screen: s, status: "failed", error, failure, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target });
+        run.results.push({ screen: s, status: "failed", error, failure, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target, ...f.retrying ? { retried: true } : {} });
       }
       run.pending = run.pending.filter((x) => !missing.includes(x));
     }
     lane.current = [];
     run.current = lanes.flatMap((l) => l.current ?? []);
-    if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) fs6.rmSync(out, { recursive: true, force: true });
+    if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) {
+      for (const d of fs6.readdirSync(path7.dirname(out)).filter((x) => x === path7.basename(out) || x.startsWith(`${path7.basename(out)}-retry`))) {
+        fs6.rmSync(path7.join(path7.dirname(out), d), { recursive: true, force: true });
+      }
+    } else if (failOut !== out) fs6.rmSync(out, { recursive: true, force: true });
     progress();
   }));
   if (opts.signal?.aborted) run.cancelled = true;
@@ -11241,6 +11295,8 @@ async function main(argv) {
       const c = run.counts;
       console.log(`
 L\u01B0\u1EE3t ${run.id}: ${c.total - c.failed}/${c.total} m\xE0n ch\u1EE5p \u0111\u01B0\u1EE3c (${run.plan.flows} flow) \xB7 ${c.changed} \u0111\u1ED5i \xB7 ${c.new} m\u1EDBi \xB7 ${c.same} gi\u1EEF nguy\xEAn${c.failed ? ` \xB7 ${c.failed} l\u1ED7i (${failed.map((r) => r.screen).join(", ")})` : ""}.`);
+      const flaky = run.results.filter((r) => r.retried && r.status !== "failed").map((r) => r.screen);
+      if (flaky.length) console.log(`\u21BB Ch\u1EADp ch\u1EDDn (l\u1EA7n \u0111\u1EA7u l\u1ED7i, ch\u1EA1y l\u1EA1i th\xEC qua): ${flaky.join(", ")}. Xem API c\u1EE7a c\xE1c m\xE0n n\xE0y ho\u1EB7c t\u0103ng timeout.`);
       console.log(`Xem: mflow runs ${run.id}`);
       return;
     }

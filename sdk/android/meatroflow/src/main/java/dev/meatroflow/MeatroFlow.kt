@@ -24,8 +24,13 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 object MeatroFlow {
     const val SCREEN_PREFIX = "screen_"
     const val SEED_ARG = "mflow_seed"
+    const val LOADING_SUFFIX = "__loading"
 
     fun screenTag(name: String): String = SCREEN_PREFIX + name
+
+    /** Đối số mflow truyền khi mở app (app.launchArgs trong screens.yaml), vd. "api" → URL server mock. */
+    @Suppress("DEPRECATION")
+    fun arg(intent: Intent?, key: String): String? = intent?.extras?.get(key)?.toString()
 
     /** Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item"). */
     fun seeds(intent: Intent?): List<String> =
@@ -51,12 +56,16 @@ object MeatroFlow {
  * Đánh dấu view gốc của một màn hình. Bật luôn testTagsAsResourceId cho cả cây con,
  * để Maestro thấy testTag như resource-id (cần cho mflowAction bên trong).
  * Dialog và bottom sheet là cửa sổ riêng: gắn mflowScreen cho view gốc của chúng nữa.
+ *
+ * Màn lấy dữ liệu từ API: truyền `loading`. Khi đang tải, id là screen_<tên>__loading nên Maestro
+ * chờ tới khi dữ liệu về mới coi là đã tới màn (và mới chụp):
+ *   Column(Modifier.mflowScreen("orders", loading = state.isLoading)) { ... }
  */
 @OptIn(ExperimentalComposeUiApi::class)
-fun Modifier.mflowScreen(name: String): Modifier =
+fun Modifier.mflowScreen(name: String, loading: Boolean = false): Modifier =
     this
         .semantics { testTagsAsResourceId = true }
-        .testTag(MeatroFlow.screenTag(name))
+        .testTag(MeatroFlow.screenTag(name) + if (loading) MeatroFlow.LOADING_SUFFIX else "")
 
 /** Đánh dấu phần tử gây chuyển màn (nút, tab, ô trong danh sách...). */
 fun Modifier.mflowAction(id: String): Modifier = this.testTag(id)

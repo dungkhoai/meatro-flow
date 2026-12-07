@@ -23,11 +23,12 @@ function ResultRow({ x, run, byId, onSelect, onCompare, mutate }) {
   const [made, setMade] = useState(null);
   const f = x.failure;
   const makeTask = async () => {
-    const where = f?.stuckAt?.from ?? x.screen;
+    const ready = f?.stuckAt?.kind === 'ready';
+    const where = (ready ? f.stuckAt.to : f?.stuckAt?.from) ?? x.screen;
     const n = await mutate('api/notes', 'POST', {
       screen: byId[where] ? where : x.screen,
       type: 'bug',
-      element: f?.stuckAt?.action ?? undefined,
+      element: (ready ? f.stuckAt.ready : f?.stuckAt?.action) ?? undefined,
       text: `Không chạy tới được màn ${s?.name ?? x.screen} (${x.screen}) ở lượt ${runName(run)}: ${x.error}${f?.step ? `\nStep lỗi: ${f.step}` : ''}`,
     });
     setMade(n.id);
@@ -39,6 +40,9 @@ function ResultRow({ x, run, byId, onSelect, onCompare, mutate }) {
           <RunChip status={x.status} />
           <span className="go" onClick={() => onSelect(x.screen)}>{s?.name ?? x.screen}</span>
           <code className="muted">{x.screen}</code>
+          {x.retried && (x.status === 'failed'
+            ? <span className="flaky" title="Đã chạy lại mà vẫn lỗi">lỗi cả lần chạy lại</span>
+            : <span className="flaky" title="Lần đầu lỗi, chạy lại thì qua: thường do API chậm hoặc chập chờn">chập chờn</span>)}
           <span className="spacer" />
           {x.status === 'changed' && <span className="muted small">v{x.from} → v{x.v} · khác {fmtPct(x.diff?.ratio ?? 0)}</span>}
           {(x.status === 'same' || x.status === 'new') && <span className="muted small">v{x.v}</span>}

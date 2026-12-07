@@ -68,8 +68,11 @@ function checkCode(project, err, warn) {
       source += fs.readFileSync(abs, 'utf8') + '\n';
     }
     if (!source) continue;
-    const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*\\)|\\b${escapeRe(screenTag(s.id))}\\b`);
+    const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*[,)]|\\b${escapeRe(screenTag(s.id))}\\b`);
     if (!screenRe.test(source)) err(`Code chưa gắn id màn hình: thêm mflowScreen("${s.id}") hoặc id ${screenTag(s.id)} vào view gốc.`, s.id);
+    if (s.ready && !new RegExp(`\\b${escapeRe(s.ready)}\\b`).test(source)) {
+      warn(`Không thấy id ready "${s.ready}" trong files của màn. Gắn id đó vào phần tử chỉ hiện khi dữ liệu đã tải.`, s.id);
+    }
     for (const a of s.actions) {
       if (!a.id || a.steps) continue;
       if (!new RegExp(`\\b${escapeRe(a.id)}\\b`).test(source)) {

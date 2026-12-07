@@ -55,6 +55,10 @@ vào `requires`. Subflow nằm trong `.mflow/subflows/*.yaml` và khai báo tron
 Chưa có subflow phù hợp thì tạo mới bằng lệnh Maestro. Không ghi mật khẩu hay dữ liệu thật vào
 subflow: dùng biến `${MAESTRO_TEST_...}` và hỏi người dùng giá trị test nếu cần.
 
+Màn lấy dữ liệu từ API: truyền trạng thái tải vào SDK (`mflowScreen("orders", loading = ...)`) hoặc khai báo
+`ready: <id phần tử chỉ có khi đã có dữ liệu>` để không chụp lúc còn loading; API chậm thì thêm `timeout`.
+Màn bị báo *chập chờn* hoặc "dữ liệu chưa tải xong" ở `mflow runs` là dấu hiệu API chậm/lỗi, không phải nút hỏng.
+
 Để không chạy lại mỗi flow: đăng nhập còn sau khi mở lại app thì thêm `keep: true`; app có chỗ nạp dữ liệu test
 trong bản debug thì dùng `seed: true` (gắn `MeatroFlow.seed` vào code khởi động, xem references/screens-yaml.md);
 dữ liệu ở backend thì `shell: <lệnh>`. Chỉ đề xuất `seed` khi được phép sửa code khởi động app.
