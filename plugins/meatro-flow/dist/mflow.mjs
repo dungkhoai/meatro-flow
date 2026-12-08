@@ -9483,6 +9483,8 @@ var ID_RE = /^[a-z][a-z0-9_]*$/;
 var NOTE_STATUSES = ["open", "in_progress", "review", "done"];
 var NOTE_TYPES = ["bug", "design", "copy", "question"];
 var screenTag = (id) => `screen_${id}`;
+var STATE_SEP = "@";
+var stateId = (screen, state) => `${screen}${STATE_SEP}${state}`;
 function findProjectRoot(start = process.cwd()) {
   let dir = path2.resolve(start);
   for (; ; ) {
@@ -9529,8 +9531,15 @@ function loadProject(root) {
     };
   }
   const screens = {};
+  const actionsOf = (list) => (Array.isArray(list) ? list : []).map((a) => ({
+    id: a?.id,
+    label: a?.label ?? a?.id,
+    to: a?.to ?? null,
+    steps: a?.steps ?? null
+  }));
   for (const [id, s] of Object.entries(raw.screens ?? {})) {
     const def = s ?? {};
+    const stateDefs = def.states && typeof def.states === "object" && !Array.isArray(def.states) ? def.states : {};
     screens[id] = {
       id,
       name: def.name ?? id,
@@ -9544,13 +9553,44 @@ function loadProject(root) {
       ready: typeof def.ready === "string" && def.ready ? def.ready : null,
       timeout: Number(def.timeout) > 0 ? Number(def.timeout) : null,
       // ms chờ màn (và ready) hiện ra
-      actions: (def.actions ?? []).map((a) => ({
-        id: a?.id,
-        label: a?.label ?? a?.id,
-        to: a?.to ?? null,
-        steps: a?.steps ?? null
-      }))
+      actions: actionsOf(def.actions),
+      tag: screenTag(id),
+      defaultState: typeof def.defaultState === "string" && def.defaultState ? def.defaultState : null,
+      // tên trạng thái của ảnh chính
+      // Trạng thái của màn (trống / có dữ liệu / đang lọc...): mỗi trạng thái là một "màn" riêng id <màn>@<tên>,
+      // chụp ảnh, ghi task, so phiên bản như màn thường. Ảnh của chính màn là trạng thái mặc định.
+      parent: null,
+      state: null,
+      states: Object.keys(stateDefs).map((k) => stateId(id, k))
     };
+    const parent = screens[id];
+    for (const [k, v] of Object.entries(stateDefs)) {
+      const st = v ?? {};
+      screens[stateId(id, k)] = {
+        id: stateId(id, k),
+        name: `${parent.name} \xB7 ${st.name ?? k}`,
+        stateName: st.name ?? k,
+        group: parent.group,
+        description: st.description ?? null,
+        files: [.../* @__PURE__ */ new Set([...parent.files, ...st.files ?? []])],
+        // requires riêng của trạng thái (requires của màn cha đã nằm trên đường đi).
+        requires: st.requires ?? [],
+        deepLink: null,
+        shotIgnore: [...parent.shotIgnore, ...st.shotIgnore ?? []],
+        // ready KHÔNG kế thừa: trạng thái trống không có ô danh sách mà màn cha chờ.
+        ready: typeof st.ready === "string" && st.ready ? st.ready : null,
+        timeout: Number(st.timeout) > 0 ? Number(st.timeout) : parent.timeout,
+        actions: actionsOf(st.actions),
+        tag: parent.tag,
+        // cùng view gốc với màn cha
+        parent: id,
+        state: k,
+        // Vào trạng thái: từ màn cha (hoặc từ trạng thái `from`), chạy `steps` (bấm tab, mở bộ lọc...).
+        from: typeof st.from === "string" && st.from ? st.from : null,
+        steps: Array.isArray(st.steps) ? st.steps : [],
+        states: []
+      };
+    }
   }
   return {
     root,
@@ -9742,6 +9782,12 @@ function removeProject(idOrDir) {
 // cli/lib/path.mjs
 var import_yaml2 = __toESM(require_dist(), 1);
 import path4 from "node:path";
+function stateEdges(project, id) {
+  const s = project.screens[id];
+  if (!s) return [];
+  const base = project.screens[s.parent ?? id];
+  return base.states.map((sid) => project.screens[sid]).filter((st) => st && (st.from ?? null) === (s.state ?? null) && st.id !== id).map((st) => ({ id: `@${st.state}`, label: st.stateName, to: st.id, steps: st.steps ?? [], state: true }));
+}
 function findPath(project, target) {
   const { screens, app } = project;
   if (!screens[target]) throw new Error(`Kh\xF4ng c\xF3 m\xE0n h\xECnh "${target}" trong screens.yaml.`);
@@ -9757,7 +9803,7 @@ function findPath(project, target) {
   while (queue.length) {
     const cur = queue.shift();
     if (cur === target) break;
-    for (const action of screens[cur].actions) {
+    for (const action of [...screens[cur].actions, ...stateEdges(project, cur)]) {
       if (action.to) visit(action.to, { kind: "action", from: cur, action });
     }
   }
@@ -9795,7 +9841,8 @@ function describePath(project, p) {
   else parts.push({ type: "launch" });
   parts.push({ type: "screen", id: p.start.screen, name: screens[p.start.screen].name });
   for (const h of p.hops) {
-    parts.push({ type: "tap", id: h.action.id, label: h.action.label, custom: Boolean(h.action.steps) });
+    if (h.action.state) parts.push({ type: "state", id: h.to, label: h.action.label, steps: h.action.steps.length });
+    else parts.push({ type: "tap", id: h.action.id, label: h.action.label, custom: Boolean(h.action.steps) });
     parts.push({ type: "screen", id: h.to, name: screens[h.to].name });
   }
   return { requires: requiresOnPath(project, p), parts };
@@ -9806,6 +9853,7 @@ function pathToText(project, p) {
     if (x.type === "launch") return "M\u1EDF app";
     if (x.type === "deeplink") return `M\u1EDF deep link ${x.url}`;
     if (x.type === "screen") return `${x.name} (${x.id})`;
+    if (x.type === "state") return x.steps ? `v\xE0o tr\u1EA1ng th\xE1i "${x.label}"` : `tr\u1EA1ng th\xE1i "${x.label}"`;
     return `b\u1EA5m "${x.label}" [${x.id}]`;
   }).join(" \u2192 ");
   return d.requires.length ? `[ch\u1EA1y tr\u01B0\u1EDBc: ${d.requires.join(", ")}] ${text}` : text;
@@ -9833,18 +9881,20 @@ function buildFlow(project, p, { screenshot = null, shots = {}, name = null, con
     if (!sf.file) throw new Error(`subflows.${sub} c\u1EA7n file, seed ho\u1EB7c shell.`);
     steps.push({ runFlow: path4.resolve(project.mflowDir, sf.file) });
   }
-  const arrive = (id) => {
+  const arrive = (id, next, via = null) => {
     const s = screens[id], t = s.timeout ?? app.timeout;
     const wait = (el) => t ? { extendedWaitUntil: { visible: { id: el }, timeout: t } } : { assertVisible: { id: el } };
-    return [wait(screenTag(id)), ...s.ready ? [wait(s.ready)] : []];
+    const skipReady = next?.action.state && !at[id];
+    const sameView = via?.state && !via.steps?.length;
+    return [...sameView ? [] : [wait(s.tag ?? screenTag(id))], ...s.ready && !skipReady ? [wait(s.ready)] : []];
   };
   if (p.start.kind === "deeplink") steps.push({ openLink: screens[p.start.screen].deepLink });
-  steps.push(...arrive(p.start.screen), ...snap(p.start.screen));
-  for (const h of p.hops) {
+  steps.push(...arrive(p.start.screen, p.hops[0]), ...snap(p.start.screen));
+  p.hops.forEach((h, i) => {
     if (h.action.steps) steps.push(...h.action.steps);
     else steps.push({ tapOn: { id: h.action.id } });
-    steps.push(...arrive(h.to), ...snap(h.to));
-  }
+    steps.push(...arrive(h.to, p.hops[i + 1], h.action), ...snap(h.to));
+  });
   const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...name ? [`name: ${name}`] : []].join("\n");
   return `# Sinh t\u1EF1 \u0111\u1ED9ng b\u1EDFi mflow cho m\xE0n "${target}". Kh\xF4ng s\u1EEDa tay: s\u1EEDa .mflow/screens.yaml r\u1ED3i ch\u1EA1y l\u1EA1i.
 ${head}
@@ -9905,7 +9955,15 @@ function validate(project, { code = false } = {}) {
     if (sf.seed && app.platform === "web") warn(`subflows.${name}: seed qua launch argument kh\xF4ng d\xF9ng \u0111\u01B0\u1EE3c cho app web.`);
   }
   for (const s of Object.values(screens)) {
-    if (!ID_RE.test(s.id)) err(`Id m\xE0n h\xECnh "${s.id}" ph\u1EA3i l\xE0 snake_case ch\u1EEF th\u01B0\u1EDDng.`, s.id);
+    if (s.parent) {
+      if (!ID_RE.test(s.state)) err(`T\xEAn tr\u1EA1ng th\xE1i "${s.state}" ph\u1EA3i l\xE0 snake_case ch\u1EEF th\u01B0\u1EDDng.`, s.id);
+      const sibling = s.from && screens[`${s.parent}@${s.from}`];
+      if (s.from && !sibling) err(`Tr\u1EA1ng th\xE1i from: "${s.from}" kh\xF4ng c\xF3 trong states c\u1EE7a m\xE0n ${s.parent}.`, s.id);
+      if (!s.requires.length && !s.steps.length && !s.from) {
+        warn("Tr\u1EA1ng th\xE1i gi\u1ED1ng h\u1EC7t m\xE0n m\u1EB7c \u0111\u1ECBnh: th\xEAm requires (d\u1EEF li\u1EC7u kh\xE1c, vd. seed gi\u1ECF tr\u1ED1ng) ho\u1EB7c steps (thao t\xE1c tr\xEAn m\xE0n, vd. m\u1EDF b\u1ED9 l\u1ECDc).", s.id);
+      }
+      if (!Array.isArray(s.steps)) err("steps c\u1EE7a tr\u1EA1ng th\xE1i ph\u1EA3i l\xE0 danh s\xE1ch l\u1EC7nh Maestro.", s.id);
+    } else if (!ID_RE.test(s.id)) err(`Id m\xE0n h\xECnh "${s.id}" ph\u1EA3i l\xE0 snake_case ch\u1EEF th\u01B0\u1EDDng.`, s.id);
     for (const r of s.requires) if (!subflows[r]) err(`requires "${r}" ch\u01B0a khai b\xE1o trong subflows.`, s.id);
     if (s.deepLink && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.deepLink)) warn(`deepLink "${s.deepLink}" kh\xF4ng gi\u1ED1ng m\u1ED9t URL.`, s.id);
     const seen = /* @__PURE__ */ new Set();
@@ -9920,10 +9978,10 @@ function validate(project, { code = false } = {}) {
       if (a.to && !screens[a.to]) err(`N\xFAt "${a.id}" tr\u1ECF t\u1EDBi m\xE0n "${a.to}" kh\xF4ng t\u1ED3n t\u1EA1i.`, s.id);
       if (a.steps && !Array.isArray(a.steps)) err(`N\xFAt "${a.id}": steps ph\u1EA3i l\xE0 danh s\xE1ch l\u1EC7nh Maestro.`, s.id);
     }
-    if (s.id !== app.root && screens[app.root] && !findPath(project, s.id)) {
+    if (s.id !== app.root && screens[app.root] && !(s.parent && screens[s.parent] && !findPath(project, s.parent)) && !findPath(project, s.id)) {
       warn("Kh\xF4ng c\xF3 \u0111\u01B0\u1EDDng v\xE0o: kh\xF4ng m\xE0n n\xE0o tr\u1ECF t\u1EDBi v\xE0 kh\xF4ng c\xF3 deepLink.", s.id);
     }
-    if (!s.files.length) warn("Ch\u01B0a khai b\xE1o files (file code c\u1EE7a m\xE0n h\xECnh).", s.id);
+    if (!s.files.length && !s.parent) warn("Ch\u01B0a khai b\xE1o files (file code c\u1EE7a m\xE0n h\xECnh).", s.id);
   }
   for (const n of project.notes) {
     if (!screens[n.screen]) err(`Ghi ch\xFA ${n.id} g\u1EAFn v\u1EDBi m\xE0n "${n.screen}" kh\xF4ng t\u1ED3n t\u1EA1i.`);
@@ -9954,9 +10012,9 @@ function checkCode(project, err, warn) {
     }
     if (!source) continue;
     const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*[,)]|\\b${escapeRe(screenTag(s.id))}\\b`);
-    if (!screenRe.test(source)) err(`Code ch\u01B0a g\u1EAFn id m\xE0n h\xECnh: th\xEAm mflowScreen("${s.id}") ho\u1EB7c id ${screenTag(s.id)} v\xE0o view g\u1ED1c.`, s.id);
+    if (!s.parent && !screenRe.test(source)) err(`Code ch\u01B0a g\u1EAFn id m\xE0n h\xECnh: th\xEAm mflowScreen("${s.id}") ho\u1EB7c id ${screenTag(s.id)} v\xE0o view g\u1ED1c.`, s.id);
     if (s.ready && !new RegExp(`\\b${escapeRe(s.ready)}\\b`).test(source)) {
-      warn(`Kh\xF4ng th\u1EA5y id ready "${s.ready}" trong files c\u1EE7a m\xE0n. G\u1EAFn id \u0111\xF3 v\xE0o ph\u1EA7n t\u1EED ch\u1EC9 hi\u1EC7n khi d\u1EEF li\u1EC7u \u0111\xE3 t\u1EA3i.`, s.id);
+      warn(s.parent ? `Kh\xF4ng th\u1EA5y id ready "${s.ready}" trong files c\u1EE7a m\xE0n. G\u1EAFn id \u0111\xF3 v\xE0o ph\u1EA7n t\u1EED ch\u1EC9 c\xF3 \u1EDF tr\u1EA1ng th\xE1i n\xE0y (vd. \xF4 "Gi\u1ECF h\xE0ng tr\u1ED1ng").` : `Kh\xF4ng th\u1EA5y id ready "${s.ready}" trong files c\u1EE7a m\xE0n. G\u1EAFn id \u0111\xF3 v\xE0o ph\u1EA7n t\u1EED ch\u1EC9 hi\u1EC7n khi d\u1EEF li\u1EC7u \u0111\xE3 t\u1EA3i.`, s.id);
     }
     for (const a of s.actions) {
       if (!a.id || a.steps) continue;
@@ -9980,6 +10038,13 @@ import crypto2 from "node:crypto";
 import { execFileSync } from "node:child_process";
 var sha1 = (file2) => crypto2.createHash("sha1").update(fs5.readFileSync(file2)).digest("hex");
 var pad = (n) => String(n).padStart(3, "0");
+var stamp = (at) => new Date(at).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
+function versionFile(project, id, at, v) {
+  const base = `versions/${id}/${id}_${stamp(at)}_v${pad(v)}`;
+  let file2 = `${base}.png`;
+  for (let k = 2; fs5.existsSync(path6.join(project.shotsDir, file2)); k++) file2 = `${base}-${k}.png`;
+  return file2;
+}
 var runsDir = (project) => path6.join(project.mflowDir, "runs");
 var DEFAULT_IGNORE = [{ x: 0, y: 0, w: 1, h: 0.045 }];
 var DEFAULT_THRESHOLD = 1e-3;
@@ -10000,6 +10065,21 @@ function readShots(project) {
     data[id] = { file: e.file, hash: e.hash, capturedAt: e.capturedAt, checkedAt: e.checkedAt ?? e.capturedAt, changed: e.changed ?? false, v: versions[0].v, run: null, versions };
   }
   return data;
+}
+function migrateVersionNames(project, shots) {
+  let n = 0;
+  for (const [id, e] of Object.entries(shots)) {
+    for (const ver of e.versions ?? []) {
+      if (!/^versions\/.+\/v\d+-[0-9a-f]+\.png$/.test(ver.file ?? "")) continue;
+      const from = path6.join(project.shotsDir, ver.file);
+      if (!fs5.existsSync(from)) continue;
+      const file2 = versionFile(project, id, ver.capturedAt ?? /* @__PURE__ */ new Date(), ver.v);
+      fs5.renameSync(from, path6.join(project.shotsDir, file2));
+      ver.file = file2;
+      n++;
+    }
+  }
+  return n;
 }
 var findVersion = (entry, ref) => {
   if (!entry) return null;
@@ -10029,14 +10109,14 @@ function recordShot(project, shots, id, srcFile, { run = null, commit = null, at
   const versions = prev?.versions ?? [];
   for (const ver of versions) {
     if (ver.file === `${id}.png` && fs5.existsSync(current)) {
-      const keep2 = `versions/${id}/v${pad(ver.v)}-${ver.hash.slice(0, 8)}.png`;
+      const keep2 = versionFile(project, id, ver.capturedAt ?? at, ver.v);
       fs5.mkdirSync(path6.dirname(path6.join(project.shotsDir, keep2)), { recursive: true });
       fs5.copyFileSync(current, path6.join(project.shotsDir, keep2));
       ver.file = keep2;
     }
   }
   const v = (versions[0]?.v ?? 0) + 1;
-  const file2 = `versions/${id}/v${pad(v)}-${hash.slice(0, 8)}.png`;
+  const file2 = versionFile(project, id, at, v);
   fs5.mkdirSync(path6.join(project.shotsDir, "versions", id), { recursive: true });
   fs5.copyFileSync(srcFile, path6.join(project.shotsDir, file2));
   fs5.copyFileSync(srcFile, current);
@@ -10171,6 +10251,8 @@ function describeCommand(cmd) {
   const text = v?.description ?? v?.label ?? JSON.stringify(v);
   return `${key.replace(/Command$/, "")}: ${String(text).slice(0, 200)}`;
 }
+var tagOf = (project, id) => project.screens[id]?.tag ?? `screen_${id}`;
+var stringsIn = (v) => typeof v === "string" ? v.length > 1 ? [v] : [] : v && typeof v === "object" ? Object.values(v).flatMap(stringsIn) : [];
 function readFailure(project, dir, pathInfo, { match = null } = {}) {
   const all = walk(dir);
   const mine = match ? all.filter((x) => path6.basename(x).includes(match) || path6.dirname(x).includes(match)) : [];
@@ -10196,7 +10278,7 @@ function readFailure(project, dir, pathInfo, { match = null } = {}) {
     if (!/tapOn/i.test(raw)) {
       for (const [i, id] of [pathInfo.start.screen, ...pathInfo.hops.map((h) => h.to)].entries()) {
         const ready = project.screens[id]?.ready;
-        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`screen_${id}"`)) {
+        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`${tagOf(project, id)}"`)) {
           const h = pathInfo.hops[i - 1];
           stuckAt = { from: h?.from ?? null, action: h?.action.id ?? null, to: id, kind: "ready", ready };
           break;
@@ -10204,7 +10286,14 @@ function readFailure(project, dir, pathInfo, { match = null } = {}) {
       }
     }
     for (const h of stuckAt ? [] : pathInfo.hops) {
-      if (raw.includes(`screen_${h.to}`)) {
+      if (h.action.state) {
+        if (stringsIn(h.action.steps).some((x) => raw.includes(`"${x}"`))) {
+          stuckAt = { from: h.from, action: h.action.label, to: h.to, kind: "state" };
+          break;
+        }
+        continue;
+      }
+      if (raw.includes(tagOf(project, h.to))) {
         stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: "arrive" };
         break;
       }
@@ -10213,7 +10302,7 @@ function readFailure(project, dir, pathInfo, { match = null } = {}) {
         break;
       }
     }
-    if (!stuckAt && raw.includes(`screen_${pathInfo.start.screen}`)) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: "start" };
+    if (!stuckAt && raw.includes(tagOf(project, pathInfo.start.screen))) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: "start" };
   }
   const log = files.find((x) => /maestro\.log$/.test(x));
   const rel = (f) => f ? path6.relative(runsDir(project), f).split(path6.sep).join("/") : null;
@@ -10330,6 +10419,7 @@ async function capture(project, ids, opts = {}) {
   const run = startRun(project, { trigger: opts.trigger, label: opts.label, device: opts.devices?.join(",") ?? null });
   const shots = readShots(project);
   fs6.mkdirSync(project.shotsDir, { recursive: true });
+  if (migrateVersionNames(project, shots)) writeSnapshots(project, shots);
   const log = opts.onLog ?? (() => {
   });
   const progress = () => opts.onProgress?.(run);
@@ -10506,7 +10596,7 @@ async function capture(project, ids, opts = {}) {
       if (!missing.length) continue;
       const failure = opts.signal?.aborted ? null : readFailure(project, f.retrying ? failOut : out, f.path, { match: f.target });
       const st = failure?.stuckAt;
-      const where = !st ? "" : st.kind === "tap" ? ` K\u1EB9t khi b\u1EA5m ${st.action} tr\xEAn m\xE0n ${st.from}.` : st.kind === "ready" ? ` M\xE0n ${st.to} m\u1EDF r\u1ED3i nh\u01B0ng d\u1EEF li\u1EC7u ch\u01B0a t\u1EA3i xong (kh\xF4ng th\u1EA5y ${st.ready}).` : ` Kh\xF4ng th\u1EA5y m\xE0n ${st.to}${st.action ? ` sau khi b\u1EA5m ${st.action}` : ""}.`;
+      const where = !st ? "" : st.kind === "tap" ? ` K\u1EB9t khi b\u1EA5m ${st.action} tr\xEAn m\xE0n ${st.from}.` : st.kind === "state" ? ` T\u1EDBi m\xE0n ${st.from} r\u1ED3i nh\u01B0ng kh\xF4ng v\xE0o \u0111\u01B0\u1EE3c tr\u1EA1ng th\xE1i "${st.action}" (m\u1ED9t b\u01B0\u1EDBc trong steps l\u1ED7i).` : st.kind === "ready" ? ` M\xE0n ${st.to} m\u1EDF r\u1ED3i nh\u01B0ng d\u1EEF li\u1EC7u ch\u01B0a t\u1EA3i xong (kh\xF4ng th\u1EA5y ${st.ready}).` : ` Kh\xF4ng th\u1EA5y m\xE0n ${st.to}${st.action ? ` sau khi b\u1EA5m ${st.action}` : ""}.`;
       for (const s of missing) {
         const error = opts.signal?.aborted ? "\u0110\xE3 h\u1EE7y." : `Maestro d\u1EEBng gi\u1EEFa \u0111\u01B0\u1EDDng.${where}`;
         log(`\u2717 ${s}: ${error}`);
@@ -11070,9 +11160,11 @@ function taskContext(project, id) {
     const hits = grepFiles(project.root, screen.files, element.id);
     code.push(...(hits.length ? hits : grepRepo(project.root, element.id)).map((h) => ({ ...h, match: element.id })));
   }
-  const screenHits = grepFiles(project.root, screen.files, screenTag(screen.id));
-  const markerHits = screenHits.length ? screenHits : grepFiles(project.root, screen.files, screen.id).filter((h) => /mflowScreen/.test(h.text));
-  code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${screen.id}")` })));
+  const base = screen.parent ?? screen.id;
+  if (screen.parent && screen.ready) code.push(...grepFiles(project.root, screen.files, screen.ready).map((h) => ({ ...h, match: screen.ready })));
+  const screenHits = grepFiles(project.root, screen.files, screen.tag ?? screenTag(base));
+  const markerHits = screenHits.length ? screenHits : grepFiles(project.root, screen.files, base).filter((h) => /mflowScreen/.test(h.text));
+  code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${base}")` })));
   const snap = readShots(project)[screen.id];
   const shotFile = snap ? path11.join(project.shotsDir, snap.file) : null;
   let images = null;
@@ -11089,7 +11181,16 @@ function taskContext(project, id) {
   }
   return {
     task: note,
-    screen: { id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires },
+    screen: {
+      id: screen.id,
+      name: screen.name,
+      group: screen.group,
+      files: screen.files,
+      deepLink: screen.deepLink,
+      requires: screen.requires,
+      tag: screen.tag,
+      ...screen.parent ? { parent: screen.parent, state: screen.state, stateName: screen.stateName, description: screen.description, ready: screen.ready } : {}
+    },
     element,
     code,
     path: p ? pathToText(project, p) : null,
@@ -11119,7 +11220,12 @@ function taskToMarkdown(ctx, root) {
   const L = [];
   L.push(`# ${t.id} \xB7 ${TYPE_VI[t.type] ?? t.type} \xB7 ${t.status}`);
   L.push("", `**C\u1EA7n s\u1EEDa:** ${t.text}`, "");
-  L.push(`- M\xE0n h\xECnh: ${s.name} (\`${s.id}\`, view g\u1ED1c \`${screenTag(s.id)}\`)`);
+  L.push(`- M\xE0n h\xECnh: ${s.name} (\`${s.id}\`, view g\u1ED1c \`${s.tag ?? screenTag(s.id)}\`)`);
+  if (s.parent) {
+    L.push(`- Tr\u1EA1ng th\xE1i: "${s.stateName}" c\u1EE7a m\xE0n \`${s.parent}\`${s.description ? `: ${s.description}` : ""}. Ch\u1EC9 s\u1EEDa ph\u1EA7n giao di\u1EC7n c\u1EE7a tr\u1EA1ng th\xE1i n\xE0y, kh\xF4ng l\xE0m h\u1ECFng tr\u1EA1ng th\xE1i kh\xE1c c\u1EE7a m\xE0n.`);
+    if (s.requires?.length) L.push(`- D\u1EEF li\u1EC7u c\u1EE7a tr\u1EA1ng th\xE1i: ${s.requires.map((r) => `\`${r}\``).join(", ")}`);
+    if (s.ready) L.push(`- Ph\u1EA7n t\u1EED ch\u1EC9 c\xF3 \u1EDF tr\u1EA1ng th\xE1i n\xE0y: \`${s.ready}\``);
+  }
   if (e) L.push(`- Ph\u1EA7n t\u1EED: ${e.label ? `"${e.label}" ` : ""}\`${e.id}\`${e.to ? ` (m\u1EDF m\xE0n \`${e.to}\`)` : ""}`);
   L.push(`- Ng\u01B0\u1EDDi b\xE1o: ${t.author}, l\xFAc ${t.created}`);
   if (t.resolution) L.push(`- \u0110\xE3 s\u1EEDa tr\u01B0\u1EDBc \u0111\xF3: ${t.resolution}`);

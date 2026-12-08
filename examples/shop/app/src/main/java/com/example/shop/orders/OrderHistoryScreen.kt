@@ -8,9 +8,11 @@ import dev.meatroflow.mflowScreen
 
 @Composable
 fun OrderHistoryScreen(
+    orders: List<Order>,
     onOpenOrder: () -> Unit,
 ) {
     Column(modifier = Modifier.mflowScreen("order_history")) {
-        OrderCell(onClick = onOpenOrder, modifier = Modifier.mflowAction("cell_order")) { /* ... */ }
+        if (orders.isEmpty()) Text("Bạn chưa có đơn hàng nào", modifier = Modifier.mflowAction("txt_orders_empty"))
+        orders.forEach { OrderCell(onClick = onOpenOrder, modifier = Modifier.mflowAction("cell_order")) { /* ... */ } }
     }
 }

@@ -14,6 +14,9 @@ subflows:
   cart_has_item:
     seed: true          # app bản debug tự thêm hàng vào giỏ khi mở với mflow_seed=cart_has_item (SDK)
     description: Giỏ hàng có sẵn 1 sản phẩm
+  orders_empty:
+    seed: true
+    description: Tài khoản chưa có đơn hàng nào
 
 screens:
   login:
@@ -58,6 +61,13 @@ screens:
         to: product_detail
         steps:
           - tapOn: { id: cell_product, index: 0 }
+    states:
+      search_empty:             # trạng thái do thao tác trên màn: tìm từ khóa không có kết quả
+        name: Tìm không thấy
+        steps:
+          - tapOn: { id: input_search }
+          - inputText: zzzz
+        ready: txt_no_result
 
   product_detail:
     name: Chi tiết sản phẩm
@@ -72,14 +82,30 @@ screens:
     group: Mua hàng
     files: [app/src/main/java/com/example/shop/cart/CartScreen.kt]
     requires: [login]
-    actions:
-      - { id: btn_checkout, label: Thanh toán, to: checkout }
+    defaultState: Giỏ trống     # ảnh của chính màn: tài khoản test chưa có hàng
+    ready: txt_cart_empty
+    actions: []
+    states:
+      has_item:                 # trạng thái do dữ liệu: seed giỏ có hàng
+        name: Có hàng
+        requires: [cart_has_item]
+        ready: cell_cart_item
+        actions:
+          - { id: btn_checkout, label: Thanh toán, to: checkout }
+      coupon_invalid:           # từ trạng thái có hàng, nhập mã sai
+        name: Mã giảm giá sai
+        from: has_item
+        steps:
+          - tapOn: { id: input_coupon }
+          - inputText: SAIMA
+          - tapOn: { id: btn_apply_coupon }
+        ready: txt_coupon_error
 
   checkout:
     name: Thanh toán
     group: Mua hàng
     files: [app/src/main/java/com/example/shop/checkout/CheckoutScreen.kt]
-    requires: [login, cart_has_item]
+    requires: [login]
     actions:
       - { id: btn_pay, label: Đặt hàng, to: order_success }
 
@@ -106,6 +132,11 @@ screens:
     files: [app/src/main/java/com/example/shop/orders/OrderHistoryScreen.kt]
     requires: [login]
     ready: cell_order   # danh sách đơn tải từ API: chờ có ô đầu tiên mới chụp
+    states:
+      empty:
+        name: Chưa có đơn
+        requires: [orders_empty]
+        ready: txt_orders_empty
     actions:
       - id: cell_order
         label: Đơn hàng

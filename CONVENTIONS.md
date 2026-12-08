@@ -43,6 +43,9 @@ cùng một commit/PR. Cú pháp: `skill/meatro-flow/references/screens-yaml.md`
 - Màn cần đăng nhập hoặc cần dữ liệu thì khai báo `requires` và viết subflow trong `.mflow/subflows/`.
 - Tài khoản test cố định cho môi trường dev/staging; mật khẩu truyền qua biến `MAESTRO_TEST_*`, không commit.
 - Nên có deep link debug để seed dữ liệu (thêm hàng vào giỏ, tạo đơn mẫu) và mở thẳng màn sâu.
+- Một màn có nhiều dạng (trống / có dữ liệu / lỗi / tìm không thấy) thì khai báo `states:` của màn, không tạo màn
+  mới. Tên trạng thái snake_case (`empty`, `has_item`, `load_error`), id đầy đủ `<màn>@<tên>`. Phần tử chỉ có ở
+  một trạng thái (empty view, dòng báo lỗi) có id riêng để khai báo `ready`.
 
 ## 5. Ảnh ổn định
 

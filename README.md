@@ -8,6 +8,7 @@ cho biết nút nào mở màn nào. Mỗi màn hình có sẵn đường đi Ma
 mflow capture checkout     # chạy app tới màn Thanh toán, chụp ảnh, so với phiên bản trước
 mflow capture --stale      # chỉ chụp màn cần chụp lại (sửa code sau lần chụp, lượt trước lỗi…)
 mflow serve --jobs --watch # viewer có nút "Chụp lại", tự chụp mỗi khi sửa code
+mflow capture cart@has_item # chụp một trạng thái của màn (giỏ có hàng, mã giảm giá sai, chưa có đơn…)
 mflow open checkout        # chạy tới màn đó rồi dừng để bạn thao tác
 mflow note checkout "Nút Đặt hàng bị bàn phím che" --element btn_pay
 mflow runs                 # các lượt chạy: màn nào đổi, màn nào lỗi đường đi
@@ -23,6 +24,11 @@ Viewer chạy trên app mẫu `examples/shop` (`npm run demo`). Ảnh màn hình
 từ màn gốc tới nó sáng lên, panel bên phải có ảnh lớn, task, cách tới màn, phiên bản ảnh.
 
 ![Sơ đồ màn hình, đường đi tới màn Thanh toán](docs/images/flow.png)
+
+**Trạng thái của màn**: giỏ trống / có hàng / mã giảm giá sai nằm chung một cụm, xếp hàng ngang. Panel có hàng
+ảnh các trạng thái, bấm để xem và ghi task cho từng trạng thái.
+
+![Cụm trạng thái của màn Giỏ hàng](docs/images/states.png)
 
 **Khoanh vùng cần sửa**: kéo hoặc bấm lên ảnh, ô nhập hiện ngay cạnh vùng. Bấm vào vùng đã có để sửa.
 
@@ -161,6 +167,40 @@ Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Andr
 | `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
 | `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
 
+## Trạng thái của màn
+
+Một màn thường có nhiều dạng: giỏ trống / có hàng, danh sách chưa có đơn, tìm không thấy, form báo lỗi.
+Khai báo chúng trong `states:` của màn: mỗi trạng thái có id `<màn>@<tên>`, ảnh, phiên bản và task riêng,
+còn trên sơ đồ chúng nằm chung **một cụm, xếp hàng ngang** cạnh ảnh chính của màn. Panel của màn có hàng ảnh
+các trạng thái, bấm để chuyển và ghi task cho đúng trạng thái.
+
+```yaml
+screens:
+  cart:
+    name: Giỏ hàng
+    defaultState: Giỏ trống          # tên của ảnh chính
+    ready: txt_cart_empty
+    states:
+      has_item:                      # cart@has_item: khác dữ liệu
+        name: Có hàng
+        requires: [cart_has_item]    # subflow seed: app tự nạp giỏ có hàng
+        ready: cell_cart_item        # phần tử chỉ có ở trạng thái này
+        actions:                     # nút chỉ có khi giỏ có hàng
+          - { id: btn_checkout, label: Thanh toán, to: checkout }
+      coupon_invalid:                # cart@coupon_invalid: khác thao tác, đi tiếp từ has_item
+        name: Mã giảm giá sai
+        from: has_item
+        steps:
+          - tapOn: { id: input_coupon }
+          - inputText: SAIMA
+          - tapOn: { id: btn_apply_coupon }
+        ready: txt_coupon_error
+```
+
+Vào trạng thái bằng `requires` (dữ liệu khác), `steps` (thao tác trên màn) hoặc `from` (đi tiếp từ trạng thái
+khác). Nút chỉ có ở một trạng thái thì đặt trong `actions` của trạng thái đó: đường tới Thanh toán tự đi qua
+`cart@has_item` và kéo theo seed giỏ có hàng. Trạng thái chỉ khác thao tác được chụp chung flow với màn cha.
+
 ## Chụp nhanh và đúng màn
 
 **Chọn đúng màn.** `--stale` (nút *Màn cần chụp lại* trên viewer) chỉ chụp màn: chưa có ảnh, lượt trước lỗi,
@@ -171,12 +211,12 @@ chụp lại toàn bộ.
 mở app thay vì chạy song song:
 
 - Màn nằm trên đường tới một màn sâu hơn được chụp **dọc đường** trong cùng flow (chỉ khi đường đi và subflow
-  giống hệt lúc chụp riêng, để ảnh không lệch). App mẫu: 13 màn chỉ còn 7 lần mở app.
+  giống hệt lúc chụp riêng, để ảnh không lệch). App mẫu: 16 ảnh (12 màn + 4 trạng thái) chỉ còn 9 lần mở app.
 - Mọi flow của một lượt chạy trong **một lần gọi Maestro** (khởi động Maestro và driver một lần).
 - Ảnh nào chụp xong được ghi ngay; flow dừng giữa đường thì các màn đã chụp trước đó vẫn được giữ.
 - **Không lặp lại đăng nhập, seed dữ liệu** (khai báo trong `subflows:`):
   - `keep: true` (đăng nhập): mỗi máy chỉ chạy lần đầu, các flow sau cần đúng subflow đó thì mở lại app
-    không xóa dữ liệu. App mẫu: login từ 7 lần còn 2.
+    không xóa dữ liệu. App mẫu: login từ 8 lần còn 4.
   - `seed: true`: app bản debug tự nạp dữ liệu khi Maestro mở app với `mflow_seed=…` (`MeatroFlow.seed` trong SDK),
     không bấm UI, ảnh vẫn sạch.
   - `shell: ./seed.sh`: seed backend, chạy một lần cho cả lượt chụp.
@@ -215,6 +255,21 @@ từng màn. Ảnh chỉ thành **phiên bản mới** (v1, v2, …) khi khác b
 thái nên giờ/pin đổi không tạo bản mới. Màn chạy lỗi giữ lại output Maestro (step lỗi, ảnh lúc dừng) và
 cho biết kẹt ở nút nào trên màn nào.
 
+Ảnh lưu trong `.mflow/shots/`:
+
+```
+shots/
+  index.json                         # mỗi màn: danh sách phiên bản (v, hash, file, giờ chụp, lượt, commit, % khác)
+  cart.png                           # ảnh mới nhất, đường dẫn cố định
+  versions/cart/
+    cart_20261207-120301_v001.png    # <màn>_<giờ chụp UTC, giống id lượt chạy>_vNNN.png
+    cart_20261208-013715_v002.png
+```
+
+Xếp theo tên file là theo thời gian. Task lưu hash ảnh lúc báo, nên *Trước / sau* và `mflow diff` tìm đúng phiên
+bản qua `index.json`, không phụ thuộc tên file. Ảnh kiểu tên cũ (`v001-<hash>.png`) được đổi tên ở lần `capture`
+kế tiếp.
+
 Cấu hình trong `screens.yaml` (đều tùy chọn):
 
 ```yaml
@@ -238,6 +293,7 @@ bằng ô *Thêm project* hoặc `mflow projects add <thư mục>`. Đã có ser
 Thanh bên trái có 5 trang:
 
 - **Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên, phần còn lại mờ đi.
+  Màn có trạng thái là một cụm viền tím, các trạng thái xếp hàng ngang.
 - **Màn hình**: lưới theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
 - **Task**: bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, ảnh cắt đúng vùng lỗi.
   Cột Chờ kiểm tra cho QC: **Trước / sau** (ảnh lúc báo so với ảnh mới, khung vùng task), **Đạt**, **Chưa đạt**.
@@ -275,7 +331,7 @@ Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
   notes.yaml          # ghi chú và task (commit)
   subflows/           # flow Maestro dùng chung: login, seed dữ liệu (commit)
   shots/              # ảnh mới nhất + index.json (commit)
-    versions/<màn>/   # mọi phiên bản vNNN-<hash>.png (mặc định không commit, xem .gitignore)
+    versions/<màn>/   # mọi phiên bản: <màn>_<YYYYMMDD-HHMMSS>_vNNN.png, giờ UTC (mặc định không commit, xem .gitignore)
   runs/               # R-*.json: kết quả từng lượt chạy (commit)
     R-*/<màn>/        # output Maestro của màn lỗi (không commit)
   generated/          # flow Maestro, ảnh task, ảnh diff sinh tự động (không commit)

@@ -50,6 +50,22 @@ screens:
         to: product_detail
         steps:              # tùy chọn: thay cho tapOn mặc định, viết bằng lệnh Maestro
           - tapOn: { id: cell_product, index: 0 }
+    defaultState: Giỏ trống # tùy chọn: tên trạng thái của ảnh chính (mặc định "Mặc định")
+    states:                 # trạng thái khác của CÙNG màn (cùng screen_<id>), mỗi trạng thái một ảnh riêng
+      has_item:             # id đầy đủ: cart@has_item
+        name: Có hàng
+        requires: [cart_has_item]   # khác dữ liệu: subflow riêng của trạng thái
+        ready: cell_cart_item       # phần tử chỉ có ở trạng thái này (nên luôn có)
+        actions:                    # nút chỉ có ở trạng thái này
+          - { id: btn_checkout, label: Thanh toán, to: checkout }
+      coupon_invalid:
+        name: Mã giảm giá sai
+        from: has_item              # đi tiếp từ trạng thái khác (mặc định: từ ảnh chính của màn)
+        steps:                      # khác thao tác: lệnh Maestro chạy sau khi tới màn
+          - tapOn: { id: input_coupon }
+          - inputText: SAIMA
+          - tapOn: { id: btn_apply_coupon }
+        ready: txt_coupon_error
 ```
 
 ## mflow ghép đường đi như thế nào
@@ -58,6 +74,7 @@ screens:
 2. Gộp `requires` của mọi màn trên đường đi, chạy theo thứ tự ngay sau `launchApp`
    (`seed` đi theo `launchApp.arguments.mflow_seed`, `shell` chạy trước cả lượt).
 3. Mỗi bước: chạy `steps` (hoặc `tapOn: {id}`) rồi `assertVisible: {id: screen_<đích>}`.
+   Trạng thái (`cart@has_item`) là một bước ẩn từ màn cha: chạy `steps` của trạng thái rồi chờ `ready` của nó.
 4. `capture` thêm `takeScreenshot` ở cuối. Flow sinh ra nằm ở `.mflow/generated/paths/`.
 
 ## Màn lấy dữ liệu từ API
@@ -102,6 +119,42 @@ if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { n
 ```
 
 iOS (lúc khởi động, `#if DEBUG`): `MeatroFlow.seed { name in switch name { case "login": ...; default: break } }`.
+
+## Trạng thái của màn (trống, có dữ liệu, lỗi, đang tìm...)
+
+Một màn thường có nhiều dạng: danh sách trống / có dữ liệu, form báo lỗi, đang tìm không thấy, tab con,
+chế độ sửa. Khai báo chúng trong `states:` của màn thay vì tạo màn mới: mỗi trạng thái có ảnh, phiên bản,
+task và kết quả chụp riêng, còn trên viewer chúng nằm chung một cụm, xếp hàng ngang cạnh ảnh chính.
+
+**Trạng thái hay màn riêng?** Cùng view gốc (cùng `mflowScreen`) mà hiển thị khác thì là trạng thái.
+Dialog, bottom sheet hay màn có `mflowScreen` riêng thì là màn riêng. Ảnh của chính màn (key trong `screens:`)
+là trạng thái mặc định; đặt tên cho nó bằng `defaultState`.
+
+**Id:** `<màn>@<trạng thái>`, ví dụ `cart@has_item`. Dùng id này ở mọi chỗ cần id màn: `mflow capture cart@has_item`,
+`mflow open`, `mflow note cart@has_item "..."`, và `to:` của action ở màn khác (nút "Xem giỏ" sau khi thêm hàng
+có thể trỏ thẳng `to: cart@has_item`).
+
+**Cách vào trạng thái** (cần ít nhất một, nếu không validate cảnh báo "giống hệt màn mặc định"):
+
+| Khai báo | Dùng khi | mflow làm gì |
+|---|---|---|
+| `requires: [subflow]` | Trạng thái do dữ liệu (trống / có hàng / hết hạn) | Chạy thêm subflow đó (seed/shell/ui) ở đầu flow, rồi đi tới màn như thường |
+| `steps: [lệnh Maestro]` | Trạng thái do thao tác trên màn (tìm, mở tab con, nhập sai) | Tới màn, chạy `steps`, chờ `ready` rồi chụp |
+| `from: <trạng thái khác>` | Đi tiếp từ một trạng thái khác | Vào trạng thái kia trước, rồi chạy `steps` của trạng thái này |
+
+**`ready`:** id của phần tử chỉ có ở trạng thái này ("Giỏ hàng trống", dòng báo lỗi). Nên luôn khai báo: mọi trạng
+thái dùng chung `screen_<id>`, không có `ready` thì không chắc ảnh chụp đúng trạng thái. `ready` của màn cha không
+áp cho trạng thái, và khi chỉ đi qua màn cha để vào trạng thái thì mflow không chờ `ready` của màn cha
+(giỏ trống không có ô hàng).
+
+**Kế thừa từ màn cha:** `group`, `files` (cộng thêm `files` riêng nếu có), `shotIgnore` (cộng thêm), `timeout`.
+Không kế thừa: `deepLink`, `actions`, `ready`. Nút chỉ có ở một trạng thái (Thanh toán khi giỏ có hàng) khai báo
+trong `actions` của trạng thái đó, để đường tới màn đích tự đi qua trạng thái và kéo theo dữ liệu cần thiết.
+
+**Chụp:** `--all` và `--stale` gồm cả trạng thái; `mflow capture cart` chỉ chụp ảnh mặc định, muốn cả cụm thì
+liệt kê `mflow capture cart cart@has_item cart@coupon_invalid`. Trạng thái chỉ khác thao tác được chụp chung một
+flow với màn cha (mở app một lần); trạng thái khác dữ liệu chạy flow riêng. Lỗi khi đang chạy `steps` của
+trạng thái được báo `stuckAt.kind: state` ("tới màn rồi nhưng không vào được trạng thái").
 
 ## .mflow/notes.yaml
 

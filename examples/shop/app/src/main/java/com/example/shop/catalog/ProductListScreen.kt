@@ -8,9 +8,14 @@ import dev.meatroflow.mflowScreen
 
 @Composable
 fun ProductListScreen(
+    products: List<Product>,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onOpenProduct: () -> Unit,
 ) {
     Column(modifier = Modifier.mflowScreen("product_list")) {
-        ProductCell(onClick = onOpenProduct, modifier = Modifier.mflowAction("cell_product")) { /* ... */ }
+        TextField(query, onValueChange = onQueryChange, modifier = Modifier.mflowAction("input_search"))
+        if (products.isEmpty()) Text("Không tìm thấy sản phẩm", modifier = Modifier.mflowAction("txt_no_result"))
+        products.forEach { ProductCell(onClick = onOpenProduct, modifier = Modifier.mflowAction("cell_product")) { /* ... */ } }
     }
 }

@@ -17,7 +17,8 @@ const project = loadProject(root);
 test('đường đi ngắn nhất qua tab Giỏ hàng', () => {
   const p = findPath(project, 'checkout');
   assert.equal(p.start.kind, 'launch');
-  assert.deepEqual(p.hops.map((h) => h.action.id), ['tab_cart', 'btn_checkout']);
+  // Nút Thanh toán chỉ có khi giỏ có hàng: đi qua trạng thái cart@has_item (kéo theo seed cart_has_item).
+  assert.deepEqual(p.hops.map((h) => h.action.id), ['tab_cart', '@has_item', 'btn_checkout']);
   assert.match(pathToText(project, p), /chạy trước: login, cart_has_item/);
 });
 
@@ -129,6 +130,9 @@ test('capture: lưu phiên bản theo lượt chạy, bỏ qua thanh trạng th�
     const shots = readShots(p);
     assert.deepEqual(shots.home.versions.map((x) => x.v), [2, 1]);
     assert.equal(shots.home.versions[0].run, r3.id);
+    // Tên file phiên bản: <màn>_<giờ chụp UTC>_vNNN.png
+    assert.match(shots.home.versions[0].file, /^versions\/home\/home_\d{8}-\d{6}_v002\.png$/);
+    assert.ok(fs.existsSync(path.join(p.shotsDir, shots.home.versions[1].file)));
     assert.equal(listRuns(p).length, 3);
     const d = diffVersions(p, 'home', 'v1', 'v2');
     assert.equal(d.changedPixels, 80 * 20); // tỉ lệ tính trên phần không bị bỏ qua
@@ -212,7 +216,7 @@ test('danh sách project + server nhiều project: /p/<id>/, API tương đối,
   try {
     const list = await (await fetch(`${base}/api/projects`)).json();
     assert.equal(list.projects[0].name, 'Shop demo');
-    assert.equal(list.projects[0].screens, 13);
+    assert.equal(list.projects[0].screens, 17); // 13 màn + 4 trạng thái
     const redirect = await fetch(`${base}/p/${p.id}`, { redirect: 'manual' });
     assert.equal(redirect.headers.get('location'), `/p/${p.id}/`);
     const g = await (await fetch(`${base}/p/${p.id}/api/graph`)).json();
@@ -332,6 +336,84 @@ test('màn gọi API: chờ ready + timeout, chạy lại flow chập chờn, b�
     assert.equal(by.order_history.status, 'failed');
     assert.equal(by.order_history.failure.stuckAt.kind, 'ready');
     assert.match(by.order_history.error, /dữ liệu chưa tải xong \(không thấy cell_order\)/);
+  } finally {
+    console.error = err;
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('trạng thái của màn: dữ liệu (seed), thao tác (steps), nối tiếp (from), ảnh và task riêng', async () => {
+  const fs = await import('node:fs');
+  const { planFlows } = await import('../cli/lib/path.mjs');
+  const { capture } = await import('../cli/lib/maestro.mjs');
+  const { addNote } = await import('../cli/lib/project.mjs');
+  const { taskContext, taskToMarkdown } = await import('../cli/lib/task.mjs');
+  const { buildGraph } = await import('../cli/lib/graph.mjs');
+  const p = loadProject(root);
+  assert.deepEqual(p.screens.cart.states, ['cart@has_item', 'cart@coupon_invalid']);
+  const st = p.screens['cart@coupon_invalid'];
+  assert.equal(st.parent, 'cart');
+  assert.equal(st.tag, 'screen_cart');
+  assert.equal(st.name, 'Giỏ hàng · Mã giảm giá sai');
+
+  // Trạng thái trống: không chờ ready (cell_order) của màn cha, chờ ready của trạng thái.
+  const empty = buildFlow(p, findPath(p, 'order_history@empty'));
+  assert.match(empty, /mflow_seed: orders_empty/);
+  assert.doesNotMatch(empty, /cell_order/);
+  assert.match(empty, /id: screen_order_history\n- assertVisible:\n\s+id: txt_orders_empty/);
+  // Trạng thái do thao tác: steps chạy sau khi tới màn cha.
+  const search = buildFlow(p, findPath(p, 'product_list@search_empty'));
+  assert.match(search, /id: screen_product_list\n- tapOn:\n\s+id: input_search\n- inputText: zzzz\n- assertVisible:\n\s+id: screen_product_list\n- assertVisible:\n\s+id: txt_no_result/);
+  // Nối tiếp: coupon_invalid đi qua has_item (seed giỏ có hàng).
+  assert.match(pathToText(p, findPath(p, 'cart@coupon_invalid')), /chạy trước: login, cart_has_item.*"Có hàng".*"Mã giảm giá sai"/);
+
+  // Ảnh mặc định của màn không gộp chung flow với trạng thái cần dữ liệu khác; trạng thái chỉ do thao tác thì gộp.
+  const { flows } = planFlows(p, ['cart', 'cart@has_item', 'product_list', 'product_list@search_empty']);
+  const of = (id) => flows.find((f) => f.screens.includes(id));
+  assert.notEqual(of('cart'), of('cart@has_item'));
+  assert.equal(of('product_list'), of('product_list@search_empty'));
+
+  // validate: from sai, trạng thái giống hệt mặc định.
+  const bad = loadProject(root);
+  bad.screens['cart@coupon_invalid'].from = 'nope';
+  bad.screens['cart@has_item'].requires = [];
+  bad.screens['cart@has_item'].steps = [];
+  const issues = validate(bad).map((i) => i.message).join('\n');
+  assert.match(issues, /from: "nope" không có trong states/);
+  assert.match(issues, /giống hệt màn mặc định/);
+
+  // Chụp: mỗi trạng thái một ảnh + task riêng; lỗi ở bước của trạng thái báo đúng chỗ.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(root, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const png = fs.readFileSync(path.join(root, '.mflow/shots/home.png'));
+  const runner = async (files, opts, { flows, shotsAt }) => {
+    for (const f of flows) for (const s of f.screens) {
+      if (s === 'cart@coupon_invalid') {
+        const cmd = { tapOnElement: { selector: { idRegex: 'btn_apply_coupon' } } };
+        fs.writeFileSync(path.join(opts.outputDir, `commands-(mflow-${f.target}).json`), JSON.stringify([{ command: cmd, metadata: { status: 'FAILED' } }]));
+        break;
+      }
+      fs.writeFileSync(`${shotsAt(f, s)}.png`, png);
+    }
+    return false;
+  };
+  const err = console.error; console.error = () => {};
+  try {
+    const tp = loadProject(tmp);
+    tp.app.retries = 0;
+    const run = await capture(tp, ['cart', 'cart@has_item', 'cart@coupon_invalid'], { runner, trigger: 'test' });
+    const by = Object.fromEntries(run.results.map((r) => [r.screen, r]));
+    assert.equal(by['cart@has_item'].status, 'new');
+    assert.ok(fs.existsSync(path.join(tmp, '.mflow/shots/cart@has_item.png')));
+    assert.equal(by['cart@coupon_invalid'].failure.stuckAt.kind, 'state');
+    assert.match(by['cart@coupon_invalid'].error, /không vào được trạng thái "Mã giảm giá sai"/);
+    const note = addNote(loadProject(tmp), { screen: 'cart@has_item', text: 'Giá bị tràn dòng' });
+    const md = taskToMarkdown(taskContext(loadProject(tmp), note.id), tmp);
+    assert.match(md, /Trạng thái: "Có hàng" của màn `cart`/);
+    assert.match(md, /view gốc `screen_cart`/);
+    const g = buildGraph(loadProject(tmp));
+    assert.equal(g.screens.find((s) => s.id === 'cart@has_item').shot.url.startsWith('shots/cart%40has_item.png'), true);
   } finally {
     console.error = err;
     fs.rmSync(tmp, { recursive: true, force: true });

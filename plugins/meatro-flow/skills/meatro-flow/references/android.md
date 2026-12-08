@@ -50,6 +50,25 @@ override fun onCreate(savedInstanceState: Bundle?) {
 Seed phải xong trước khi màn đầu hiện. Không ghi mật khẩu thật vào code; tài khoản test lấy từ BuildConfig debug.
 Máy ảo gọi server trên máy host qua `10.0.2.2`; máy thật: `adb reverse tcp:<port> tcp:<port>`.
 
+## Trạng thái của màn (empty, lỗi, kết quả tìm rỗng)
+
+Mọi trạng thái dùng chung `mflowScreen("cart")` ở view gốc. Phần tử chỉ có ở một trạng thái gắn id riêng để
+khai báo `ready` cho trạng thái đó trong `screens.yaml` (`states.<tên>.ready`):
+
+```kotlin
+Column(Modifier.mflowScreen("cart", loading = state.loading)) {
+    when {
+        state.error != null -> ErrorView(state.error, Modifier.mflowAction("txt_cart_error"))   // states.load_error
+        state.items.isEmpty() -> EmptyCart(Modifier.mflowAction("txt_cart_empty"))             // ảnh mặc định
+        else -> state.items.forEach { CartRow(it, Modifier.mflowAction("cell_cart_item")) }    // states.has_item
+    }
+}
+```
+
+Trạng thái do dữ liệu thì thêm nhánh tương ứng vào `MeatroFlow.seed` (`"cart_has_item" -> ...`,
+`"cart_load_error" -> fakeApi.failNext("cart")`). Trạng thái do thao tác (tìm, nhập sai) không cần sửa code,
+chỉ cần id cho ô nhập/nút dùng trong `steps`.
+
 ## View XML / Fragment
 
 ```xml

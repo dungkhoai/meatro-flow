@@ -17,12 +17,15 @@ Tham số: `$ARGUMENTS`. Trống thì dùng `--stale` (chỉ màn cần chụp l
    đầu tiên, nói rõ thiết bị nào.
 4. Code vừa sửa mà app trên máy chưa build lại thì thêm `--build` (cần `app.build` trong screens.yaml;
    chưa có thì hỏi lệnh build và ghi vào).
-5. Chạy `mflow capture <tham số> --label "<việc vừa làm>"`. Chạy nền nếu nhiều màn. Nhiều thiết bị: `--devices auto`.
+5. Người dùng nói chụp "cả các trạng thái" của một màn: liệt kê id màn và mọi `<màn>@<tên>` trong `states:`
+   (`mflow capture cart cart@has_item ...`); `mflow capture cart` chỉ chụp ảnh mặc định.
+   Chạy `mflow capture <tham số> --label "<việc vừa làm>"`. Chạy nền nếu nhiều màn. Nhiều thiết bị: `--devices auto`.
 6. Báo kết quả theo lượt chạy (`mflow runs <R-id>`): màn đổi (vN → vM, % khác), màn mới, màn lỗi.
    - Màn đổi: `mflow diff <màn>` rồi mở ảnh diff để xác nhận vùng đổi đúng ý.
    - Màn lỗi: đọc `failure.step` / `failure.stuckAt` trong `mflow runs <R-id> --json`, mở `failure.shot`
      (trong `.mflow/runs/`), giải thích chuyển màn nào hỏng và đề xuất sửa.
      `stuckAt.kind: ready` = màn mở rồi nhưng dữ liệu API chưa về: kiểm tra API/tài khoản test, tăng `timeout`.
+     `stuckAt.kind: state` = tới màn rồi nhưng `steps` của trạng thái (`<màn>@<tên>`) lỗi: kiểm tra id trong steps.
    - Màn *chập chờn* (`retried: true`, không lỗi): lần đầu lỗi, chạy lại thì qua, thường do API. Báo riêng,
      đề xuất `ready`/`timeout` hoặc dữ liệu cố định (`app.launchArgs`, subflow `shell`).
    - Login chạy lại ở mọi flow làm lượt chụp chậm: đề xuất `keep: true` hoặc `seed: true` cho subflow đó.

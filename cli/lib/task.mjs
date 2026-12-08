@@ -91,9 +91,12 @@ export function taskContext(project, id) {
     const hits = grepFiles(project.root, screen.files, element.id);
     code.push(...(hits.length ? hits : grepRepo(project.root, element.id)).map((h) => ({ ...h, match: element.id })));
   }
-  const screenHits = grepFiles(project.root, screen.files, screenTag(screen.id));
-  const markerHits = screenHits.length ? screenHits : grepFiles(project.root, screen.files, screen.id).filter((h) => /mflowScreen/.test(h.text));
-  code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${screen.id}")` })));
+  // Trạng thái dùng chung view gốc với màn cha; phần tử `ready` của trạng thái chỉ ra đúng chỗ vẽ trạng thái đó.
+  const base = screen.parent ?? screen.id;
+  if (screen.parent && screen.ready) code.push(...grepFiles(project.root, screen.files, screen.ready).map((h) => ({ ...h, match: screen.ready })));
+  const screenHits = grepFiles(project.root, screen.files, screen.tag ?? screenTag(base));
+  const markerHits = screenHits.length ? screenHits : grepFiles(project.root, screen.files, base).filter((h) => /mflowScreen/.test(h.text));
+  code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${base}")` })));
 
   // Ảnh.
   const snap = readShots(project)[screen.id];
@@ -114,7 +117,10 @@ export function taskContext(project, id) {
 
   return {
     task: note,
-    screen: { id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires },
+    screen: {
+      id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires, tag: screen.tag,
+      ...(screen.parent ? { parent: screen.parent, state: screen.state, stateName: screen.stateName, description: screen.description, ready: screen.ready } : {}),
+    },
     element,
     code,
     path: p ? pathToText(project, p) : null,
@@ -152,7 +158,12 @@ export function taskToMarkdown(ctx, root) {
   const L = [];
   L.push(`# ${t.id} · ${TYPE_VI[t.type] ?? t.type} · ${t.status}`);
   L.push('', `**Cần sửa:** ${t.text}`, '');
-  L.push(`- Màn hình: ${s.name} (\`${s.id}\`, view gốc \`${screenTag(s.id)}\`)`);
+  L.push(`- Màn hình: ${s.name} (\`${s.id}\`, view gốc \`${s.tag ?? screenTag(s.id)}\`)`);
+  if (s.parent) {
+    L.push(`- Trạng thái: "${s.stateName}" của màn \`${s.parent}\`${s.description ? `: ${s.description}` : ''}. Chỉ sửa phần giao diện của trạng thái này, không làm hỏng trạng thái khác của màn.`);
+    if (s.requires?.length) L.push(`- Dữ liệu của trạng thái: ${s.requires.map((r) => `\`${r}\``).join(', ')}`);
+    if (s.ready) L.push(`- Phần tử chỉ có ở trạng thái này: \`${s.ready}\``);
+  }
   if (e) L.push(`- Phần tử: ${e.label ? `"${e.label}" ` : ''}\`${e.id}\`${e.to ? ` (mở màn \`${e.to}\`)` : ''}`);
   L.push(`- Người báo: ${t.author}, lúc ${t.created}`);
   if (t.resolution) L.push(`- Đã sửa trước đó: ${t.resolution}`);

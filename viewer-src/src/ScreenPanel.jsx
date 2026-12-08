@@ -18,10 +18,39 @@ function Crumbs({ path, onSelect }) {
             {x.type === 'deeplink' && <span className="crumb mono">{x.url}</span>}
             {x.type === 'screen' && <span className="crumb screen" onClick={() => onSelect(x.id, { center: true })}>{x.name}</span>}
             {x.type === 'tap' && <span className="crumb tap" title={x.id}>bấm “{x.label}”</span>}
+            {x.type === 'state' && <span className="crumb state" title={x.steps ? `${x.steps} bước thao tác` : 'khác dữ liệu (requires)'}>{x.steps ? 'thao tác' : 'dữ liệu'} → “{x.label}”</span>}
           </React.Fragment>
         ))}
       </div>
     </>
+  );
+}
+
+/** Mọi trạng thái của màn (ảnh mặc định + từng trạng thái), xếp hàng ngang; bấm để chuyển. */
+function StateStrip({ graph, screen: s, byId, onSelect }) {
+  const base = byId[s.parent ?? s.id];
+  if (!base?.states?.length) return null;
+  const members = [base, ...base.states.map((id) => byId[id]).filter(Boolean)];
+  const open = (id) => graph.notes.filter((n) => n.screen === id && OPEN.has(n.status)).length;
+  return (
+    <div className="state-row">
+      <div className="state-row-head"><b>Trạng thái</b> <span className="muted small">{members.length} ảnh · bấm để xem và ghi task theo từng trạng thái</span></div>
+      <div className="vstrip">
+        {members.map((m) => {
+          const k = open(m.id);
+          const failed = m.lastResult?.status === 'failed';
+          return (
+            <button key={m.id} type="button" className={`vthumb sthumb-state${m.id === s.id ? ' cur' : ''}`} onClick={() => onSelect(m.id, { center: true })}
+              title={m.parent ? `${m.stateName}${m.description ? ` · ${m.description}` : ''}` : (base.defaultState ?? 'Mặc định')}>
+              {m.shot ? <img src={m.shot.url} alt={m.stateName ?? m.name} loading="lazy" draggable="false" /> : <span className="vph muted">Chưa có ảnh</span>}
+              {k > 0 && <span className="badge-notes">{k}</span>}
+              <b className="ellipsis">{m.parent ? m.stateName : (base.defaultState ?? 'Mặc định')}</b>
+              <span className={`small ${failed ? 'error-text' : 'muted'} ellipsis`}>{failed ? 'lỗi đường đi' : m.parent ? `@${m.state}` : 'mặc định'}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -75,6 +104,10 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
 
   const notes = graph.notes.filter((n) => n.screen === s.id).sort((a, b) => OPEN.has(b.status) - OPEN.has(a.status));
   const incoming = graph.screens.flatMap((o) => o.actions.filter((a) => a.to === s.id).map((a) => ({ from: o, a })));
+  if (s.parent) {
+    const from = byId[s.from ? `${s.parent}@${s.from}` : s.parent];
+    if (from) incoming.unshift({ from, a: { label: s.steps?.length ? `${s.steps.length} bước thao tác` : `dữ liệu: ${s.requires.join(', ') || 'như màn cha'}` } });
+  }
   const issues = graph.issues.filter((i) => i.screen === s.id);
 
   const startEdit = (n) => {
@@ -106,14 +139,18 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
   return (
     <>
       <div className="panel-head">
-        <div><h2>{s.name}</h2><div className="mono muted">screen_{s.id}</div></div>
+        <div><h2>{s.name}</h2><div className="mono muted">{s.tag ?? `screen_${s.id}`}{s.parent && <span className="state-tag"> · trạng thái @{s.state}</span>}</div></div>
         <button className="close" type="button" aria-label="Đóng" onClick={() => onSelect(null)}>×</button>
       </div>
       <div className="tags">
         {s.group && <span className="tag">{s.group}</span>}
         {s.deepLink && <span className="tag mono">{s.deepLink}</span>}
         {!s.path && <span className="tag" style={{ color: 'var(--warn)' }}>không có đường vào</span>}
+        {s.parent && s.requires.map((r) => <span key={r} className="tag mono" title="Dữ liệu riêng của trạng thái">{r}</span>)}
+        {s.ready && <span className="tag mono" title="Phần tử chờ hiện trước khi chụp">ready: {s.ready}</span>}
       </div>
+      {s.description && <p className="muted small">{s.description}</p>}
+      <StateStrip graph={graph} screen={s} byId={byId} onSelect={onSelect} />
 
       <ShotEditor screen={s} notes={notes} draft={draft} setDraft={setDraft} onSave={save} onDelete={remove} hoverId={hoverId} />
       {s.shot && (

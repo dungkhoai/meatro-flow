@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { buildFlow, findPath, pathToText, planFlows, requiresOnPath, sessionKey, shellSubflows } from './path.mjs';
 import { saveNotes, writeSnapshots } from './project.mjs';
-import { diffVersions, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
+import { diffVersions, migrateVersionNames, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
 
 const NO_MAESTRO = 'Không tìm thấy lệnh "maestro". Cài theo https://maestro.dev rồi thử lại.';
 
@@ -141,6 +141,7 @@ export async function capture(project, ids, opts = {}) {
   const run = startRun(project, { trigger: opts.trigger, label: opts.label, device: opts.devices?.join(',') ?? null });
   const shots = readShots(project);
   fs.mkdirSync(project.shotsDir, { recursive: true });
+  if (migrateVersionNames(project, shots)) writeSnapshots(project, shots); // tên file cũ vNNN-<hash>.png
   const log = opts.onLog ?? (() => {});
   const progress = () => opts.onProgress?.(run);
   let notesTouched = false;
@@ -316,6 +317,7 @@ export async function capture(project, ids, opts = {}) {
       const st = failure?.stuckAt;
       const where = !st ? ''
         : st.kind === 'tap' ? ` Kẹt khi bấm ${st.action} trên màn ${st.from}.`
+        : st.kind === 'state' ? ` Tới màn ${st.from} rồi nhưng không vào được trạng thái "${st.action}" (một bước trong steps lỗi).`
         : st.kind === 'ready' ? ` Màn ${st.to} mở rồi nhưng dữ liệu chưa tải xong (không thấy ${st.ready}).`
         : ` Không thấy màn ${st.to}${st.action ? ` sau khi bấm ${st.action}` : ''}.`;
       for (const s of missing) {

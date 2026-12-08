@@ -7,6 +7,9 @@ export const ID_RE = /^[a-z][a-z0-9_]*$/;
 export const NOTE_STATUSES = ['open', 'in_progress', 'review', 'done'];
 export const NOTE_TYPES = ['bug', 'design', 'copy', 'question'];
 export const screenTag = (id) => `screen_${id}`;
+/** Id của trạng thái trong màn: <màn>@<trạng thái>, vd cart@empty. */
+export const STATE_SEP = '@';
+export const stateId = (screen, state) => `${screen}${STATE_SEP}${state}`;
 
 /** Đi ngược từ thư mục hiện tại lên tới thư mục chứa .mflow/screens.yaml. */
 export function findProjectRoot(start = process.cwd()) {
@@ -58,8 +61,15 @@ export function loadProject(root) {
   }
 
   const screens = {};
+  const actionsOf = (list) => (Array.isArray(list) ? list : []).map((a) => ({
+    id: a?.id,
+    label: a?.label ?? a?.id,
+    to: a?.to ?? null,
+    steps: a?.steps ?? null,
+  }));
   for (const [id, s] of Object.entries(raw.screens ?? {})) {
     const def = s ?? {};
+    const stateDefs = def.states && typeof def.states === 'object' && !Array.isArray(def.states) ? def.states : {};
     screens[id] = {
       id,
       name: def.name ?? id,
@@ -72,13 +82,42 @@ export function loadProject(root) {
       // Dữ liệu từ API: chờ phần tử này hiện (danh sách đã tải xong) rồi mới đi tiếp / chụp.
       ready: typeof def.ready === 'string' && def.ready ? def.ready : null,
       timeout: Number(def.timeout) > 0 ? Number(def.timeout) : null, // ms chờ màn (và ready) hiện ra
-      actions: (def.actions ?? []).map((a) => ({
-        id: a?.id,
-        label: a?.label ?? a?.id,
-        to: a?.to ?? null,
-        steps: a?.steps ?? null,
-      })),
+      actions: actionsOf(def.actions),
+      tag: screenTag(id),
+      defaultState: typeof def.defaultState === 'string' && def.defaultState ? def.defaultState : null, // tên trạng thái của ảnh chính
+      // Trạng thái của màn (trống / có dữ liệu / đang lọc...): mỗi trạng thái là một "màn" riêng id <màn>@<tên>,
+      // chụp ảnh, ghi task, so phiên bản như màn thường. Ảnh của chính màn là trạng thái mặc định.
+      parent: null,
+      state: null,
+      states: Object.keys(stateDefs).map((k) => stateId(id, k)),
     };
+    const parent = screens[id];
+    for (const [k, v] of Object.entries(stateDefs)) {
+      const st = v ?? {};
+      screens[stateId(id, k)] = {
+        id: stateId(id, k),
+        name: `${parent.name} · ${st.name ?? k}`,
+        stateName: st.name ?? k,
+        group: parent.group,
+        description: st.description ?? null,
+        files: [...new Set([...parent.files, ...(st.files ?? [])])],
+        // requires riêng của trạng thái (requires của màn cha đã nằm trên đường đi).
+        requires: st.requires ?? [],
+        deepLink: null,
+        shotIgnore: [...parent.shotIgnore, ...(st.shotIgnore ?? [])],
+        // ready KHÔNG kế thừa: trạng thái trống không có ô danh sách mà màn cha chờ.
+        ready: typeof st.ready === 'string' && st.ready ? st.ready : null,
+        timeout: Number(st.timeout) > 0 ? Number(st.timeout) : parent.timeout,
+        actions: actionsOf(st.actions),
+        tag: parent.tag, // cùng view gốc với màn cha
+        parent: id,
+        state: k,
+        // Vào trạng thái: từ màn cha (hoặc từ trạng thái `from`), chạy `steps` (bấm tab, mở bộ lọc...).
+        from: typeof st.from === 'string' && st.from ? st.from : null,
+        steps: Array.isArray(st.steps) ? st.steps : [],
+        states: [],
+      };
+    }
   }
 
   return {

@@ -2,7 +2,8 @@
 //
 // .mflow/shots/index.json            màn → ảnh hiện tại + danh sách phiên bản
 // .mflow/shots/<màn>.png             ảnh hiện tại (bản mới nhất)
-// .mflow/shots/versions/<màn>/vNNN-<hash8>.png
+// .mflow/shots/versions/<màn>/<màn>_<YYYYMMDD-HHMMSS>_vNNN.png   (giờ UTC lúc chụp, giống id lượt chạy;
+//                                    bản cũ tên vNNN-<hash8>.png vẫn đọc được: tên file lấy từ index.json)
 // .mflow/runs/<run>.json             kết quả từng lượt chạy capture
 // .mflow/runs/<run>/<màn>/           output Maestro của lượt đó (log, ảnh lúc lỗi)
 import fs from 'node:fs';
@@ -14,6 +15,15 @@ import { readSnapshots } from './project.mjs';
 
 export const sha1 = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
 const pad = (n) => String(n).padStart(3, '0');
+const stamp = (at) => new Date(at).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+
+/** Tên file phiên bản: <màn>_<giờ chụp>_vNNN.png, xếp theo tên là theo thời gian. Trùng thì thêm -2, -3. */
+function versionFile(project, id, at, v) {
+  const base = `versions/${id}/${id}_${stamp(at)}_v${pad(v)}`;
+  let file = `${base}.png`;
+  for (let k = 2; fs.existsSync(path.join(project.shotsDir, file)); k++) file = `${base}-${k}.png`;
+  return file;
+}
 const runsDir = (project) => path.join(project.mflowDir, 'runs');
 
 // Thanh trạng thái (giờ, pin, sóng) đổi liên tục nên mặc định bỏ qua khi so ảnh.
@@ -43,6 +53,26 @@ export function readShots(project) {
     data[id] = { file: e.file, hash: e.hash, capturedAt: e.capturedAt, checkedAt: e.checkedAt ?? e.capturedAt, changed: e.changed ?? false, v: versions[0].v, run: null, versions };
   }
   return data;
+}
+
+/**
+ * Đổi tên phiên bản kiểu cũ (vNNN-<hash8>.png) sang <màn>_<giờ>_vNNN.png. Chạy đầu mỗi lượt capture,
+ * an toàn khi chạy lại: task và lượt chạy bám theo hash/số phiên bản, không theo tên file. Trả về số file đã đổi.
+ */
+export function migrateVersionNames(project, shots) {
+  let n = 0;
+  for (const [id, e] of Object.entries(shots)) {
+    for (const ver of e.versions ?? []) {
+      if (!/^versions\/.+\/v\d+-[0-9a-f]+\.png$/.test(ver.file ?? '')) continue;
+      const from = path.join(project.shotsDir, ver.file);
+      if (!fs.existsSync(from)) continue;
+      const file = versionFile(project, id, ver.capturedAt ?? new Date(), ver.v);
+      fs.renameSync(from, path.join(project.shotsDir, file));
+      ver.file = file;
+      n++;
+    }
+  }
+  return n;
 }
 
 export const findVersion = (entry, ref) => {
@@ -86,14 +116,14 @@ export function recordShot(project, shots, id, srcFile, { run = null, commit = n
   // Bản hiện tại đang nằm ở <màn>.png (dữ liệu cũ): chép sang versions/ trước khi ghi đè.
   for (const ver of versions) {
     if (ver.file === `${id}.png` && fs.existsSync(current)) {
-      const keep = `versions/${id}/v${pad(ver.v)}-${ver.hash.slice(0, 8)}.png`;
+      const keep = versionFile(project, id, ver.capturedAt ?? at, ver.v);
       fs.mkdirSync(path.dirname(path.join(project.shotsDir, keep)), { recursive: true });
       fs.copyFileSync(current, path.join(project.shotsDir, keep));
       ver.file = keep;
     }
   }
   const v = (versions[0]?.v ?? 0) + 1;
-  const file = `versions/${id}/v${pad(v)}-${hash.slice(0, 8)}.png`;
+  const file = versionFile(project, id, at, v);
   fs.mkdirSync(path.join(project.shotsDir, 'versions', id), { recursive: true });
   fs.copyFileSync(srcFile, path.join(project.shotsDir, file));
   fs.copyFileSync(srcFile, current);
@@ -245,6 +275,10 @@ function describeCommand(cmd) {
  * Đối chiếu với đường đi để biết kẹt ở chuyển màn nào. Định dạng Maestro có thể đổi giữa các bản,
  * nên mọi thứ ở đây là "nếu đọc được".
  */
+const tagOf = (project, id) => project.screens[id]?.tag ?? `screen_${id}`;
+/** Mọi chuỗi trong một cấu trúc (id, text của các bước Maestro). */
+const stringsIn = (v) => (typeof v === 'string' ? (v.length > 1 ? [v] : []) : v && typeof v === 'object' ? Object.values(v).flatMap(stringsIn) : []);
+
 export function readFailure(project, dir, pathInfo, { match = null } = {}) {
   // Nhiều flow chạy chung một lần Maestro: ưu tiên file có tên flow (mflow-<màn>).
   const all = walk(dir);
@@ -271,7 +305,7 @@ export function readFailure(project, dir, pathInfo, { match = null } = {}) {
     if (!/tapOn/i.test(raw)) {
       for (const [i, id] of [pathInfo.start.screen, ...pathInfo.hops.map((h) => h.to)].entries()) {
         const ready = project.screens[id]?.ready;
-        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`screen_${id}"`)) {
+        if (ready && raw.includes(`"${ready}"`) && !raw.includes(`${tagOf(project, id)}"`)) {
           const h = pathInfo.hops[i - 1];
           stuckAt = { from: h?.from ?? null, action: h?.action.id ?? null, to: id, kind: 'ready', ready };
           break;
@@ -279,10 +313,15 @@ export function readFailure(project, dir, pathInfo, { match = null } = {}) {
       }
     }
     for (const h of stuckAt ? [] : pathInfo.hops) {
-      if (raw.includes(`screen_${h.to}`)) { stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: 'arrive' }; break; }
+      // Trạng thái cùng view gốc với màn cha: lỗi nằm ở một bước trong `steps` của trạng thái.
+      if (h.action.state) {
+        if (stringsIn(h.action.steps).some((x) => raw.includes(`"${x}"`))) { stuckAt = { from: h.from, action: h.action.label, to: h.to, kind: 'state' }; break; }
+        continue;
+      }
+      if (raw.includes(tagOf(project, h.to))) { stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: 'arrive' }; break; }
       if (raw.includes(h.action.id)) { stuckAt = { from: h.from, action: h.action.id, to: h.to, kind: 'tap' }; break; }
     }
-    if (!stuckAt && raw.includes(`screen_${pathInfo.start.screen}`)) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: 'start' };
+    if (!stuckAt && raw.includes(tagOf(project, pathInfo.start.screen))) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: 'start' };
   }
   const log = files.find((x) => /maestro\.log$/.test(x));
   const rel = (f) => (f ? path.relative(runsDir(project), f).split(path.sep).join('/') : null);

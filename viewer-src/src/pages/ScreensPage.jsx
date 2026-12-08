@@ -23,7 +23,7 @@ export default function ScreensPage({ graph, search, selected, onSelect, mutate 
   }, [graph]);
   const q = search.trim().toLowerCase();
   const list = graph.screens.filter((s) => FILTERS[filter].test(s, open)
-    && (!q || [s.id, s.name, s.group, ...s.actions.map((a) => a.label)].some((v) => String(v ?? '').toLowerCase().includes(q))));
+    && (!q || [s.id, s.name, s.group, s.stateName, ...s.actions.map((a) => a.label)].some((v) => String(v ?? '').toLowerCase().includes(q))));
   const groups = [...new Set(list.map((s) => s.group ?? 'Khác'))];
 
   return (
@@ -59,6 +59,8 @@ export default function ScreensPage({ graph, search, selected, onSelect, mutate 
                     <div className="sname">{s.name}</div>
                     <div className="mono muted small">{s.id}</div>
                     <div className="smeta">
+                      {s.parent && <span className="chip state-chip">trạng thái</span>}
+                      {s.states?.length > 0 && <span className="chip state-chip">{s.states.length + 1} trạng thái</span>}
                       {s.shot && <span className="vtag">v{s.shot.v}</span>}
                       {r && <RunChip status={r.status}>{r.status === 'changed' ? `v${r.from}→v${r.v}` : undefined}</RunChip>}
                       {!s.path && <span className="chip r-warn">không có đường vào</span>}

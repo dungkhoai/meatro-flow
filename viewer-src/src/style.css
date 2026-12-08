@@ -7,6 +7,8 @@
   --muted: #667085;
   --accent: #2f6fed;
   --accent-soft: rgba(47, 111, 237, 0.12);
+  --state: #7a5af5;
+  --state-soft: rgba(122, 90, 245, 0.06);
   --edge: #98a2b3;
   --edge-back: #c2c8d2;
   --warn: #b7791f;
@@ -29,6 +31,8 @@
     --muted: #98a2b3;
     --accent: #6b9bff;
     --accent-soft: rgba(107, 155, 255, 0.16);
+    --state: #a48bff;
+    --state-soft: rgba(164, 139, 255, 0.08);
     --edge: #6b7485;
     --edge-back: #4a5262;
     --warn: #e3a64a;
@@ -124,6 +128,19 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .ph b { display: block; color: var(--text); font-size: 14px; margin-bottom: 6px; }
 .card-name { margin-top: 8px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-id { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Cụm trạng thái: thẻ mặc định + thẻ từng trạng thái xếp hàng ngang trong một khung. */
+.cluster { position: relative; display: flex; gap: 12px; height: 368px; }
+.cluster::before {
+  content: ''; position: absolute; inset: -8px; border: 1.5px dashed var(--state); border-radius: 20px;
+  background: var(--state-soft); pointer-events: none;
+}
+.cluster-label {
+  position: absolute; left: 4px; top: -30px; font-size: 12px; font-weight: 600; color: var(--state);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.cluster .card { flex-shrink: 0; }
+.card.state .card-id { color: var(--state); }
+.state-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--state); margin-right: 6px; vertical-align: 1px; }
 .orphan-tag { color: var(--warn); font-family: system-ui, sans-serif; }
 .badge-notes {
   position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px;
@@ -403,6 +420,17 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .vthumb:disabled { cursor: default; }
 .vthumb.cur { border-color: var(--accent); }
 .vthumb img { width: 100%; height: 120px; object-fit: cover; object-position: top; border-radius: 4px; margin-bottom: 4px; }
+.state-row { margin: 8px 0 12px; padding: 8px 10px 4px; border-radius: 10px; border: 1px dashed var(--state); background: var(--state-soft); }
+.state-row-head { font-size: 12.5px; margin-bottom: 6px; }
+.state-row-head b { color: var(--state); }
+.sthumb-state { position: relative; cursor: pointer; width: 96px; }
+.sthumb-state.cur { border-color: var(--state); box-shadow: 0 0 0 2px var(--state-soft); }
+.sthumb-state .badge-notes { top: -6px; right: -6px; min-width: 18px; height: 18px; font-size: 11px; }
+.vph { height: 120px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; background: var(--surface-2); border-radius: 4px; margin-bottom: 4px; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state-tag { color: var(--state); }
+.chip.state-chip { background: var(--state-soft); color: var(--state); }
+.crumb.state { background: var(--state-soft); color: var(--state); border: 1px dashed var(--state); }
 
 /* ---------- so sánh phiên bản ---------- */
 .modal-back { position: fixed; inset: 0; z-index: 100; background: rgba(16, 20, 28, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }

@@ -72,6 +72,23 @@ struct ShopApp: App {
 
 Seed phải xong trước khi màn đầu hiện.
 
+## Trạng thái của màn (empty, lỗi, kết quả tìm rỗng)
+
+Mọi trạng thái dùng chung `.mflowScreen("cart")`. Phần tử chỉ có ở một trạng thái gắn id riêng để khai báo
+`ready` của trạng thái đó (`states.<tên>.ready` trong `screens.yaml`):
+
+```swift
+VStack {
+    if let error = vm.error { ErrorView(error).mflowAction("txt_cart_error") }        // states.load_error
+    else if vm.items.isEmpty { EmptyCartView().mflowAction("txt_cart_empty") }       // ảnh mặc định
+    else { ForEach(vm.items) { CartRow(item: $0).mflowAction("cell_cart_item") } }   // states.has_item
+}
+.mflowScreen("cart", loading: vm.isLoading)
+```
+
+Trạng thái do dữ liệu thì thêm `case` tương ứng trong `MeatroFlow.seed`. Trạng thái do thao tác (tìm, nhập sai)
+chỉ cần id cho ô nhập/nút dùng trong `steps`.
+
 ## Deep link
 
 URL scheme hoặc universal link mở thẳng màn thì ghi vào `deepLink`. Deep link chỉ dùng để

@@ -8,7 +8,26 @@ import { captureState } from './JobsUI.jsx';
 import { OPEN } from './util.js';
 
 const NODE_W = 180, NODE_H = 368; // khớp với .card trong style.css
+const GAP = 12; // khoảng giữa các thẻ trạng thái trong một cụm (.cluster)
 const elk = new ELK();
+
+// ---------- cụm trạng thái ----------
+// Màn có trạng thái (trống / có dữ liệu / đang lọc...) là MỘT node: thẻ mặc định + thẻ từng trạng thái xếp hàng ngang.
+// Cạnh từ/tới trạng thái được gắn vào node của màn cha.
+const nodeOf = (byId, id) => byId[id]?.parent ?? id;
+const membersOf = (byId, s) => [s, ...(s.states ?? []).map((id) => byId[id]).filter(Boolean)];
+const widthOf = (n) => NODE_W * n + GAP * (n - 1);
+
+/** Node của sơ đồ: màn không phải trạng thái, gộp nút của các trạng thái (đích quy về node của màn cha). */
+function clusterGraph(graph) {
+  const byId = Object.fromEntries(graph.screens.map((s) => [s.id, s]));
+  const screens = graph.screens.filter((s) => !s.parent).map((s) => {
+    const members = membersOf(byId, s);
+    const actions = members.flatMap((m) => m.actions.filter((a) => a.to && byId[a.to]).map((a) => ({ ...a, to: nodeOf(byId, a.to), fromState: m.parent ? m.id : null })));
+    return { id: s.id, deepLink: s.deepLink, actions, width: widthOf(members.length) };
+  });
+  return { app: graph.app, screens };
+}
 
 // ---------- bố cục bằng ELK (layered, trái → phải) ----------
 // Đo nhãn bằng font thật để ELK chừa đủ chỗ, nhãn không bị cắt.
@@ -52,7 +71,8 @@ function depths(graph) {
  * ELK xếp vị trí màn hình và tính đường cho các cạnh "đi tới" qua khe giữa các thẻ (không cắt qua thẻ).
  * Cạnh "quay về" không đưa vào ELK: vẽ riêng bên dưới thẻ, chỉ hiện khi cần.
  */
-async function layout(graph) {
+async function layout(full) {
+  const graph = clusterGraph(full);
   const ids = new Set(graph.screens.map((s) => s.id));
   const depth = depths(graph);
   const edges = [];
@@ -63,7 +83,7 @@ async function layout(graph) {
     s.actions.forEach((a, i) => {
       if (!a.to || !ids.has(a.to) || a.to === s.id) return;
       const back = depth[s.id] !== undefined && depth[a.to] !== undefined && depth[a.to] <= depth[s.id];
-      const e = { id: `${s.id}:${a.id}:${i}`, from: s.id, to: a.to, action: a, back };
+      const e = { id: `${s.id}:${a.fromState ?? ''}:${a.id}:${i}`, from: s.id, to: a.to, action: a, back };
       if (back) e.backSlot = b++;
       else { e.slot = k++; maxLabel = Math.max(maxLabel, labelSize(a.label).width); }
       edges.push(e);
@@ -91,7 +111,7 @@ async function layout(graph) {
     },
     children: ordered.map((s) => ({
       id: s.id,
-      width: NODE_W,
+      width: s.width,
       height: NODE_H,
       layoutOptions: {
         'elk.portConstraints': 'FIXED_POS',
@@ -100,7 +120,7 @@ async function layout(graph) {
       ports: [
         { id: `${s.id}__in`, x: -1, y: NODE_H * IN_Y, width: 1, height: 1, layoutOptions: { 'elk.port.side': 'WEST' } },
         ...Array.from({ length: slotsOf[s.id] }, (_, k) => ({
-          id: `${s.id}__out-${k}`, x: NODE_W, y: NODE_H * slotY(k, slotsOf[s.id]), width: 1, height: 1, layoutOptions: { 'elk.port.side': 'EAST' },
+          id: `${s.id}__out-${k}`, x: s.width, y: NODE_H * slotY(k, slotsOf[s.id]), width: 1, height: 1, layoutOptions: { 'elk.port.side': 'EAST' },
         })),
       ],
     })),
@@ -110,35 +130,62 @@ async function layout(graph) {
   const pos = Object.fromEntries(res.children.map((c) => [c.id, { x: c.x, y: c.y }]));
   const routes = Object.fromEntries((res.edges ?? []).map((e) => [e.id, e.sections?.[0] ?? null]));
   for (const e of forward) e.route = routes[e.id];
-  return { pos, edges, slotsOf };
+  const widths = Object.fromEntries(graph.screens.map((s) => [s.id, s.width]));
+  return { pos, edges, slotsOf, widths };
 }
 
 // ---------- node màn hình ----------
 const pct = (v) => `${v * 100}%`;
 
-const ScreenNode = memo(({ data }) => {
-  const { screen: s, openNotes, dim, selected, orphan, slots } = data;
+function Handles({ slots }) {
   return (
-    <div className={['card', orphan && 'orphan', selected && 'selected', dim && 'dim'].filter(Boolean).join(' ')}>
+    <>
       <Handle id="in" type="target" position={Position.Left} className="handle" style={{ top: pct(IN_Y) }} isConnectable={false} />
       <Handle id="in-bottom" type="target" position={Position.Bottom} className="handle" style={{ left: '68%' }} isConnectable={false} />
       {Array.from({ length: slots }, (_, k) => (
         <Handle key={k} id={`out-${k}`} type="source" position={Position.Right} className="handle" style={{ top: pct(slotY(k, slots)) }} isConnectable={false} />
       ))}
       <Handle id="out-bottom" type="source" position={Position.Bottom} className="handle" style={{ left: '32%' }} isConnectable={false} />
+    </>
+  );
+}
+
+const ScreenNode = memo(({ data }) => {
+  if (data.members) {
+    const [head, ...states] = data.members;
+    return (
+      <div className="cluster" style={{ width: data.width }}>
+        <div className="cluster-label">{head.screen.name} · {data.members.length} trạng thái</div>
+        <Handles slots={data.slots} />
+        {data.members.map((m) => <ScreenCard key={m.screen.id} {...m} />)}
+      </div>
+    );
+  }
+  return <ScreenCard {...data} handles={<Handles slots={data.slots} />} />;
+});
+
+function ScreenCard({ screen: s, openNotes, dim, selected, orphan, cap, handles = null }) {
+  const isState = Boolean(s.parent);
+  const title = isState ? s.stateName : s.name;
+  return (
+    <div data-sid={s.id} className={['card', isState && 'state', orphan && 'orphan', selected && 'selected', dim && 'dim'].filter(Boolean).join(' ')}>
+      {handles}
       <div className="thumb">
         {s.shot ? <img src={s.shot.url} alt={`Ảnh màn ${s.name}`} loading="lazy" draggable="false" />
-          : <div className="ph"><b>{s.name}</b>Chưa có ảnh</div>}
+          : <div className="ph"><b>{title}</b>Chưa có ảnh</div>}
       </div>
-      {data.cap ? <span className="badge-changed capturing">{data.cap === 'now' ? 'đang chụp…' : 'chờ chụp'}</span>
+      {cap ? <span className="badge-changed capturing">{cap === 'now' ? 'đang chụp…' : 'chờ chụp'}</span>
         : s.lastResult?.status === 'failed' ? <span className="badge-changed failed" title={s.lastResult.error}>lỗi đường đi</span>
         : s.shot?.changed && <span className="badge-changed">ảnh mới v{s.shot.v}</span>}
       {openNotes > 0 && <span className="badge-notes" title={`${openNotes} task mở`}>{openNotes}</span>}
-      <div className="card-name" title={s.name}>{s.name}</div>
-      <div className="card-id mono">{s.id}{s.shot && s.shot.v > 1 && <span className="vtag-sm"> · v{s.shot.v}</span>}{orphan && <span className="orphan-tag"> · không có đường vào</span>}</div>
+      <div className="card-name" title={s.name}>{isState && <span className="state-dot" />}{title}</div>
+      <div className="card-id mono">
+        {isState ? `@${s.state}` : s.states?.length ? (s.defaultState ?? 'mặc định') : s.id}
+        {s.shot && s.shot.v > 1 && <span className="vtag-sm"> · v{s.shot.v}</span>}{orphan && <span className="orphan-tag"> · không có đường vào</span>}
+      </div>
     </div>
   );
-});
+}
 
 // ---------- cạnh ----------
 function roundedPath(points, r = 12) {
@@ -195,7 +242,7 @@ function matcher(search, onlyNotes, openCount) {
   return (s) => {
     if (onlyNotes && !openCount[s.id]) return false;
     if (!q) return true;
-    return [s.id, s.name, s.group, ...s.actions.flatMap((a) => [a.id, a.label])].join(' ').toLowerCase().includes(q);
+    return [s.id, s.name, s.group, s.stateName, ...s.actions.flatMap((a) => [a.id, a.label])].join(' ').toLowerCase().includes(q);
   };
 }
 
@@ -214,7 +261,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
 
   // Chỉ tính lại bố cục khi cấu trúc màn/chuyển màn đổi, không phải mỗi lần ghi chú đổi.
   const structureKey = useMemo(
-    () => JSON.stringify([graph.app.root, graph.screens.map((s) => [s.id, s.actions.map((a) => [a.id, a.label, a.to])])]),
+    () => JSON.stringify([graph.app.root, graph.screens.map((s) => [s.id, s.parent, s.actions.map((a) => [a.id, a.label, a.to])])]),
     [graph],
   );
   useEffect(() => {
@@ -246,10 +293,11 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       if (x.type !== 'screen') continue;
       screens.add(x.id);
       const tap = parts[i - 1];
-      if (prev && tap?.type === 'tap') pathEdges.add(`${prev}>${tap.id}>${x.id}`);
+      if (prev && tap?.type === 'tap') pathEdges.add(`${nodeOf(byId, prev)}>${tap.id}>${nodeOf(byId, x.id)}`);
       prev = x.id;
     }
-    const near = new Set();
+    // Các trạng thái khác của cùng màn luôn rõ (cùng một cụm).
+    const near = new Set(membersOf(byId, byId[nodeOf(byId, sel.id)] ?? sel).map((m) => m.id));
     for (const s of graph.screens) for (const a of s.actions) {
       if (s.id === sel.id && a.to) near.add(a.to);
       if (a.to === sel.id) near.add(s.id);
@@ -259,23 +307,36 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
 
   const nodes = useMemo(() => {
     if (!lay) return [];
-    return graph.screens.filter((s) => lay.pos[s.id]).map((s) => ({
-      id: s.id,
-      type: 'screen',
-      position: lay.pos[s.id],
-      width: NODE_W,
-      height: NODE_H,
-      draggable: false,
-      selectable: false,
-      data: { screen: s, openNotes: openCount[s.id] ?? 0, dim: !matches(s) || Boolean(focus && !focus.screens.has(s.id) && !focus.near.has(s.id)), selected: selected === s.id, orphan: !reachable.has(s.id), slots: lay.slotsOf[s.id] ?? 0, cap: captureState(graph, s.id) },
-    }));
-  }, [lay, graph, openCount, matches, selected, reachable, focus]);
+    const card = (s) => ({
+      screen: s, openNotes: openCount[s.id] ?? 0, selected: selected === s.id, orphan: !reachable.has(s.id), cap: captureState(graph, s.id),
+      dim: !matches(s) || Boolean(focus && !focus.screens.has(s.id) && !focus.near.has(s.id)),
+    });
+    return graph.screens.filter((s) => !s.parent && lay.pos[s.id]).map((s) => {
+      const members = membersOf(byId, s);
+      const width = lay.widths[s.id] ?? NODE_W;
+      const slots = lay.slotsOf[s.id] ?? 0;
+      return {
+        id: s.id,
+        type: 'screen',
+        position: lay.pos[s.id],
+        width,
+        height: NODE_H,
+        draggable: false,
+        selectable: false,
+        data: members.length > 1
+          ? { members: members.map(card), width, slots, openNotes: members.reduce((t, m) => t + (openCount[m.id] ?? 0), 0), orphan: !reachable.has(s.id) }
+          : { ...card(s), slots },
+      };
+    });
+  }, [lay, graph, byId, openCount, matches, selected, reachable, focus]);
 
   const edges = useMemo(() => {
     if (!lay) return [];
     const onPath = (e) => Boolean(focus?.pathEdges.has(`${e.from}>${e.action.id}>${e.to}`));
-    return lay.edges.filter((e) => byId[e.from] && byId[e.to]).filter((e) => !e.back || showBack || onPath(e) || (selected && (e.from === selected || e.to === selected))).map((e) => {
-      const touches = Boolean(selected) && (e.from === selected || e.to === selected || onPath(e));
+    const selNode = selected && nodeOf(byId, selected);
+    return lay.edges.filter((e) => byId[e.from] && byId[e.to]).filter((e) => !e.back || showBack || onPath(e) || (selNode && (e.from === selNode || e.to === selNode))).map((e) => {
+      const sel = selected && nodeOf(byId, selected);
+      const touches = Boolean(sel) && (e.from === sel || e.to === sel || onPath(e));
       return {
         id: e.id,
         source: e.from,
@@ -284,7 +345,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
         targetHandle: e.back ? 'in-bottom' : 'in',
         type: 'flow',
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: touches ? colors.accent : e.back ? colors.edgeBack : colors.edge },
-        data: { action: e.action, back: e.back, backSlot: e.backSlot ?? 0, route: e.route, hl: touches, dim: Boolean(selected) && !touches, fromName: byId[e.from].name, toName: byId[e.to].name },
+        data: { action: e.action, back: e.back, backSlot: e.backSlot ?? 0, route: e.route, hl: touches, dim: Boolean(selected) && !touches, fromName: byId[e.action.fromState ?? e.from].name, toName: byId[e.to].name },
       };
     });
   }, [lay, selected, byId, colors, showBack, focus]);
@@ -293,8 +354,10 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
   useEffect(() => {
     apiRef.current = {
       focus(id) {
-        const p = lay?.pos[id];
-        if (p) rf.setCenter(p.x + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 });
+        const node = nodeOf(byId, id);
+        const p = lay?.pos[node];
+        const k = byId[node] ? Math.max(0, membersOf(byId, byId[node]).findIndex((m) => m.id === id)) : 0;
+        if (p) rf.setCenter(p.x + k * (NODE_W + GAP) + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 });
       },
       fit() { rf.fitView({ padding: 0.08, duration: 300 }); },
       focusFirstMatch() {
@@ -302,7 +365,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
         if (hit) onSelect(hit.id, { center: true });
       },
     };
-  }, [lay, rf, graph, matches, onSelect, apiRef]);
+  }, [lay, rf, graph, byId, matches, onSelect, apiRef]);
 
   // Lần đầu có bố cục: vừa khung, hoặc căn vào màn đang chọn từ URL.
   const [fitted, setFitted] = useState(false);
@@ -310,10 +373,10 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
     if (!lay || fitted) return;
     setFitted(true);
     requestAnimationFrame(() => {
-      if (selected && lay.pos[selected]) apiRef.current.focus(selected);
+      if (selected && lay.pos[nodeOf(byId, selected)]) apiRef.current.focus(selected);
       else rf.fitView({ padding: 0.08 });
     });
-  }, [lay, fitted, selected, rf, apiRef]);
+  }, [lay, fitted, selected, rf, apiRef, byId]);
 
   return (
     <ReactFlow
@@ -321,7 +384,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       edges={edges}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
-      onNodeClick={(_, n) => onSelect(n.id)}
+      onNodeClick={(e, n) => onSelect(e.target.closest?.('[data-sid]')?.dataset.sid ?? n.id)}
       onPaneClick={() => onSelect(null)}
       nodesConnectable={false}
       elementsSelectable={false}
@@ -343,6 +406,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
         <span><i className="sw sw-fwd" /> chuyển màn</span>
         <label className="check"><input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} /> <i className="sw sw-back" /> hiện đường quay về ({lay?.edges.filter((e) => e.back).length ?? 0})</label>
         <span><i className="dot dot-note" /> task mở</span>
+        {graph.screens.some((s) => s.parent) && <span><i className="state-dot" /> trạng thái của màn</span>}
         <span className="muted">Kéo để di chuyển · cuộn để zoom · bấm màn hình để xem chi tiết · F vừa khung</span>
       </div>
     </ReactFlow>

@@ -27,7 +27,15 @@ export function validate(project, { code = false } = {}) {
   }
 
   for (const s of Object.values(screens)) {
-    if (!ID_RE.test(s.id)) err(`Id màn hình "${s.id}" phải là snake_case chữ thường.`, s.id);
+    if (s.parent) {
+      if (!ID_RE.test(s.state)) err(`Tên trạng thái "${s.state}" phải là snake_case chữ thường.`, s.id);
+      const sibling = s.from && screens[`${s.parent}@${s.from}`];
+      if (s.from && !sibling) err(`Trạng thái from: "${s.from}" không có trong states của màn ${s.parent}.`, s.id);
+      if (!s.requires.length && !s.steps.length && !s.from) {
+        warn('Trạng thái giống hệt màn mặc định: thêm requires (dữ liệu khác, vd. seed giỏ trống) hoặc steps (thao tác trên màn, vd. mở bộ lọc).', s.id);
+      }
+      if (!Array.isArray(s.steps)) err('steps của trạng thái phải là danh sách lệnh Maestro.', s.id);
+    } else if (!ID_RE.test(s.id)) err(`Id màn hình "${s.id}" phải là snake_case chữ thường.`, s.id);
     for (const r of s.requires) if (!subflows[r]) err(`requires "${r}" chưa khai báo trong subflows.`, s.id);
     if (s.deepLink && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.deepLink)) warn(`deepLink "${s.deepLink}" không giống một URL.`, s.id);
 
@@ -40,10 +48,10 @@ export function validate(project, { code = false } = {}) {
       if (a.to && !screens[a.to]) err(`Nút "${a.id}" trỏ tới màn "${a.to}" không tồn tại.`, s.id);
       if (a.steps && !Array.isArray(a.steps)) err(`Nút "${a.id}": steps phải là danh sách lệnh Maestro.`, s.id);
     }
-    if (s.id !== app.root && screens[app.root] && !findPath(project, s.id)) {
+    if (s.id !== app.root && screens[app.root] && !(s.parent && screens[s.parent] && !findPath(project, s.parent)) && !findPath(project, s.id)) {
       warn('Không có đường vào: không màn nào trỏ tới và không có deepLink.', s.id);
     }
-    if (!s.files.length) warn('Chưa khai báo files (file code của màn hình).', s.id);
+    if (!s.files.length && !s.parent) warn('Chưa khai báo files (file code của màn hình).', s.id);
   }
 
   for (const n of project.notes) {
@@ -69,9 +77,11 @@ function checkCode(project, err, warn) {
     }
     if (!source) continue;
     const screenRe = new RegExp(`mflowScreen\\(\\s*"${escapeRe(s.id)}"\\s*[,)]|\\b${escapeRe(screenTag(s.id))}\\b`);
-    if (!screenRe.test(source)) err(`Code chưa gắn id màn hình: thêm mflowScreen("${s.id}") hoặc id ${screenTag(s.id)} vào view gốc.`, s.id);
+    if (!s.parent && !screenRe.test(source)) err(`Code chưa gắn id màn hình: thêm mflowScreen("${s.id}") hoặc id ${screenTag(s.id)} vào view gốc.`, s.id);
     if (s.ready && !new RegExp(`\\b${escapeRe(s.ready)}\\b`).test(source)) {
-      warn(`Không thấy id ready "${s.ready}" trong files của màn. Gắn id đó vào phần tử chỉ hiện khi dữ liệu đã tải.`, s.id);
+      warn(s.parent
+        ? `Không thấy id ready "${s.ready}" trong files của màn. Gắn id đó vào phần tử chỉ có ở trạng thái này (vd. ô "Giỏ hàng trống").`
+        : `Không thấy id ready "${s.ready}" trong files của màn. Gắn id đó vào phần tử chỉ hiện khi dữ liệu đã tải.`, s.id);
     }
     for (const a of s.actions) {
       if (!a.id || a.steps) continue;

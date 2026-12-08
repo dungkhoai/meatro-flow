@@ -4,6 +4,19 @@ import YAML from 'yaml';
 import { screenTag } from './project.mjs';
 
 /**
+ * Cạnh ẩn từ một màn tới các trạng thái của nó: màn cha → trạng thái (không `from`),
+ * trạng thái X → trạng thái có `from: X`. Bước đi là `steps` của trạng thái (rỗng = chỉ khác dữ liệu).
+ */
+export function stateEdges(project, id) {
+  const s = project.screens[id];
+  if (!s) return [];
+  const base = project.screens[s.parent ?? id];
+  return base.states.map((sid) => project.screens[sid])
+    .filter((st) => st && (st.from ?? null) === (s.state ?? null) && st.id !== id)
+    .map((st) => ({ id: `@${st.state}`, label: st.stateName, to: st.id, steps: st.steps ?? [], state: true }));
+}
+
+/**
  * BFS từ điểm xuất phát ảo. Có hai cách vào app: mở app (tới màn gốc)
  * hoặc mở deep link (tới thẳng màn có deepLink).
  * Trả về { start: {kind, screen}, hops: [{from, action, to}] } hoặc null.
@@ -26,7 +39,7 @@ export function findPath(project, target) {
   while (queue.length) {
     const cur = queue.shift();
     if (cur === target) break;
-    for (const action of screens[cur].actions) {
+    for (const action of [...screens[cur].actions, ...stateEdges(project, cur)]) {
       if (action.to) visit(action.to, { kind: 'action', from: cur, action });
     }
   }
@@ -80,7 +93,8 @@ export function describePath(project, p) {
   else parts.push({ type: 'launch' });
   parts.push({ type: 'screen', id: p.start.screen, name: screens[p.start.screen].name });
   for (const h of p.hops) {
-    parts.push({ type: 'tap', id: h.action.id, label: h.action.label, custom: Boolean(h.action.steps) });
+    if (h.action.state) parts.push({ type: 'state', id: h.to, label: h.action.label, steps: h.action.steps.length });
+    else parts.push({ type: 'tap', id: h.action.id, label: h.action.label, custom: Boolean(h.action.steps) });
     parts.push({ type: 'screen', id: h.to, name: screens[h.to].name });
   }
   return { requires: requiresOnPath(project, p), parts };
@@ -93,6 +107,7 @@ export function pathToText(project, p) {
       if (x.type === 'launch') return 'Mở app';
       if (x.type === 'deeplink') return `Mở deep link ${x.url}`;
       if (x.type === 'screen') return `${x.name} (${x.id})`;
+      if (x.type === 'state') return x.steps ? `vào trạng thái "${x.label}"` : `trạng thái "${x.label}"`;
       return `bấm "${x.label}" [${x.id}]`;
     })
     .join(' → ');
@@ -131,18 +146,22 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
     steps.push({ runFlow: path.resolve(project.mflowDir, sf.file) });
   }
   // Tới màn: chờ id màn (SDK chỉ gắn khi hết loading) và phần tử `ready` (dữ liệu API đã về).
-  const arrive = (id) => {
+  // Màn chỉ đi qua để vào một trạng thái (vd. danh sách trống) thì không chờ `ready` của nó: trạng thái đó có thể không có.
+  // Trạng thái chỉ khác dữ liệu (không steps) thì đã đứng sẵn trên view gốc: chỉ chờ phần tử `ready` của nó.
+  const arrive = (id, next, via = null) => {
     const s = screens[id], t = s.timeout ?? app.timeout;
     const wait = (el) => (t ? { extendedWaitUntil: { visible: { id: el }, timeout: t } } : { assertVisible: { id: el } });
-    return [wait(screenTag(id)), ...(s.ready ? [wait(s.ready)] : [])];
+    const skipReady = next?.action.state && !at[id];
+    const sameView = via?.state && !via.steps?.length;
+    return [...(sameView ? [] : [wait(s.tag ?? screenTag(id))]), ...(s.ready && !skipReady ? [wait(s.ready)] : [])];
   };
   if (p.start.kind === 'deeplink') steps.push({ openLink: screens[p.start.screen].deepLink });
-  steps.push(...arrive(p.start.screen), ...snap(p.start.screen));
-  for (const h of p.hops) {
+  steps.push(...arrive(p.start.screen, p.hops[0]), ...snap(p.start.screen));
+  p.hops.forEach((h, i) => {
     if (h.action.steps) steps.push(...h.action.steps);
     else steps.push({ tapOn: { id: h.action.id } });
-    steps.push(...arrive(h.to), ...snap(h.to));
-  }
+    steps.push(...arrive(h.to, p.hops[i + 1], h.action), ...snap(h.to));
+  });
 
   const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...(name ? [`name: ${name}`] : [])].join('\n');
   return (

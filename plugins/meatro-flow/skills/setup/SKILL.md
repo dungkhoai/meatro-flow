@@ -29,6 +29,9 @@ Quy ước đặt id và cách khai báo: đọc `${CLAUDE_PLUGIN_ROOT}/skills/m
    `mflowAction("<id>")` và một dòng trong `actions:` với `to:` là màn đích. Màn cần đăng nhập hoặc dữ liệu:
    `requires:` + subflow trong `.mflow/subflows/` (hỏi tài khoản test, không tự bịa mật khẩu).
    Màn có deep link thì khai báo `deepLink`.
+   Màn có nhánh UI khác nhau (empty view, error view, kết quả tìm rỗng, form lỗi): khai báo `states:` của màn
+   (`requires`/`steps` + `ready`), gắn id cho phần tử riêng của từng nhánh. Liệt kê các trạng thái tìm được
+   cùng danh sách màn ở bước 4 để người dùng chọn trạng thái nào cần chụp.
    Màn tải dữ liệu từ API: truyền trạng thái tải vào `mflowScreen(..., loading = ...)` (hoặc `ready:` nếu không
    dùng SDK) để không chụp lúc còn loading.
    **Đăng nhập / dữ liệu mẫu:** hỏi người dùng rồi chọn cho từng subflow: đăng nhập còn sau khi mở lại app →

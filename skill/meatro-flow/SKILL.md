@@ -52,7 +52,7 @@ Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua 
 - Nút quay lại của hệ thống và nút back trên toolbar không cần khai báo.
 - Đổi đích của nút thì sửa `to`. Bỏ nút thì xóa action.
 
-## Khi màn hình cần trạng thái
+## Khi màn hình cần điều kiện (đăng nhập, dữ liệu)
 
 Màn cần đăng nhập, cần dữ liệu (giỏ có hàng), quyền hệ thống hay feature flag thì thêm tên subflow
 vào `requires`. Subflow nằm trong `.mflow/subflows/*.yaml` và khai báo trong `subflows:`.
@@ -67,10 +67,27 @@ Màn bị báo *chập chờn* hoặc "dữ liệu chưa tải xong" ở `mflow 
 trong bản debug thì dùng `seed: true` (gắn `MeatroFlow.seed` vào code khởi động, xem references/screens-yaml.md);
 dữ liệu ở backend thì `shell: <lệnh>`. Chỉ đề xuất `seed` khi được phép sửa code khởi động app.
 
+## Khi một màn có nhiều trạng thái giao diện
+
+Màn hiển thị khác nhau theo dữ liệu hoặc thao tác (danh sách trống / có dữ liệu, lỗi tải, tìm không thấy,
+form báo lỗi, tab con, chế độ sửa) thì khai báo `states:` trong màn đó, **không** tạo màn mới và không thêm
+`mflowScreen` thứ hai. Mỗi trạng thái có id `<màn>@<tên>` (vd `cart@empty`), ảnh và task riêng, trên viewer nằm
+chung một cụm hàng ngang. Chi tiết: mục "Trạng thái của màn" trong `references/screens-yaml.md`.
+
+- Mỗi trạng thái cần cách vào: `requires` (dữ liệu, thường là subflow `seed`), `steps` (lệnh Maestro thao tác
+  trên màn), hoặc `from` (đi tiếp từ trạng thái khác).
+- Gắn id cho phần tử chỉ có ở trạng thái đó (`txt_cart_empty`, `txt_coupon_error`) bằng `mflowAction(...)` /
+  `android:id` / `accessibilityIdentifier`, rồi khai báo `ready: <id>`.
+- Nút chỉ hiện ở một trạng thái thì để trong `actions` của trạng thái đó, không để ở màn cha.
+- Khi thêm nhánh UI mới cho một màn (empty view, error view, banner điều kiện), thêm trạng thái tương ứng
+  trong cùng thay đổi. Khi xóa nhánh đó thì xóa trạng thái.
+- Task gắn vào trạng thái (`screen: cart@has_item`) thì chỉ sửa phần UI của trạng thái đó và chụp lại đúng id đó.
+
 ## Khi đổi tên hoặc xóa màn hình
 
 - Tránh đổi id màn đã có, vì ảnh, ghi chú và lịch sử bám theo id. Bắt buộc đổi thì sửa cùng lúc:
-  code (`mflowScreen`), key trong `screens:`, mọi `to:` trỏ tới nó, `screen:` trong `.mflow/notes.yaml`.
+  code (`mflowScreen`), key trong `screens:`, mọi `to:` trỏ tới nó, `screen:` trong `.mflow/notes.yaml`
+  (kể cả task của các trạng thái `<màn>@...`).
 - Xóa màn: xóa khỏi `screens:`, xóa mọi action trỏ tới nó. Ghi chú còn mở của màn đó thì báo
   người dùng trước khi xóa.
 
@@ -98,6 +115,7 @@ Cảnh báo có từ trước thì nhắc người dùng một dòng.
   (kẹt khi bấm nút nào trên màn nào) và `failure.shot` (ảnh lúc dừng, trong `.mflow/runs/`). Mở ảnh đó.
   `tapOn` lỗi là thiếu/đổi id nút; `assertVisible screen_x` lỗi là bấm xong không tới màn x (sai `to`,
   thiếu subflow, thiếu `mflowScreen`). Sửa code hoặc `screens.yaml`, rồi chạy lại.
+  `stuckAt.kind: state` là tới màn rồi nhưng `steps` của trạng thái lỗi (id ô nhập/nút trong steps sai hoặc đã đổi).
   `stuckAt.kind: ready` ("dữ liệu chưa tải xong") là màn đã mở nhưng API chưa về hoặc lỗi: xem ảnh lúc dừng
   (loading hay báo lỗi), kiểm tra API/tài khoản test; chậm thì tăng `timeout` của màn, không sửa nút.
 - Kết quả có `retried: true` mà không lỗi (*chập chờn*): lần đầu lỗi, chạy lại thì qua, thường do API chậm

@@ -11,7 +11,7 @@
       {
         "v": 1,
         "hash": "584bc8802fbad77b8d89e76c646b06cb91c9d97b",
-        "file": "versions/login/v001-584bc880.png",
+        "file": "versions/login/login_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.658Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -31,7 +31,7 @@
       {
         "v": 1,
         "hash": "b7fabc5d53bc18788054d307ba95f3f109611c1e",
-        "file": "versions/forgot_password/v001-b7fabc5d.png",
+        "file": "versions/forgot_password/forgot_password_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.660Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -51,7 +51,7 @@
       {
         "v": 1,
         "hash": "bab907e4efb70685955db5ef4e8ff8ac5f98054b",
-        "file": "versions/home/v001-bab907e4.png",
+        "file": "versions/home/home_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.662Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -71,7 +71,7 @@
       {
         "v": 1,
         "hash": "ddc4a672a8fd48f4c1624ff33ba7b4518d31b54a",
-        "file": "versions/product_list/v001-ddc4a672.png",
+        "file": "versions/product_list/product_list_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.664Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -91,7 +91,7 @@
       {
         "v": 2,
         "hash": "557d8b0bea4da009e9a09c69016edfb1607fa19b",
-        "file": "versions/product_detail/v002-557d8b0b.png",
+        "file": "versions/product_detail/product_detail_20261207-120302_v002.png",
         "capturedAt": "2026-12-07T12:03:02.416Z",
         "run": "R-20261207-120302",
         "commit": "402d624",
@@ -108,7 +108,7 @@
       {
         "v": 1,
         "hash": "05c8ce4253f710e1741f40548dee5750b41bb062",
-        "file": "versions/product_detail/v001-05c8ce42.png",
+        "file": "versions/product_detail/product_detail_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.666Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -118,17 +118,34 @@
   },
   "cart": {
     "file": "cart.png",
-    "hash": "7adb39e7a733dcbc622607c2750e91e622330cc9",
-    "capturedAt": "2026-12-07T12:03:01.668Z",
-    "checkedAt": "2026-12-07T12:03:02.452Z",
-    "changed": false,
-    "v": 1,
-    "run": "R-20261207-120301",
+    "hash": "66748b62d6fcf95bcde5f7a0f6792b405a9223ee",
+    "capturedAt": "2026-12-08T01:37:15.306Z",
+    "checkedAt": "2026-12-08T01:37:15.306Z",
+    "changed": true,
+    "v": 2,
+    "run": null,
     "versions": [
+      {
+        "v": 2,
+        "hash": "66748b62d6fcf95bcde5f7a0f6792b405a9223ee",
+        "file": "versions/cart/cart_20261208-013715_v002.png",
+        "capturedAt": "2026-12-08T01:37:15.306Z",
+        "run": null,
+        "commit": null,
+        "diff": {
+          "ratio": 0.25367,
+          "box": {
+            "x": 0.04444,
+            "y": 0.125,
+            "w": 0.91111,
+            "h": 0.85833
+          }
+        }
+      },
       {
         "v": 1,
         "hash": "7adb39e7a733dcbc622607c2750e91e622330cc9",
-        "file": "versions/cart/v001-7adb39e7.png",
+        "file": "versions/cart/cart_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.668Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -148,7 +165,7 @@
       {
         "v": 2,
         "hash": "fb5298cc2b9f57bb7c6b4632dbafdc57894da417",
-        "file": "versions/checkout/v002-fb5298cc.png",
+        "file": "versions/checkout/checkout_20261207-120301_v002.png",
         "capturedAt": "2026-12-07T12:03:01.980Z",
         "run": "R-20261207-120301-2",
         "commit": "402d624",
@@ -165,7 +182,7 @@
       {
         "v": 1,
         "hash": "60ee507ccccd1ab9e0f2ae614383c4e8432c6a1f",
-        "file": "versions/checkout/v001-60ee507c.png",
+        "file": "versions/checkout/checkout_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.669Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -185,7 +202,7 @@
       {
         "v": 1,
         "hash": "d4c8c1d219a7bf7c435f3d3d0727e9ec363bcc43",
-        "file": "versions/order_success/v001-d4c8c1d2.png",
+        "file": "versions/order_success/order_success_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.671Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -205,7 +222,7 @@
       {
         "v": 1,
         "hash": "3deb8625210ce7c61d970090ae5b10ee6608f231",
-        "file": "versions/profile/v001-3deb8625.png",
+        "file": "versions/profile/profile_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.673Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -225,7 +242,7 @@
       {
         "v": 1,
         "hash": "3524600bcc6ca0797fb661d986f016433b47afe2",
-        "file": "versions/order_history/v001-3524600b.png",
+        "file": "versions/order_history/order_history_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.675Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -245,7 +262,7 @@
       {
         "v": 1,
         "hash": "3fc6b52772ad5765a4afdc7834f2b74f820fe02d",
-        "file": "versions/order_detail/v001-3fc6b527.png",
+        "file": "versions/order_detail/order_detail_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.677Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
@@ -265,7 +282,7 @@
       {
         "v": 2,
         "hash": "dd5dee4c667ecb06a6625597b2be65cff66c7c22",
-        "file": "versions/settings/v002-dd5dee4c.png",
+        "file": "versions/settings/settings_20261207-120302_v002.png",
         "capturedAt": "2026-12-07T12:03:02.553Z",
         "run": "R-20261207-120302",
         "commit": "402d624",
@@ -282,10 +299,90 @@
       {
         "v": 1,
         "hash": "f056626f81820d4c12d90bf87668f10de276e2f5",
-        "file": "versions/settings/v001-f056626f.png",
+        "file": "versions/settings/settings_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.678Z",
         "run": "R-20261207-120301",
         "commit": "402d624",
+        "diff": null
+      }
+    ]
+  },
+  "cart@has_item": {
+    "file": "cart@has_item.png",
+    "hash": "3d4e40ad920e1caa61e10907ac8b88ad8b2ce7c0",
+    "capturedAt": "2026-12-08T01:37:15.371Z",
+    "checkedAt": "2026-12-08T01:37:15.371Z",
+    "changed": false,
+    "v": 1,
+    "run": null,
+    "versions": [
+      {
+        "v": 1,
+        "hash": "3d4e40ad920e1caa61e10907ac8b88ad8b2ce7c0",
+        "file": "versions/cart@has_item/cart@has_item_20261208-013715_v001.png",
+        "capturedAt": "2026-12-08T01:37:15.371Z",
+        "run": null,
+        "commit": null,
+        "diff": null
+      }
+    ]
+  },
+  "cart@coupon_invalid": {
+    "file": "cart@coupon_invalid.png",
+    "hash": "2c2598d75d7f03a538a01bdb1373bb5c639ca3b4",
+    "capturedAt": "2026-12-08T01:37:15.389Z",
+    "checkedAt": "2026-12-08T01:37:15.389Z",
+    "changed": false,
+    "v": 1,
+    "run": null,
+    "versions": [
+      {
+        "v": 1,
+        "hash": "2c2598d75d7f03a538a01bdb1373bb5c639ca3b4",
+        "file": "versions/cart@coupon_invalid/cart@coupon_invalid_20261208-013715_v001.png",
+        "capturedAt": "2026-12-08T01:37:15.389Z",
+        "run": null,
+        "commit": null,
+        "diff": null
+      }
+    ]
+  },
+  "order_history@empty": {
+    "file": "order_history@empty.png",
+    "hash": "0263a5d9fd9c8624e4d71dbd4b9d10f53796a7ed",
+    "capturedAt": "2026-12-08T01:37:15.405Z",
+    "checkedAt": "2026-12-08T01:37:15.405Z",
+    "changed": false,
+    "v": 1,
+    "run": null,
+    "versions": [
+      {
+        "v": 1,
+        "hash": "0263a5d9fd9c8624e4d71dbd4b9d10f53796a7ed",
+        "file": "versions/order_history@empty/order_history@empty_20261208-013715_v001.png",
+        "capturedAt": "2026-12-08T01:37:15.405Z",
+        "run": null,
+        "commit": null,
+        "diff": null
+      }
+    ]
+  },
+  "product_list@search_empty": {
+    "file": "product_list@search_empty.png",
+    "hash": "c2108f3388178069f8311a16a0b8b4b60dadffad",
+    "capturedAt": "2026-12-08T01:38:22.569Z",
+    "checkedAt": "2026-12-08T01:38:22.569Z",
+    "changed": false,
+    "v": 1,
+    "run": null,
+    "versions": [
+      {
+        "v": 1,
+        "hash": "c2108f3388178069f8311a16a0b8b4b60dadffad",
+        "file": "versions/product_list@search_empty/product_list@search_empty_20261208-013822_v001.png",
+        "capturedAt": "2026-12-08T01:38:22.569Z",
+        "run": null,
+        "commit": null,
         "diff": null
       }
     ]
