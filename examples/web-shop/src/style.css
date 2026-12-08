@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1c2330; background: #f4f6f9; }
+header { display: flex; align-items: center; gap: 24px; padding: 14px 32px; background: #fff; border-bottom: 1px solid #e3e7ed; }
+header b { font-size: 18px; margin-right: auto; }
+header button { background: none; border: 0; font: inherit; color: #475467; cursor: pointer; padding: 6px 0; }
+main { max-width: 960px; margin: 28px auto; padding: 0 32px; }
+h1 { font-size: 24px; margin: 0 0 18px; }
+.card { background: #fff; border: 1px solid #e3e7ed; border-radius: 14px; padding: 20px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.tile { background: #fff; border: 1px solid #e3e7ed; border-radius: 14px; padding: 16px; cursor: pointer; }
+.tile .img { height: 110px; border-radius: 10px; background: #dfe8fb; margin-bottom: 10px; }
+.price { color: #2f6fed; font-weight: 700; }
+.btn { display: inline-block; padding: 10px 18px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.btn.ghost { background: #fff; color: #2f6fed; border: 1px solid #2f6fed; }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid #eef1f5; }
+.row .img { width: 56px; height: 56px; border-radius: 10px; background: #dfe8fb; }
+.row .grow { flex: 1; }
+input { font: inherit; padding: 10px 12px; border: 1px solid #d0d5dd; border-radius: 10px; width: 100%; }
+.field { margin-bottom: 14px; }
+.empty { text-align: center; padding: 56px 20px; color: #667085; }
+.empty .dot { width: 84px; height: 84px; border-radius: 50%; background: #eef1f5; margin: 0 auto 14px; }
+.empty b { display: block; color: #1c2330; font-size: 17px; margin-bottom: 4px; }
+.skeleton { height: 56px; border-radius: 10px; background: linear-gradient(90deg, #eef1f5, #f7f8fa, #eef1f5); margin: 10px 0; }
+.error { color: #d14343; font-size: 13px; margin-top: 6px; }
+.split { display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
+.total { display: flex; justify-content: space-between; font-weight: 700; margin: 12px 0; }
+.ok { text-align: center; padding: 48px; }
+.ok .dot { width: 84px; height: 84px; border-radius: 50%; background: #d9f2e6; margin: 0 auto 14px; }

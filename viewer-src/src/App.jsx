@@ -83,6 +83,8 @@ export default function App() {
   }, [load]);
 
   useEffect(() => { if (graph) document.title = `${graph.app.name} · Meatro Flow`; }, [graph?.app.name]);
+  // Ảnh web nằm ngang: CSS đổi cỡ/cách cắt ảnh thu nhỏ theo nền tảng.
+  useEffect(() => { document.body.dataset.platform = graph?.app.platform ?? ''; }, [graph?.app.platform]);
 
   const byId = useMemo(() => Object.fromEntries((graph?.screens ?? []).map((s) => [s.id, s])), [graph]);
 

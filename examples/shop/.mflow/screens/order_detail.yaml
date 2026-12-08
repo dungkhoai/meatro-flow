@@ -1,0 +1,7 @@
+# Màn "order_detail" (id = tên file). Code gắn screen_order_detail vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Chi tiết đơn hàng
+group: Tài khoản
+files: [app/src/main/java/com/example/shop/orders/OrderDetailScreen.kt]
+requires: [login]
+actions: []

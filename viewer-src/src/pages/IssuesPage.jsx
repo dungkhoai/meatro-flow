@@ -12,7 +12,7 @@ export default function IssuesPage({ graph, byId, onSelect }) {
   ));
   return (
     <div className="page narrow">
-      <p className="muted">Kiểm tra screens.yaml với source code (giống <code>mflow validate --code</code>) và lỗi đường đi ở lượt chạy gần nhất.</p>
+      <p className="muted">Kiểm tra bản đồ màn hình (.mflow/screens/) với source code (giống <code>mflow validate --code</code>) và lỗi đường đi ở lượt chạy gần nhất.</p>
       <Cmd cmd="mflow validate --code" />
       <h3>Lỗi đường đi ở lượt gần nhất ({failed.length})</h3>
       {failed.length ? failed.map((s) => (

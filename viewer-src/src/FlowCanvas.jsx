@@ -7,7 +7,9 @@ import ELK from 'elkjs/lib/elk.bundled.js';
 import { captureState } from './JobsUI.jsx';
 import { OPEN } from './util.js';
 
-const NODE_W = 180, NODE_H = 368; // khớp với .card trong style.css
+// Cỡ thẻ khớp với .card trong style.css: app điện thoại thẻ dọc, app web thẻ ngang (.flow-web).
+const DIMS = { phone: [180, 368], web: [300, 240] };
+let [NODE_W, NODE_H] = DIMS.phone;
 const GAP = 12; // khoảng giữa các thẻ trạng thái trong một cụm (.cluster)
 const elk = new ELK();
 
@@ -248,6 +250,8 @@ function matcher(search, onlyNotes, openCount) {
 
 export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelect, apiRef }) {
   const rf = useReactFlow();
+  const web = graph.app.platform === 'web';
+  [NODE_W, NODE_H] = web ? DIMS.web : DIMS.phone;
   const [lay, setLay] = useState(null);
   const [showBack, setShowBack] = useState(false);
   const colors = useMemo(() => {
@@ -261,7 +265,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
 
   // Chỉ tính lại bố cục khi cấu trúc màn/chuyển màn đổi, không phải mỗi lần ghi chú đổi.
   const structureKey = useMemo(
-    () => JSON.stringify([graph.app.root, graph.screens.map((s) => [s.id, s.parent, s.actions.map((a) => [a.id, a.label, a.to])])]),
+    () => JSON.stringify([graph.app.root, graph.app.platform, graph.screens.map((s) => [s.id, s.parent, s.actions.map((a) => [a.id, a.label, a.to])])]),
     [graph],
   );
   useEffect(() => {
@@ -386,6 +390,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       edgeTypes={edgeTypes}
       onNodeClick={(e, n) => onSelect(e.target.closest?.('[data-sid]')?.dataset.sid ?? n.id)}
       onPaneClick={() => onSelect(null)}
+      className={web ? 'flow-web' : undefined}
       nodesConnectable={false}
       elementsSelectable={false}
       minZoom={0.1}

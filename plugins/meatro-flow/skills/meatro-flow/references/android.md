@@ -35,7 +35,7 @@ fun CheckoutScreen(onOrderPlaced: () -> Unit) {
 override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (BuildConfig.DEBUG && savedInstanceState == null) {
-        MeatroFlow.arg(intent, "api")?.let { ApiConfig.baseUrl = it }   // server mock/staging cố định
+        MeatroFlow.apiBase(intent, BuildConfig.API_URL)   // ghi nhận server mock (app.mock), trước khi tạo Retrofit
         MeatroFlow.seed(intent) { name ->
             when (name) {
                 "login" -> runBlocking { session.signInTestUser() }       // chặn tới khi xong
@@ -47,13 +47,31 @@ override fun onCreate(savedInstanceState: Bundle?) {
 }
 ```
 
+Mock API (`app.mock`, xem `mocks.md`): nơi tạo Retrofit/Ktor dùng `MeatroFlow.apiBase(BuildConfig.API_URL)` thay cho
+hằng base URL; bình thường trả về chính `BuildConfig.API_URL`. Client tạo trong Hilt/Koin `@Singleton` vẫn đúng vì
+được tạo sau `onCreate` của Activity gốc. Server mock là `http://localhost:<port>` (mflow tự `adb reverse`, cả máy
+thật lẫn máy ảo), nên bản debug cần cho phép cleartext tới localhost:
+
+```xml
+<!-- src/debug/res/xml/network_security_config.xml, khai báo trong manifest debug -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
+```
+
+Tắt cache HTTP (OkHttp `Cache`) hoặc dữ liệu offline (Room) khi đang chạy mflow (`MeatroFlow.apiBase(fallback) != fallback`),
+không thì màn có thể hiện dữ liệu cũ thay vì mock.
+
 Seed phải xong trước khi màn đầu hiện. Không ghi mật khẩu thật vào code; tài khoản test lấy từ BuildConfig debug.
 Máy ảo gọi server trên máy host qua `10.0.2.2`; máy thật: `adb reverse tcp:<port> tcp:<port>`.
 
 ## Trạng thái của màn (empty, lỗi, kết quả tìm rỗng)
 
 Mọi trạng thái dùng chung `mflowScreen("cart")` ở view gốc. Phần tử chỉ có ở một trạng thái gắn id riêng để
-khai báo `ready` cho trạng thái đó trong `screens.yaml` (`states.<tên>.ready`):
+khai báo `ready` cho trạng thái đó trong file của màn (`states.<tên>.ready`):
 
 ```kotlin
 Column(Modifier.mflowScreen("cart", loading = state.loading)) {
@@ -86,5 +104,5 @@ Không cần SDK: Maestro dùng tên resource id. Đã có id khác cho layout g
 - Navigation Compose / Navigation XML: route hoặc destination nên trùng id màn khi có thể
   (`composable("checkout")`), để đọc code dễ đối chiếu.
 - Deep link khai báo trong manifest hoặc `navDeepLink { uriPattern = "shop://checkout" }` thì ghi
-  vào `deepLink` của màn trong `screens.yaml`.
+  vào `deepLink` trong file của màn.
 - Deep link chỉ dành cho debug/test (seed dữ liệu) thì để trong `src/debug/`, không vào bản release.

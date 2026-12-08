@@ -1,5 +1,5 @@
 ---
-description: Tóm tắt tình trạng Meatro Flow của app - task đang mở/chờ QC, màn cần chụp lại, lỗi đường đi ở lượt chạy gần nhất, cảnh báo screens.yaml.
+description: Tóm tắt tình trạng Meatro Flow của app - task đang mở/chờ QC, màn cần chụp lại, lỗi đường đi ở lượt chạy gần nhất, cảnh báo của bản đồ màn hình.
 disable-model-invocation: true
 ---
 

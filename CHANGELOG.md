@@ -1,5 +1,40 @@
 # Thay đổi
 
+## 0.4.0
+
+- **Mỗi màn một file**: `.mflow/screens/<id>.yaml` chứa màn và mọi trạng thái của nó (id = tên file, thư mục con =
+  group mặc định); `screens.yaml` chỉ còn `app` và `subflows`. Sửa màn nào chỉ mở file đó, agent không phải đọc cả
+  bản đồ (app hàng trăm màn).
+  - `mflow show <màn>`: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task.
+  - `mflow split [--by-group]` tách khối `screens:` cũ ra file, giữ comment. Bản cũ vẫn đọc được.
+  - `validate` ghi kèm file của màn có lỗi, báo id khai báo hai nơi. `capture --stale`/`--changed` tính cả việc
+    sửa file khai báo của màn. Viewer hiện file khai báo trong panel của màn.
+  - `mflow init` tạo `screens/home.yaml`. App mẫu `examples/shop`, `examples/web-shop` đã tách.
+- **Mock API** (`app.mock`): lúc chụp mflow tự chạy server mock, dữ liệu từ `.mflow/mocks/<bộ>/*.json` trong repo,
+  ảnh không đổi theo dữ liệu thật.
+  - Chọn bộ theo trạng thái/flow qua subflow `mock: true` trong `requires`; bộ nền `base` luôn dùng, bộ sau đè bộ
+    trước. Mỗi flow nhận địa chỉ riêng qua launch argument `api` (web: query URL), chạy song song không lẫn.
+  - SDK: `MeatroFlow.apiBase(...)` (Android, iOS), `apiBase('/api')` (web). Android tự `adb reverse`; web có CORS.
+  - API chưa có mock được báo trong lỗi của màn kèm file cần thêm (`mockMisses`).
+  - `mflow mock` (liệt kê), `mflow mock serve`, `mflow mock record <bộ>`, `mflow open <màn> --record <bộ>`.
+  - Skill: agent viết mock ngay khi đọc code khai báo màn (từ lời gọi API và model), không gọi API thật để lấy dữ
+    liệu, không dựng lại mỗi lần chụp. `references/mocks.md`.
+  - `examples/web-shop` có API giả (tồn kho, trạng thái đơn ngẫu nhiên) và bộ mock; chụp lại hai lần ảnh giữ nguyên.
+- **Log gọn khi chụp**: chỉ in kết quả từng màn và dòng báo lỗi; `--verbose` để xem log Maestro. Output Maestro của
+  màn lỗi chỉ giữ 10 lượt gần nhất (`app.keepRunArtifacts`).
+- **App web** (`platform: web`) dùng được trọn vẹn:
+  - SDK `sdk/web/meatroflow.js` (React, Vue, Svelte, Angular, JS thuần): `mflowScreen`, `mflowAction`, `seed`, `arg`.
+    Gắn thuộc tính HTML `id` vì Maestro web đọc `id` trước `aria-label`/`data-testid`.
+  - Seed và `app.launchArgs` đi qua query URL (`?mflow=1&mflow_seed=...`), SDK giữ trong `sessionStorage`.
+  - `deepLink: /đường-dẫn` tương đối với `app.url`; `app.screenSize` (cỡ trình duyệt); không bỏ vùng thanh trạng thái.
+  - `mflow init --platform web --url ...`; `validate --code` nhận `mflowScreen('id')` nháy đơn.
+  - Viewer: thẻ ngang cho ảnh web, hiện trọn trang.
+  - App mẫu chạy thật `examples/web-shop`, đã chụp bằng Maestro web 2.12.1 (12 màn gồm 4 trạng thái).
+- **Sửa: chụp ảnh với Maestro 2.x mới.** Maestro không cho `takeScreenshot` ghi ra ngoài thư mục output của lượt
+  chạy, nên mọi màn đều lỗi. mflow giờ dùng tên ảnh tương đối và lấy ảnh trong thư mục output (chạy được cả
+  Maestro cũ lẫn mới, mọi nền tảng).
+- Tài liệu: `references/web.md`, README, SKILL, skill setup/capture của plugin, CONVENTIONS.
+
 ## 0.3.0
 
 - **Trạng thái của màn** (`states:`): một màn có nhiều dạng (trống / có dữ liệu / lỗi / tìm không thấy / form lỗi)

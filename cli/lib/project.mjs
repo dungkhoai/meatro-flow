@@ -30,6 +30,37 @@ export function requireProject(dirOpt) {
   return loadProject(root);
 }
 
+/**
+ * Màn khai báo ở đâu: mỗi màn một file `.mflow/screens/<id>.yaml` (có thể chia thư mục con theo nhóm),
+ * hoặc khối `screens:` trong screens.yaml (cách cũ, vẫn đọc). Trả về { defs: {id: {def, source}}, issues }.
+ */
+export const screensDirOf = (mflowDir) => path.join(mflowDir, 'screens');
+
+function readScreenDefs(root, mflowDir, raw) {
+  const defs = {}, issues = [];
+  const rel = (f) => path.relative(root, f);
+  for (const [id, def] of Object.entries(raw.screens ?? {})) defs[id] = { def: def ?? {}, source: rel(path.join(mflowDir, 'screens.yaml')), folder: null };
+  const dir = screensDirOf(mflowDir);
+  const walk = (d, folder) => {
+    let entries = [];
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) { walk(full, folder ? `${folder}/${e.name}` : e.name); continue; }
+      if (!/\.ya?ml$/.test(e.name)) continue;
+      const id = e.name.replace(/\.ya?ml$/, '');
+      let def = readYaml(full);
+      // Lỡ bọc thêm một tầng `<id>:` như trong screens.yaml cũ: bỏ tầng đó.
+      const keys = Object.keys(def);
+      if (keys.length === 1 && keys[0] === id && def[id] && typeof def[id] === 'object') def = def[id];
+      if (defs[id]) { issues.push({ screen: id, message: `Màn "${id}" khai báo hai lần: ${defs[id].source} và ${rel(full)}.` }); continue; }
+      defs[id] = { def, source: rel(full), folder };
+    }
+  };
+  walk(dir, null);
+  return { defs, issues };
+}
+
 function readYaml(file) {
   if (!fs.existsSync(file)) return {};
   try {
@@ -37,6 +68,23 @@ function readYaml(file) {
   } catch (err) {
     throw new Error(`Lỗi cú pháp YAML trong ${file}: ${err.message}`);
   }
+}
+
+/**
+ * app.mock: bật server mock API khi chụp. true = mặc định. Địa chỉ server đi vào app qua launch argument `arg`.
+ * target: API thật (để `mflow mock record`); passthrough: API chưa có mock thì gọi API thật thay vì báo thiếu.
+ */
+function mockConfig(m) {
+  if (!m) return null;
+  const o = m === true ? {} : typeof m === 'object' ? m : {};
+  return {
+    arg: typeof o.arg === 'string' && o.arg ? o.arg : 'api',
+    port: Number.isInteger(o.port) && o.port > 0 ? o.port : 4010,
+    base: typeof o.base === 'string' && o.base ? o.base : 'base',
+    target: typeof o.target === 'string' && o.target ? o.target : null,
+    passthrough: o.passthrough === true,
+    host: typeof o.host === 'string' && o.host ? o.host : null,
+  };
 }
 
 export function loadProject(root) {
@@ -57,6 +105,8 @@ export function loadProject(root) {
       seed: def.seed === true ? name : typeof def.seed === 'string' && def.seed ? def.seed : null,
       // shell: lệnh chạy một lần mỗi lượt chụp trên máy chạy mflow (seed backend qua API, ...).
       shell: typeof def.shell === 'string' && def.shell ? def.shell : null,
+      // mock: bộ mock API (.mflow/mocks/<bộ>) dùng khi màn cần dữ liệu này. Chuỗi = tên bộ khác tên subflow.
+      mock: def.mock === true ? name : typeof def.mock === 'string' && def.mock ? def.mock : null,
     };
   }
 
@@ -67,14 +117,16 @@ export function loadProject(root) {
     to: a?.to ?? null,
     steps: a?.steps ?? null,
   }));
-  for (const [id, s] of Object.entries(raw.screens ?? {})) {
-    const def = s ?? {};
+  const { defs, issues: loadIssues } = readScreenDefs(root, mflowDir, raw);
+  for (const [id, { def: d, source, folder }] of Object.entries(defs)) {
+    const def = d ?? {};
     const stateDefs = def.states && typeof def.states === 'object' && !Array.isArray(def.states) ? def.states : {};
     screens[id] = {
       id,
       name: def.name ?? id,
-      group: def.group ?? null,
+      group: def.group ?? folder ?? null, // file trong thư mục con: tên thư mục là nhóm mặc định
       description: def.description ?? null,
+      source, // file khai báo màn (và các trạng thái của nó)
       files: def.files ?? [],
       requires: def.requires ?? [],
       deepLink: def.deepLink ?? null,
@@ -100,6 +152,7 @@ export function loadProject(root) {
         stateName: st.name ?? k,
         group: parent.group,
         description: st.description ?? null,
+        source: parent.source,
         files: [...new Set([...parent.files, ...(st.files ?? [])])],
         // requires riêng của trạng thái (requires của màn cha đã nằm trên đường đi).
         requires: st.requires ?? [],
@@ -124,6 +177,8 @@ export function loadProject(root) {
     root,
     mflowDir,
     screensFile,
+    screensDir: screensDirOf(mflowDir),
+    loadIssues,
     notesFile,
     shotsDir: path.join(mflowDir, 'shots'),
     generatedDir: path.join(mflowDir, 'generated'),
@@ -136,11 +191,15 @@ export function loadProject(root) {
       shotIgnore: app.shotIgnore ?? null,
       shotThreshold: app.shotThreshold ?? null,
       keepVersions: app.keepVersions ?? null,
+      keepRunArtifacts: Number.isInteger(app.keepRunArtifacts) && app.keepRunArtifacts >= 0 ? app.keepRunArtifacts : null, // số lượt giữ output Maestro của màn lỗi
       build: app.build ?? null,
       url: app.url ?? null,
       timeout: Number(app.timeout) > 0 ? Number(app.timeout) : null, // ms chờ mỗi màn, mặc định của Maestro nếu bỏ trống
       retries: Number.isInteger(app.retries) && app.retries >= 0 ? app.retries : 1, // chạy lại flow lỗi (API chập chờn)
       launchArgs: app.launchArgs && typeof app.launchArgs === 'object' ? app.launchArgs : null, // truyền vào mọi launchApp
+      // Web: cỡ cửa sổ trình duyệt khi chụp, "1280x800" (mặc định của Maestro 1024x768).
+      screenSize: typeof app.screenSize === 'string' && /^\d+x\d+$/.test(app.screenSize) ? app.screenSize : null,
+      mock: mockConfig(app.mock),
     },
     subflows,
     screens,

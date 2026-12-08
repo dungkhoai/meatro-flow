@@ -6,6 +6,7 @@ nút nào mở màn nào, và tự đi tới bất kỳ màn nào bằng Maestro
 ## 1. Id màn hình
 
 - Mỗi màn hình có một id snake_case tiếng Anh, theo nghĩa: `checkout`, `order_detail`.
+  App web: mỗi route/trang là một màn; id gắn bằng thuộc tính HTML `id` (SDK `sdk/web`), không chỉ `data-testid`.
 - View gốc của màn mang id `screen_<id>`:
 
 | Nền tảng | Cách gắn |
@@ -33,10 +34,11 @@ nút nào mở màn nào, và tự đi tới bất kỳ màn nào bằng Maestro
 
 Gắn bằng `mflowAction("btn_pay")` (Compose, SwiftUI, UIKit) hoặc `android:id` (XML).
 
-## 3. Khai báo trong .mflow/screens.yaml
+## 3. Khai báo trong .mflow/
 
-Mỗi màn hình và mỗi chuyển màn đều được khai báo. Code và `screens.yaml` thay đổi trong
-cùng một commit/PR. Cú pháp: `skill/meatro-flow/references/screens-yaml.md`.
+Mỗi màn hình và mỗi chuyển màn đều được khai báo. `.mflow/screens.yaml` chứa cấu hình app và subflow; mỗi màn
+(cùng các trạng thái của nó) là một file `.mflow/screens/<id>.yaml`, có thể chia thư mục con theo nhóm. Code và
+file của màn thay đổi trong cùng một commit/PR. Cú pháp: `skill/meatro-flow/references/screens-yaml.md`.
 
 ## 4. Trạng thái và dữ liệu test
 

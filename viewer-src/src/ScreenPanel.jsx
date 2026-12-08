@@ -247,6 +247,7 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
 
       <h3>File code</h3>
       {s.files.length ? <ul className="rows">{s.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : <p className="muted">Chưa khai báo.</p>}
+      {s.source && <><h3>Khai báo màn</h3><ul className="rows"><li><code>{s.source}</code></li></ul></>}
     </>
   );
 }

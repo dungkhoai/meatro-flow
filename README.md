@@ -1,6 +1,6 @@
 # Meatro Flow
 
-Bản đồ toàn bộ màn hình của app native Android/iOS: mỗi màn có ảnh chụp thật, mỗi mũi tên
+Bản đồ toàn bộ màn hình của app Android, iOS và web: mỗi màn có ảnh chụp thật, mỗi mũi tên
 cho biết nút nào mở màn nào. Mỗi màn hình có sẵn đường đi Maestro, nên **một lệnh là chụp lại
 đúng màn đó**, và mỗi task sửa lỗi gắn vào màn hình kèm cách đi tới nó.
 
@@ -78,7 +78,7 @@ Bật plugin xong, `mflow` có trên PATH của Claude, và có thêm các lện
 | `/meatro-flow:viewer [--jobs]` | Mở web viewer |
 | `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
 
-Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình (giữ `screens.yaml` khớp code).
+Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình (giữ bản đồ màn hình khớp code).
 
 **Cài theo project.** Chạy trong thư mục app (Claude Code lấy thư mục gốc repo git làm project):
 
@@ -102,11 +102,13 @@ Sửa mã nguồn kit thì build lại plugin: `npm run build` (viewer + plugin)
 | `viewer/` | Bản build của viewer (commit sẵn, `mflow serve` dùng trực tiếp) |
 | `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
 | `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
-| `skill/meatro-flow/` | Claude Code skill: khi Claude code màn hình sẽ tự gắn id, cập nhật `screens.yaml`, chạy validate |
+| `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` cho web (React, Vue, Svelte, Angular, JS thuần), không phụ thuộc gì |
+| `skill/meatro-flow/` | Claude Code skill: khi Claude code màn hình sẽ tự gắn id, cập nhật file của màn trong `.mflow/screens/`, chạy validate |
 | `plugin-src/` | Lệnh riêng của plugin (`/meatro-flow:setup`, `capture`, `fix`, `viewer`, `status`) |
 | `plugins/meatro-flow/` | Plugin đã đóng gói (sinh bởi `npm run build:plugin`, commit để cài qua marketplace) |
 | `templates/` | File mẫu cho `mflow init` |
-| `examples/shop/` | App mẫu 13 màn hình để xem thử viewer |
+| `examples/shop/` | App Android mẫu (13 màn + 4 trạng thái) để xem thử viewer |
+| `examples/web-shop/` | App web mẫu chạy thật (JS thuần + SDK web), chụp bằng Maestro web |
 | `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |
 
 ## Xem thử ngay
@@ -116,9 +118,18 @@ npm install
 npm run demo               # mở http://127.0.0.1:4600 với app mẫu examples/shop
 ```
 
+App web chụp thật bằng Maestro (không cần thiết bị):
+
+```
+node examples/web-shop/serve.mjs &                               # app ở http://localhost:5180
+mflow capture --all --dir examples/web-shop --workers 2          # Chromium headless song song
+mflow serve --dir examples/web-shop
+```
+
 ## Tích hợp vào một app
 
 Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Android hoặc iOS Simulator (cần macOS).
+App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang chạy.
 
 1. **Cài CLI** (chọn một):
    - `npm install -D <đường dẫn hoặc git url tới meatro-flow>` rồi dùng `npx mflow ...`
@@ -126,13 +137,17 @@ Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Andr
 2. **Khởi tạo** trong thư mục gốc của app:
    ```
    mflow init --platform android --app-id com.yourcompany.app --name "Tên app"
+   mflow init --platform web --url http://localhost:5173 --name "Tên app"   # app web
    ```
-   Lệnh tạo `.mflow/` (screens.yaml, notes.yaml, subflows/login.yaml, .gitignore) và cài skill vào
+   Lệnh tạo `.mflow/` (screens.yaml, screens/home.yaml, notes.yaml, subflows/login.yaml, .gitignore) và cài skill vào
    `.claude/skills/meatro-flow/`.
 3. **Thêm SDK**
    - Android: copy `sdk/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt` vào module app
      (hoặc thêm `sdk/android/meatroflow` làm module). App dùng View XML thì không cần SDK, chỉ đặt id.
    - iOS: Xcode → Add Package Dependencies → Add Local… → chọn `sdk/ios`, rồi `import MeatroFlow`.
+   - Web: copy `sdk/web/meatroflow.js` (và `.d.ts`) vào `src/`, rồi `<main {...mflowScreen('cart')}>`.
+     SDK gắn thuộc tính HTML `id` vì Maestro web đọc `id` trước `aria-label`/`data-testid`. Seed và
+     `app.launchArgs` đi qua query URL. Chi tiết: `skill/meatro-flow/references/web.md`.
 4. **Gắn id và khai báo màn hình**: theo `CONVENTIONS.md`. Dùng Claude Code thì skill tự làm phần này
    mỗi khi tạo hoặc sửa màn hình. Màn cũ có thể nhờ Claude: "gắn mflow cho toàn bộ màn hình hiện có".
 5. **Kiểm tra và chụp**:
@@ -147,7 +162,11 @@ Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Andr
 | Lệnh | Việc nó làm |
 | --- | --- |
 | `mflow init --platform android\|ios --app-id <id>` | Tạo `.mflow/` và cài skill |
-| `mflow validate [--code]` | Kiểm tra screens.yaml; `--code` đối chiếu id trong source |
+| `mflow init --platform web --url <url>` | Như trên, cho app web |
+| `mflow validate [--code]` | Kiểm tra bản đồ màn hình; `--code` đối chiếu id trong source. Lỗi của màn kèm file khai báo |
+| `mflow show <màn>` | Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task |
+| `mflow split [--by-group]` | Tách khối `screens:` của screens.yaml cũ thành mỗi màn một file |
+| `mflow mock [serve\|record <bộ>]` | Bộ mock API; chạy server mock để thử; ghi API thật thành mock |
 | `mflow path <màn> [--yaml]` | In đường đi tới màn (dạng chữ hoặc flow Maestro) |
 | `mflow open <màn> [--device <id>]` | Chạy app tới màn rồi dừng |
 | `mflow capture <màn...> [--label "Build 1.4"]` | Một **lượt chạy**: tới từng màn, chụp, so với phiên bản trước; khác thì lưu thành phiên bản mới và đẩy task sang "chờ kiểm tra" |
@@ -167,6 +186,26 @@ Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Andr
 | `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
 | `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
 
+## Mỗi màn một file
+
+App web hay app lớn có hàng trăm màn, mỗi màn vài trạng thái: một file `screens.yaml` dài hàng nghìn dòng vừa khó
+sửa vừa tốn token khi agent đọc. Bản đồ vì vậy chia file:
+
+```
+.mflow/
+  screens.yaml              # app + subflows (ngắn, ít đổi)
+  screens/
+    home.yaml               # id màn = tên file
+    account/                # thư mục con = group mặc định
+      login.yaml            # màn login và các trạng thái login@fail, login@locked...
+      profile.yaml
+```
+
+Sửa màn nào chỉ mở file của màn đó. Agent dùng `mflow show <màn>` để biết file khai báo, màn nào trỏ tới, nút,
+trạng thái, ảnh và task mà không phải đọc cả bản đồ; `validate` ghi kèm file của màn có lỗi. Sửa file của một màn
+(steps, ready, trạng thái) sau lần chụp thì `capture --stale` chụp lại đúng màn đó. Repo đang dùng khối `screens:`
+trong screens.yaml vẫn chạy; `mflow split` (hoặc `--by-group` để chia thư mục theo group) tách một lần, giữ comment.
+
 ## Trạng thái của màn
 
 Một màn thường có nhiều dạng: giỏ trống / có hàng, danh sách chưa có đơn, tìm không thấy, form báo lỗi.
@@ -175,26 +214,25 @@ còn trên sơ đồ chúng nằm chung **một cụm, xếp hàng ngang** cạn
 các trạng thái, bấm để chuyển và ghi task cho đúng trạng thái.
 
 ```yaml
-screens:
-  cart:
-    name: Giỏ hàng
-    defaultState: Giỏ trống          # tên của ảnh chính
-    ready: txt_cart_empty
-    states:
-      has_item:                      # cart@has_item: khác dữ liệu
-        name: Có hàng
-        requires: [cart_has_item]    # subflow seed: app tự nạp giỏ có hàng
-        ready: cell_cart_item        # phần tử chỉ có ở trạng thái này
-        actions:                     # nút chỉ có khi giỏ có hàng
-          - { id: btn_checkout, label: Thanh toán, to: checkout }
-      coupon_invalid:                # cart@coupon_invalid: khác thao tác, đi tiếp từ has_item
-        name: Mã giảm giá sai
-        from: has_item
-        steps:
-          - tapOn: { id: input_coupon }
-          - inputText: SAIMA
-          - tapOn: { id: btn_apply_coupon }
-        ready: txt_coupon_error
+# .mflow/screens/cart.yaml: màn và mọi trạng thái của nó trong một file
+name: Giỏ hàng
+defaultState: Giỏ trống          # tên của ảnh chính
+ready: txt_cart_empty
+states:
+  has_item:                      # cart@has_item: khác dữ liệu
+    name: Có hàng
+    requires: [cart_has_item]    # subflow seed: app tự nạp giỏ có hàng
+    ready: cell_cart_item        # phần tử chỉ có ở trạng thái này
+    actions:                     # nút chỉ có khi giỏ có hàng
+      - { id: btn_checkout, label: Thanh toán, to: checkout }
+  coupon_invalid:                # cart@coupon_invalid: khác thao tác, đi tiếp từ has_item
+    name: Mã giảm giá sai
+    from: has_item
+    steps:
+      - tapOn: { id: input_coupon }
+      - inputText: SAIMA
+      - tapOn: { id: btn_apply_coupon }
+    ready: txt_coupon_error
 ```
 
 Vào trạng thái bằng `requires` (dữ liệu khác), `steps` (thao tác trên màn) hoặc `from` (đi tiếp từ trạng thái
@@ -229,10 +267,10 @@ mở app thay vì chạy song song:
   ```
 
 **Màn lấy dữ liệu từ API.** Không chụp lúc còn loading: `mflowScreen("orders", loading = isLoading)` trong SDK
-(đang tải thì id là `screen_orders__loading`, Maestro tự chờ), hoặc `ready: cell_order` trong screens.yaml.
+(đang tải thì id là `screen_orders__loading`, Maestro tự chờ), hoặc `ready: cell_order` trong file của màn.
 API chậm: `timeout` cho màn hoặc `app.timeout`. API chập chờn: flow lỗi được chạy lại (`app.retries`, mặc định 1),
-màn qua ở lần chạy lại được đánh dấu *chập chờn*. Dữ liệu đổi liên tục: `app.launchArgs` cho bản debug trỏ tới
-server mock/staging cố định, `shell` reset dữ liệu, `shotIgnore` cho vùng luôn đổi.
+màn qua ở lần chạy lại được đánh dấu *chập chờn*. Dữ liệu đổi liên tục: mock API (mục dưới), `shell` reset dữ
+liệu backend, `shotIgnore` cho vùng luôn đổi.
 
 **Song song khi có thể.** Nhiều thiết bị: `--devices auto` (hoặc `--devices id1,id2`) chia flow cho từng máy,
 flow lâu nhất trước. App web (`platform: web`, `url: …`): `--workers 10` chạy 10 trình duyệt headless cùng lúc.
@@ -247,6 +285,46 @@ flow lâu nhất trước. App web (`platform: web`, `url: …`): `--workers 10`
 Tiến độ, màn đang chạy và log Maestro hiện ở thanh bên và trang Lượt chạy, có nút Hủy. `--watch` theo dõi file
 code của các màn: lưu file xong 4 giây thì tự tạo job *Màn cần chụp lại*, build trước bằng `app.build` nếu có
 khai báo (vd `./gradlew installDebug`). Job điều khiển thiết bị và xóa dữ liệu app, nên chỉ bật khi chạy `--jobs`.
+
+## Mock API
+
+Ảnh chụp với API thật đổi theo tồn kho, giờ, trạng thái đơn; mỗi lượt lại thành phiên bản mới. Bật `app.mock`
+thì lúc chụp mflow tự chạy một server mock, app gọi nó thay cho API thật, dữ liệu lấy từ file JSON trong repo:
+
+```
+.mflow/mocks/
+  base/                       # bộ nền, luôn dùng
+    GET products.json
+    GET orders.json
+  orders_empty/               # chỉ chứa API khác bộ nền
+    GET orders.json           # { "method": "GET", "path": "/orders", "body": [] }
+```
+
+```yaml
+# .mflow/screens.yaml
+app:
+  mock: { target: https://staging.example.com/api }   # target chỉ để `mflow mock record`
+subflows:
+  orders_empty: { mock: true }
+```
+
+```yaml
+# .mflow/screens/orders.yaml
+states:
+  empty: { name: Chưa có đơn, requires: [orders_empty], ready: txt_orders_empty }
+```
+
+- **Agent viết mock ngay lúc đọc code** để khai báo màn: từ lời gọi API (Retrofit, URLSession, fetch…) và model/DTO
+  trả về. Không cần chạy app hay gọi API thật để lấy dữ liệu, và không dựng lại ở mỗi lần chụp.
+- **Chọn bộ theo trạng thái/flow** qua `requires`, giống seed. Mỗi flow nhận địa chỉ riêng
+  (`http://localhost:4010/_mflow/base+orders_empty`) qua launch argument `api` (web: query URL), nên chạy song song
+  không lẫn dữ liệu. App đọc bằng `MeatroFlow.apiBase(...)` / `apiBase('/api')` của SDK.
+- Android: mflow tự `adb reverse` cổng, bản debug cần cho phép cleartext tới localhost. Web: server mock bật CORS.
+- API chưa có mock được báo trong lỗi của màn: `API chưa có mock: GET /me (thêm .mflow/mocks/base/GET me.json)`.
+- Khi code không đủ để biết response: `mflow open <màn> --record <bộ>` hoặc `mflow mock record <bộ>` ghi API thật
+  thành file mock.
+
+Chi tiết cách viết: `skill/meatro-flow/references/mocks.md`.
 
 ## Phiên bản ảnh và lượt chạy
 
@@ -270,16 +348,19 @@ Xếp theo tên file là theo thời gian. Task lưu hash ảnh lúc báo, nên 
 bản qua `index.json`, không phụ thuộc tên file. Ảnh kiểu tên cũ (`v001-<hash>.png`) được đổi tên ở lần `capture`
 kế tiếp.
 
-Cấu hình trong `screens.yaml` (đều tùy chọn):
+Cấu hình (đều tùy chọn):
 
 ```yaml
+# .mflow/screens.yaml
 app:
   shotIgnore: [{ x: 0, y: 0, w: 1, h: 0.045 }]   # vùng bỏ qua khi so ảnh (mặc định: thanh trạng thái)
   shotThreshold: 0.001                           # > 0.1% pixel khác thì là phiên bản mới
   keepVersions: 30                               # số phiên bản giữ lại mỗi màn
-screens:
-  home:
-    shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]  # banner tự chạy, giờ đếm ngược…
+```
+
+```yaml
+# .mflow/screens/home.yaml
+shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # banner tự chạy, giờ đếm ngược…
 ```
 
 ## Viewer
@@ -327,7 +408,9 @@ Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
 
 ```
 .mflow/
-  screens.yaml        # màn hình, nút, chuyển màn (commit)
+  screens.yaml        # cấu hình app, subflow dùng chung (commit)
+  screens/<id>.yaml   # mỗi màn một file: nút, chuyển màn, trạng thái; thư mục con = nhóm (commit)
+  mocks/<bộ>/*.json   # mock API theo bộ, viết theo code gọi API (commit)
   notes.yaml          # ghi chú và task (commit)
   subflows/           # flow Maestro dùng chung: login, seed dữ liệu (commit)
   shots/              # ảnh mới nhất + index.json (commit)

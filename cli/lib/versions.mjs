@@ -87,7 +87,8 @@ export const versionPath = (project, ver) => path.join(project.shotsDir, ver.fil
 
 /** Vùng bỏ qua khi so ảnh: của app (app.shotIgnore) + của màn (screens.<id>.shotIgnore). */
 export function ignoreRegions(project, screenId) {
-  const app = project.app.shotIgnore ?? DEFAULT_IGNORE;
+  // Web không có thanh trạng thái hệ thống: mặc định không bỏ vùng nào.
+  const app = project.app.shotIgnore ?? (project.app.platform === 'web' ? [] : DEFAULT_IGNORE);
   return [...app, ...(project.screens[screenId]?.shotIgnore ?? [])];
 }
 
@@ -221,6 +222,19 @@ export function startRun(project, { trigger = null, label = null, device = null 
   let id = `R-${runStamp(now)}`;
   for (let k = 2; fs.existsSync(path.join(runsDir(project), `${id}.json`)); k++) id = `R-${runStamp(now)}-${k}`;
   return { id, label, trigger, device, git: gitInfo(project.root), startedAt: now.toISOString(), finishedAt: null, results: [] };
+}
+
+/**
+ * Output Maestro của màn lỗi (log, ảnh lúc dừng ~3MB/màn) chỉ giữ cho `keep` lượt gần nhất; kết quả lượt
+ * (runs/R-*.json, vài KB) vẫn giữ hết. Trả về số thư mục đã xóa.
+ */
+export function pruneRunArtifacts(project, keep = 10) {
+  const dir = runsDir(project);
+  if (!fs.existsSync(dir)) return 0;
+  const old = fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && /^R-/.test(e.name)).map((e) => e.name).sort().reverse().slice(keep);
+  for (const d of old) fs.rmSync(path.join(dir, d), { recursive: true, force: true });
+  return old.length;
 }
 
 export const runArtifactsDir = (project, run, screenId) => path.join(runsDir(project), run.id, screenId);

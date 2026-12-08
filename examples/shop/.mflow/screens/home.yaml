@@ -1,0 +1,15 @@
+# Màn "home" (id = tên file). Code gắn screen_home vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Trang chủ
+group: Main
+files: [app/src/main/java/com/example/shop/home/HomeScreen.kt]
+requires: [login]
+actions:
+  - {id: card_category, label: Danh mục, to: product_list}
+  - {id: tab_cart, label: Giỏ hàng, to: cart}
+  - {id: tab_profile, label: Tài khoản, to: profile}
+  - id: cell_product
+    label: Sản phẩm nổi bật
+    to: product_detail
+    steps:
+      - tapOn: {id: cell_product, index: 0}

@@ -1,0 +1,6 @@
+# Màn "promo_legacy" (id = tên file). Code gắn screen_promo_legacy vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Khuyến mãi (cũ)
+group: Khác
+files: [app/src/main/java/com/example/shop/promo/PromoScreen.kt]
+actions: []

@@ -1,0 +1,187 @@
+{
+  "id": "R-20261208-023857",
+  "label": "mock API",
+  "trigger": "capture --all",
+  "device": null,
+  "git": {
+    "commit": "d48e9f8",
+    "branch": "main",
+    "dirty": true
+  },
+  "startedAt": "2026-12-08T02:38:57.235Z",
+  "finishedAt": "2026-12-08T02:39:17.224Z",
+  "results": [
+    {
+      "screen": "products",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 9634,
+      "flow": "products@search_empty"
+    },
+    {
+      "screen": "cart@has_item",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 10831,
+      "flow": "order_success"
+    },
+    {
+      "screen": "product",
+      "status": "changed",
+      "v": 2,
+      "from": 1,
+      "diff": {
+        "ratio": 0.01271,
+        "box": {
+          "x": 0.61563,
+          "y": 0.33667,
+          "w": 0.23438,
+          "h": 0.22667
+        }
+      },
+      "ms": 12181,
+      "flow": "product"
+    },
+    {
+      "screen": "checkout",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 13635,
+      "flow": "order_success"
+    },
+    {
+      "screen": "products@search_empty",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 14036,
+      "flow": "products@search_empty"
+    },
+    {
+      "screen": "orders@empty",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 14438,
+      "flow": "orders@empty"
+    },
+    {
+      "screen": "home",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 15237,
+      "flow": "home"
+    },
+    {
+      "screen": "order_success",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 15636,
+      "flow": "order_success"
+    },
+    {
+      "screen": "cart@coupon_invalid",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 15637,
+      "flow": "cart@coupon_invalid"
+    },
+    {
+      "screen": "orders",
+      "status": "changed",
+      "v": 2,
+      "from": 1,
+      "diff": {
+        "ratio": 0.00164,
+        "box": {
+          "x": 0.17656,
+          "y": 0.33833,
+          "w": 0.12969,
+          "h": 0.145
+        }
+      },
+      "ms": 16917,
+      "flow": "orders"
+    },
+    {
+      "screen": "login",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 18037,
+      "flow": "login"
+    },
+    {
+      "screen": "cart",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 19639,
+      "flow": "cart"
+    }
+  ],
+  "plan": {
+    "screens": 12,
+    "flows": 9,
+    "reusedSessions": 0
+  },
+  "pending": [],
+  "current": [],
+  "mock": {
+    "hits": 20,
+    "misses": []
+  },
+  "counts": {
+    "total": 12,
+    "failed": 0,
+    "changed": 2,
+    "new": 0,
+    "same": 10
+  }
+}

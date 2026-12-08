@@ -56,7 +56,7 @@ khác (vd `api`). Xử lý lúc khởi động, chỉ bản debug:
 struct ShopApp: App {
     init() {
         #if DEBUG
-        if let api = MeatroFlow.arg("api") { APIConfig.baseURL = URL(string: api)! }
+        APIConfig.baseURL = URL(string: MeatroFlow.apiBase("https://api.example.com/"))!   // server mock khi chụp (app.mock)
         MeatroFlow.seed { name in
             switch name {
             case "login": Session.shared.signInTestUserSync()
@@ -70,12 +70,16 @@ struct ShopApp: App {
 }
 ```
 
+Mock API (`app.mock`, xem `mocks.md`): simulator gọi được `http://localhost:<port>` của máy chạy mflow. Bản debug cần
+`NSAppTransportSecurity > NSAllowsLocalNetworking = YES` trong Info.plist. Dùng `URLSession` với
+`.ephemeral` hoặc tắt `URLCache` khi chạy mflow để không hiện dữ liệu cũ.
+
 Seed phải xong trước khi màn đầu hiện.
 
 ## Trạng thái của màn (empty, lỗi, kết quả tìm rỗng)
 
 Mọi trạng thái dùng chung `.mflowScreen("cart")`. Phần tử chỉ có ở một trạng thái gắn id riêng để khai báo
-`ready` của trạng thái đó (`states.<tên>.ready` trong `screens.yaml`):
+`ready` của trạng thái đó (`states.<tên>.ready` trong file của màn):
 
 ```swift
 VStack {

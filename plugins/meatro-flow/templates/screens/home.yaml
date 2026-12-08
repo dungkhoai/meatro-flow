@@ -1,0 +1,6 @@
+# Màn "home" (id = tên file). Code gắn screen_home vào view gốc. Cú pháp: references/screens-yaml.md
+name: Trang chủ
+group: Main
+files: []             # file code của màn, đường dẫn tính từ thư mục gốc app
+requires: [login]     # subflow cần chạy trước khi vào màn này
+actions: []           # các nút gây chuyển màn: { id, label, to }

@@ -1,6 +1,6 @@
 {
   "name": "meatro-flow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Bản đồ màn hình cho app native Android/iOS (và web) dùng Maestro: đường đi tới từng màn, chụp lại đúng màn, phiên bản ảnh, task theo màn hình cho dev và QC.",
   "author": {
     "name": "meatro-flow"

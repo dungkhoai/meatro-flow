@@ -139,6 +139,14 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
 }
 .cluster .card { flex-shrink: 0; }
+/* App web: ảnh ngang (cửa sổ trình duyệt) */
+.flow-web .card { width: 300px; height: 240px; }
+.flow-web .thumb { width: 280px; height: 160px; }
+.flow-web .cluster { height: 240px; }
+/* Ảnh web ngang: hiện trọn trang thay vì cắt theo khung dọc của điện thoại */
+.flow-web .thumb img, [data-platform="web"] .sthumb img, [data-platform="web"] .vthumb img { object-fit: contain; object-position: center top; }
+[data-platform="web"] .sthumb { width: 150px; height: 90px; }
+[data-platform="web"] .vthumb img { height: 64px; background: var(--surface-2); }
 .card.state .card-id { color: var(--state); }
 .state-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--state); margin-right: 6px; vertical-align: 1px; }
 .orphan-tag { color: var(--warn); font-family: system-ui, sans-serif; }

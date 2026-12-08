@@ -1,0 +1,13 @@
+{
+  "method": "GET",
+  "path": "/products",
+  "status": 200,
+  "body": [
+    { "id": 1, "name": "Áo thun basic", "price": 149000, "stock": 24 },
+    { "id": 2, "name": "Quần jean slim", "price": 349000, "stock": 12 },
+    { "id": 3, "name": "Giày sneaker", "price": 899000, "stock": 5 },
+    { "id": 4, "name": "Mũ lưỡi trai", "price": 99000, "stock": 40 },
+    { "id": 5, "name": "Túi tote", "price": 199000, "stock": 18 },
+    { "id": 6, "name": "Tất cổ cao", "price": 49000, "stock": 60 }
+  ]
+}

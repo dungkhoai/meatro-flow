@@ -1,0 +1,10 @@
+# Màn "home" (id = tên file). Code gắn screen_home vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Trang chủ
+group: Mua hàng
+files: [src/app.js]
+requires: [login]
+actions:
+  - {id: card_products, label: Mua ngay, to: products}
+  - {id: tab_cart, label: Giỏ hàng, to: cart}
+  - {id: tab_orders, label: Đơn hàng, to: orders}

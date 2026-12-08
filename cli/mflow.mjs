@@ -9,21 +9,30 @@ import { addProject, configDir, listProjects, removeProject } from './lib/regist
 import { buildFlow, findPath, pathToText } from './lib/path.mjs';
 import { validate } from './lib/validate.mjs';
 import { capture, detectDevices, openScreen } from './lib/maestro.mjs';
+import { listMocks, mockHost, startMockServer } from './lib/mock.mjs';
+import { describeScreen, screenToText, splitScreens } from './lib/screens.mjs';
 import { buildGraph, changedScreens, staleScreens } from './lib/graph.mjs';
 import { serve } from './lib/serve.mjs';
 import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
 import { nextTask, resolveTask, taskContext, taskToMarkdown } from './lib/task.mjs';
 
 
-const HELP = `mflow: bản đồ màn hình cho app native (Android/iOS) dùng Maestro
+const HELP = `mflow: bản đồ màn hình cho app Android, iOS và web, dùng Maestro
 
 Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
 
   init --platform android|ios --app-id <id> [--name <tên>] [--no-skill]
+  init --platform web --url <http://localhost:5173> [--name <tên>]
                                Tạo .mflow/ và cài Claude Code skill vào .claude/skills/
-  validate [--code]            Kiểm tra screens.yaml; --code đối chiếu id trong source code
+  validate [--code]            Kiểm tra bản đồ màn hình; --code đối chiếu id trong source code
+  show <màn>                   Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task
+  split [--by-group]           Tách khối screens: trong screens.yaml thành .mflow/screens/<id>.yaml
   path <màn>  [--yaml]         In đường đi tới màn hình (dạng chữ hoặc flow Maestro)
   open <màn>  [--device <id>]  Chạy app tới màn hình đó rồi dừng để thao tác tay
+              [--record <bộ>]  (có app.mock) ghi API thật đi qua vào .mflow/mocks/<bộ>/
+  mock                         Các bộ mock API, API trong mỗi bộ và subflow dùng nó
+  mock serve [--port N]        Chạy server mock để thử tay (app gọi <địa chỉ>/_mflow/<bộ>/...)
+  mock record <bộ> [--target <API thật>]   Server ghi: app gọi qua nó, response lưu vào bộ
   capture <màn...> | --stale | --changed [--base <ref>] | --all   [--label "<tên lượt>"] [--build]
                                Chạy tới từng màn, chụp ảnh, so với phiên bản trước. Mỗi lần là một lượt (run).
                                --stale: chỉ màn cần chụp lại (sửa code sau lần chụp, chưa có ảnh, lượt trước lỗi,
@@ -31,6 +40,7 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
                                Màn dọc đường được chụp chung một flow; cả lượt chỉ gọi Maestro một lần mỗi máy.
                                [--device <id>] [--devices auto|id1,id2] chia flow cho nhiều máy chạy song song
                                [--workers N] app web: N trình duyệt headless song song (mặc định 4)
+                               [--verbose] in cả log Maestro/build (mặc định chỉ in kết quả từng màn và dòng lỗi)
   runs [<R-id>]                Danh sách lượt chạy, hoặc chi tiết một lượt (màn nào đổi/lỗi)
   versions <màn>               Các phiên bản ảnh của màn (v1, v2, ...) và lượt chạy tạo ra
   diff <màn> [<vA>] [<vB>]     So 2 phiên bản (mặc định: bản trước với bản hiện tại),
@@ -57,6 +67,9 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
                                Danh sách project mà viewer cho chọn (lưu ở ~/.config/meatro-flow/projects.json)
 `;
 
+// Dòng log Maestro/build vẫn in khi không có --verbose.
+const NOISY_KEEP = /fail|error|exception|✗|not found|timed? ?out/i;
+
 async function main(argv) {
   const { values: o, positionals } = parseArgs({
     args: argv,
@@ -65,6 +78,7 @@ async function main(argv) {
       dir: { type: 'string' },
       platform: { type: 'string' },
       'app-id': { type: 'string' },
+      url: { type: 'string' },
       name: { type: 'string' },
       'no-skill': { type: 'boolean' },
       code: { type: 'boolean' },
@@ -90,6 +104,10 @@ async function main(argv) {
       watch: { type: 'boolean' },
       host: { type: 'string' },
       json: { type: 'boolean' },
+      verbose: { type: 'boolean', short: 'v' },
+      'by-group': { type: 'boolean' },
+      record: { type: 'string' },
+      target: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -119,7 +137,22 @@ async function main(argv) {
       return out({ screen: id, text: pathToText(p, found), start: found.start, hops: found.hops.map((h) => ({ from: h.from, action: h.action.id, label: h.action.label, to: h.to })) }, () => pathToText(p, found));
     }
 
-    case 'open': return openScreen(project(), need(args[0], 'Cần tên màn hình: mflow open <màn>'), { device: o.device });
+    case 'open': return openScreen(project(), need(args[0], 'Cần tên màn hình: mflow open <màn>'), { device: o.device, record: o.record, target: o.target });
+
+    case 'mock': return mockCmd(project(), args, o);
+
+    case 'show': {
+      const d = describeScreen(project(), need(args[0], 'Cần tên màn hình: mflow show <màn>'));
+      return out(d, () => screenToText(d));
+    }
+
+    case 'split': {
+      const p = project();
+      const files = splitScreens(p, { byGroup: o['by-group'] });
+      if (!files.length) return console.log('screens.yaml không còn khối screens:, không có gì để tách.');
+      console.log(`✓ Tách ${files.length} màn ra ${path.relative(p.root, p.screensDir)}/ (screens.yaml giữ app và subflows).`);
+      return;
+    }
 
     case 'capture': {
       const p = project();
@@ -145,7 +178,12 @@ async function main(argv) {
       process.once('SIGINT', () => { print('\nĐang hủy…'); ctl.abort(); });
       const run = await capture(p, ids, {
         label: o.label, trigger, build: o.build, devices: devices?.length ? devices : null, workers: o.workers ? Number(o.workers) : undefined,
-        signal: ctl.signal, onLog: (line, lane) => print(lane && (devices?.length > 1 || p.app.platform === 'web' || lane === 'build') ? `[${lane}] ${line}` : line),
+        // Mặc định chỉ in kết quả từng màn; log Maestro/build chỉ in dòng báo lỗi (--verbose để xem hết).
+        // Log đầy đủ của màn lỗi vẫn nằm trong .mflow/runs/<lượt>/.
+        signal: ctl.signal, onLog: (line, lane, src) => {
+          if ((src === 'maestro' || src === 'shell') && !o.verbose && !NOISY_KEEP.test(line)) return;
+          print(lane && (devices?.length > 1 || p.app.platform === 'web' || lane === 'build') ? `[${lane}] ${line}` : line);
+        },
       });
       const failed = run.results.filter((r) => r.status === 'failed');
       if (failed.length) process.exitCode = 1;
@@ -292,7 +330,7 @@ async function main(argv) {
 
 function printIssues(issues) {
   if (!issues.length) return console.log('✓ Không có lỗi.');
-  for (const i of issues) console.log(`${i.level === 'error' ? '✗ lỗi ' : '! cảnh báo'} ${i.screen ? `[${i.screen}] ` : ''}${i.message}`);
+  for (const i of issues) console.log(`${i.level === 'error' ? '✗ lỗi ' : '! cảnh báo'} ${i.screen ? `[${i.screen}] ` : ''}${i.message}${i.file && !i.file.endsWith('screens.yaml') ? `  (${i.file})` : ''}`);
   const e = issues.filter((i) => i.level === 'error').length;
   console.log(`\n${e} lỗi, ${issues.length - e} cảnh báo.`);
 }
@@ -301,13 +339,21 @@ function init(o) {
   const root = path.resolve(o.dir ?? process.cwd());
   const mflowDir = path.join(root, '.mflow');
   const platform = o.platform ?? 'android';
-  if (!['android', 'ios'].includes(platform)) throw new Error('--platform phải là android hoặc ios.');
+  if (!['android', 'ios', 'web'].includes(platform)) throw new Error('--platform phải là android, ios hoặc web.');
+  const web = platform === 'web';
+  if (web && !o.url) throw new Error('App web cần --url (trang mở đầu tiên, vd http://localhost:5173).');
   const appId = o['app-id'] ?? 'com.example.app';
-  const fill = (s) => s.replaceAll('__APP_ID__', appId).replaceAll('__PLATFORM__', platform).replaceAll('__APP_NAME__', o.name ?? path.basename(root));
+  // Web: flow Maestro dùng `url:` thay cho `appId:`.
+  const fill = (s) => (web
+    ? s.replace(/^( *)id: __APP_ID__.*$/m, `$1url: ${o.url}   # trang mở đầu tiên (dev server hoặc staging)\n$1# screenSize: 1280x800   # cỡ trình duyệt khi chụp (mặc định 1024x768)`)
+      .replace(/^appId: __APP_ID__$/m, `url: ${o.url}`)
+    : s)
+    .replaceAll('__APP_ID__', appId).replaceAll('__PLATFORM__', platform).replaceAll('__APP_NAME__', o.name ?? path.basename(root));
 
   const tpl = TEMPLATES_DIR;
   const files = [
     ['screens.yaml', 'screens.yaml'],
+    ['screens/home.yaml', 'screens/home.yaml'],
     ['notes.yaml', 'notes.yaml'],
     ['subflows/login.yaml', 'subflows/login.yaml'],
     ['gitignore', '.gitignore'],
@@ -329,9 +375,49 @@ function init(o) {
   }
   try { addProject(root); } catch { /* không ghi được cấu hình thì thôi */ }
   console.log(`\nTiếp theo:
-  1. Thêm SDK: ${platform === 'android' ? `copy ${path.join(SDK_DIR, 'android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt')} vào app` : `thêm Swift package ${path.join(SDK_DIR, 'ios')}`}.
-  2. Gắn mflowScreen("home") vào màn gốc, khai báo màn hình trong .mflow/screens.yaml.
+  1. Thêm SDK: ${{
+    android: `copy ${path.join(SDK_DIR, 'android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt')} vào app`,
+    ios: `thêm Swift package ${path.join(SDK_DIR, 'ios')}`,
+    web: `copy ${path.join(SDK_DIR, 'web/meatroflow.js')} (và meatroflow.d.ts nếu dùng TypeScript) vào src/`,
+  }[platform]}.
+  2. Gắn mflowScreen("home") vào màn gốc, khai báo mỗi màn một file .mflow/screens/<id>.yaml.
   3. mflow validate --code, rồi mflow capture home.`);
+}
+
+async function mockCmd(p, args, o) {
+  const [sub = 'list', set] = args;
+  if (sub === 'list') {
+    const sets = listMocks(p);
+    if (o.json) return console.log(JSON.stringify({ config: p.app.mock, sets }, null, 2));
+    if (!p.app.mock) console.log('! Chưa bật app.mock trong screens.yaml: lúc chụp app vẫn gọi API thật.');
+    if (!sets.length) return console.log('Chưa có bộ mock nào. Tạo .mflow/mocks/base/*.json (xem mflow help) hoặc mflow mock record base.');
+    for (const s of sets) {
+      const tag = s.set === p.app.mock?.base ? ' (bộ nền, luôn dùng)' : s.usedBy.length ? ` (subflow ${s.usedBy.join(', ')})` : ' (chưa subflow nào dùng)';
+      console.log(`${s.set}${tag}`);
+      for (const r of s.routes) console.log(`  ${r.method.padEnd(6)} ${r.path}${r.query ? `?${new URLSearchParams(r.query)}` : ''} → ${r.status}   ${r.file}`);
+    }
+    return;
+  }
+  if (sub !== 'serve' && sub !== 'record') throw new Error('Dùng: mflow mock [list] | mock serve | mock record <bộ>');
+  const m = p.app.mock ?? { port: 4010, base: 'base', arg: 'api' };
+  if (sub === 'record' && !set) throw new Error('Cần tên bộ: mflow mock record <bộ>');
+  const target = o.target ?? m.target;
+  if (sub === 'record' && !target) throw new Error('Cần địa chỉ API thật: app.mock.target trong screens.yaml hoặc --target <url>.');
+  const server = await startMockServer(p, { port: o.port ? Number(o.port) : m.port, target, passthrough: m.passthrough, log: (l) => console.log(l) });
+  const devs = o.device ? [o.device] : p.app.platform === 'android' ? detectDevices('android') : [];
+  const { host, cleanup } = mockHost(p, server.port, devs.length ? devs : [null]);
+  const key = sub === 'record' ? `rec~${set}` : m.base;
+  console.log(sub === 'record'
+    ? `● Ghi vào .mflow/mocks/${set}/ — chuyển tiếp tới ${target}`
+    : `Server mock đang chạy (bộ đọc lại mỗi request, sửa file là có tác dụng ngay).`);
+  console.log(`  Cho app dùng địa chỉ API: ${server.url(host, key)}`);
+  console.log(`  (launch argument "${m.arg}"${p.app.platform === 'web' ? `, hoặc mở ${p.app.url ?? 'trang'}?mflow=1&${m.arg}=${encodeURIComponent(server.url(host, key))}` : ''})`);
+  if (sub === 'serve') console.log(`  Gộp bộ: ${server.url(host, m.base)}+<bộ khác>`);
+  console.log('Ctrl+C để dừng.');
+  await new Promise((resolve) => process.once('SIGINT', resolve));
+  await server.close();
+  cleanup();
+  if (sub === 'record') console.log(`\nĐã ghi ${server.recorded.length} API vào .mflow/mocks/${set}/.`);
 }
 
 main(process.argv.slice(2)).catch((e) => {

@@ -1,0 +1,26 @@
+# Ví dụ: app bán hàng web (JS thuần, SDK sdk/web). Chạy app: node examples/web-shop/serve.mjs
+# Chụp: mflow capture --all --dir examples/web-shop   (Maestro web, trình duyệt headless, không cần thiết bị)
+app:
+  name: Shop web
+  platform: web
+  url: http://localhost:5180/
+  screenSize: 1280x800 # cỡ trình duyệt khi chụp
+  root: home
+  clearState: true
+  # API lúc chụp lấy từ .mflow/mocks (dữ liệu cố định → ảnh không đổi vì tồn kho/trạng thái đơn).
+  # App đọc địa chỉ qua apiBase('/api') của SDK. target: API thật, để `mflow mock record`.
+  mock:
+    target: http://localhost:5180/api
+
+subflows:
+  login:
+    seed: true # SDK web: app tự đăng nhập tài khoản test khi mở với ?mflow=1&mflow_seed=login
+    description: Đăng nhập tài khoản test
+  cart_has_item:
+    seed: true
+    description: Giỏ có 2 sản phẩm
+  orders_empty:
+    mock: true # bộ mock .mflow/mocks/orders_empty: GET /orders trả []
+    description: Tài khoản chưa có đơn hàng
+
+# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó).

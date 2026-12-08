@@ -52,7 +52,7 @@ function summary(p) {
     const open = project.notes.filter((n) => ['open', 'in_progress'].includes(n.status)).length;
     const review = project.notes.filter((n) => n.status === 'review').length;
     return {
-      ...p, name: project.app.name, platform: project.app.platform, appId: project.app.id,
+      ...p, name: project.app.name, platform: project.app.platform, appId: project.app.id ?? project.app.url,
       screens: Object.keys(project.screens).length, open, review,
       lastRun: run ? { id: run.id, label: run.label, startedAt: run.startedAt, counts: run.counts } : null,
     };

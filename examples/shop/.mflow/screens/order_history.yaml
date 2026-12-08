@@ -1,0 +1,18 @@
+# Màn "order_history" (id = tên file). Code gắn screen_order_history vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Lịch sử đơn hàng
+group: Tài khoản
+files: [app/src/main/java/com/example/shop/orders/OrderHistoryScreen.kt]
+requires: [login]
+ready: cell_order # danh sách đơn tải từ API: chờ có ô đầu tiên mới chụp
+states:
+  empty:
+    name: Chưa có đơn
+    requires: [orders_empty]
+    ready: txt_orders_empty
+actions:
+  - id: cell_order
+    label: Đơn hàng
+    to: order_detail
+    steps:
+      - tapOn: {id: cell_order, index: 0}

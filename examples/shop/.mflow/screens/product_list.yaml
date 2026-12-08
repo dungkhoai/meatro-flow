@@ -1,0 +1,20 @@
+# Màn "product_list" (id = tên file). Code gắn screen_product_list vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Danh sách sản phẩm
+group: Mua hàng
+files: [app/src/main/java/com/example/shop/catalog/ProductListScreen.kt]
+requires: [login]
+actions:
+  - id: cell_product
+    label: Sản phẩm
+    to: product_detail
+    steps:
+      - tapOn: {id: cell_product, index: 0}
+states:
+  search_empty:
+    # trạng thái do thao tác trên màn: tìm từ khóa không có kết quả
+    name: Tìm không thấy
+    steps:
+      - tapOn: {id: input_search}
+      - inputText: zzzz
+    ready: txt_no_result

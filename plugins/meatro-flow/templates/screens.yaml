@@ -3,7 +3,7 @@
 app:
   id: __APP_ID__          # applicationId (Android) hoặc bundle id (iOS)
   name: __APP_NAME__
-  platform: __PLATFORM__  # android | ios
+  platform: __PLATFORM__  # android | ios | web
   root: home              # màn hình hiện ra đầu tiên khi mở app (sau splash)
   clearState: true        # xóa dữ liệu app trước mỗi lần chạy để ảnh ổn định
 
@@ -13,10 +13,5 @@ subflows:
     file: subflows/login.yaml
     description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
 
-screens:
-  home:
-    name: Trang chủ
-    group: Main
-    files: []             # file code của màn, đường dẫn tính từ thư mục gốc app
-    requires: [login]     # subflow cần chạy trước khi vào màn này
-    actions: []           # các nút gây chuyển màn: { id, label, to }
+# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó), vd screens/home.yaml.
+# Thư mục con được (screens/account/login.yaml): tên thư mục là group mặc định.

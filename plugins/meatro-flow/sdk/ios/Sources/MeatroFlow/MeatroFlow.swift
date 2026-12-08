@@ -64,6 +64,18 @@ public enum MeatroFlow {
         names.forEach(run)
         return names
     }
+    public static let apiArgument = "api"
+
+    /// Địa chỉ API: lúc mflow chụp (app.mock trong screens.yaml) là server mock http://localhost:<port>/_mflow/<bộ>,
+    /// bình thường là `fallback`. Dùng ở nơi tạo client API:
+    ///
+    ///     let base = URL(string: MeatroFlow.apiBase("https://api.example.com/"))!
+    ///
+    /// Simulator gọi được localhost; bản debug cần NSAllowsLocalNetworking trong ATS (Info.plist).
+    public static func apiBase(_ fallback: String) -> String {
+        guard let v = arg(apiArgument), !v.isEmpty else { return fallback }
+        return fallback.hasSuffix("/") && !v.hasSuffix("/") ? v + "/" : v
+    }
 }
 
 public extension View {

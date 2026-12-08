@@ -1,0 +1,8 @@
+# Màn "product_detail" (id = tên file). Code gắn screen_product_detail vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Chi tiết sản phẩm
+group: Mua hàng
+files: [app/src/main/java/com/example/shop/catalog/ProductDetailScreen.kt]
+requires: [login]
+actions:
+  - {id: btn_add_to_cart, label: Thêm vào giỏ, to: cart}

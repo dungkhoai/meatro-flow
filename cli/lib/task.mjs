@@ -80,7 +80,7 @@ export function taskContext(project, id) {
   const note = project.notes.find((n) => n.id === id);
   if (!note) throw new Error(`Không có task ${id}.`);
   const screen = project.screens[note.screen];
-  if (!screen) throw new Error(`Task ${id} gắn với màn "${note.screen}" không còn trong screens.yaml.`);
+  if (!screen) throw new Error(`Task ${id} gắn với màn "${note.screen}" không còn trong bản đồ màn hình.`);
 
   const element = note.element ? screen.actions.find((a) => a.id === note.element) ?? { id: note.element, label: null, to: null } : null;
   const p = findPath(project, screen.id);
@@ -118,7 +118,7 @@ export function taskContext(project, id) {
   return {
     task: note,
     screen: {
-      id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires, tag: screen.tag,
+      id: screen.id, name: screen.name, group: screen.group, files: screen.files, deepLink: screen.deepLink, requires: screen.requires, tag: screen.tag, source: screen.source ?? null,
       ...(screen.parent ? { parent: screen.parent, state: screen.state, stateName: screen.stateName, description: screen.description, ready: screen.ready } : {}),
     },
     element,
@@ -159,6 +159,7 @@ export function taskToMarkdown(ctx, root) {
   L.push(`# ${t.id} · ${TYPE_VI[t.type] ?? t.type} · ${t.status}`);
   L.push('', `**Cần sửa:** ${t.text}`, '');
   L.push(`- Màn hình: ${s.name} (\`${s.id}\`, view gốc \`${s.tag ?? screenTag(s.id)}\`)`);
+  if (s.source) L.push(`- Khai báo màn (nút, trạng thái, ready): \`${s.source}\``);
   if (s.parent) {
     L.push(`- Trạng thái: "${s.stateName}" của màn \`${s.parent}\`${s.description ? `: ${s.description}` : ''}. Chỉ sửa phần giao diện của trạng thái này, không làm hỏng trạng thái khác của màn.`);
     if (s.requires?.length) L.push(`- Dữ liệu của trạng thái: ${s.requires.map((r) => `\`${r}\``).join(', ')}`);

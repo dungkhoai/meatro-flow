@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "path": "/orders",
+  "status": 200,
+  "delay": 800,
+  "body": [
+    { "id": "DH-1024", "items": 2, "total": 498000, "status": "Đang giao" },
+    { "id": "DH-1019", "items": 1, "total": 149000, "status": "Đã giao" }
+  ]
+}

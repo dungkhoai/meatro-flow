@@ -1,0 +1,26 @@
+# Màn "cart" (id = tên file). Code gắn screen_cart vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Giỏ hàng
+group: Mua hàng
+files: [src/app.js]
+requires: [login]
+deepLink: /cart
+defaultState: Giỏ trống
+ready: txt_cart_empty
+actions:
+  - {id: btn_browse, label: Xem sản phẩm, to: products}
+states:
+  has_item:
+    name: Có hàng
+    requires: [cart_has_item]
+    ready: cell_cart_item
+    actions:
+      - {id: btn_checkout, label: Thanh toán, to: checkout}
+  coupon_invalid:
+    name: Mã giảm giá sai
+    from: has_item
+    steps:
+      - tapOn: {id: input_coupon}
+      - inputText: SAIMA
+      - tapOn: {id: btn_apply_coupon}
+    ready: txt_coupon_error

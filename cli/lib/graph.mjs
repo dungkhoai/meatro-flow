@@ -26,6 +26,10 @@ export function staleScreens(project, shots = readShots(project), runs = listRun
         try { return fs.statSync(path.resolve(project.root, f)).mtimeMs > since; } catch { return false; }
       });
       if (edited.length) reasons.push(`sửa code: ${edited.map((f) => path.basename(f)).join(', ')}`);
+      // Sửa khai báo của riêng màn (steps, ready, trạng thái) trong .mflow/screens/<id>.yaml.
+      if (s.source && !s.source.endsWith('screens.yaml')) {
+        try { if (fs.statSync(path.resolve(project.root, s.source)).mtimeMs > since) reasons.push(`sửa khai báo: ${s.source}`); } catch { /* bỏ qua */ }
+      }
       const fixed = project.notes.filter((n) => n.screen === s.id && n.resolution && n.status === 'review' && new Date(n.updated ?? 0).getTime() > since);
       if (fixed.length) reasons.push(`dev báo đã sửa ${fixed.map((n) => n.id).join(', ')}`);
     }
@@ -82,6 +86,6 @@ export function changedScreens(project, base = 'HEAD') {
   }
   const changed = new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
   return Object.values(project.screens)
-    .filter((s) => s.files.some((f) => changed.has(f.replace(/^\.\//, ''))))
+    .filter((s) => s.files.some((f) => changed.has(f.replace(/^\.\//, ''))) || (s.source && !s.source.endsWith('screens.yaml') && changed.has(s.source)))
     .map((s) => s.id);
 }

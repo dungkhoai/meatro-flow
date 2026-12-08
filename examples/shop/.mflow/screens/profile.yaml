@@ -1,0 +1,9 @@
+# Màn "profile" (id = tên file). Code gắn screen_profile vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Tài khoản
+group: Tài khoản
+files: [app/src/main/java/com/example/shop/profile/ProfileScreen.kt]
+requires: [login]
+actions:
+  - {id: menu_orders, label: Đơn hàng của tôi, to: order_history}
+  - {id: menu_settings, label: Cài đặt, to: settings}

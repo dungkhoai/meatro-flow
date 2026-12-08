@@ -1,0 +1,20 @@
+# Màn "products" (id = tên file). Code gắn screen_products vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Sản phẩm
+group: Mua hàng
+files: [src/app.js]
+requires: [login]
+deepLink: /products
+actions:
+  - id: cell_product
+    label: Sản phẩm
+    to: product
+    steps:
+      - tapOn: {id: cell_product, index: 0}
+states:
+  search_empty:
+    name: Tìm không thấy
+    steps:
+      - tapOn: {id: input_search}
+      - inputText: zzzz
+    ready: txt_no_result

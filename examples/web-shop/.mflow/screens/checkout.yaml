@@ -1,0 +1,8 @@
+# Màn "checkout" (id = tên file). Code gắn screen_checkout vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Thanh toán
+group: Mua hàng
+files: [src/app.js]
+requires: [login]
+actions:
+  - {id: btn_pay, label: Đặt hàng, to: order_success}

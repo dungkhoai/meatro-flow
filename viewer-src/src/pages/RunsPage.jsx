@@ -67,7 +67,7 @@ function ResultRow({ x, run, byId, onSelect, onCompare, mutate }) {
         )}
         {x.status === 'new' && ver(x.v) && <img src={ver(x.v).url} alt={`v${x.v}`} loading="lazy" />}
         {x.status === 'failed' && f?.shot && (
-          <a href={`runs/${f.shot}`} target="_blank" rel="noreferrer" title="Màn hình lúc Maestro dừng"><img src={`runs/${f.shot}`} alt="Lúc lỗi" loading="lazy" /></a>
+          <a href={`runs/${f.shot}`} target="_blank" rel="noreferrer" title="Màn hình lúc Maestro dừng"><img src={`runs/${f.shot}`} alt="Lúc lỗi" loading="lazy" onError={(e) => { e.currentTarget.closest('a').replaceWith(Object.assign(document.createElement('span'), { className: 'muted small', textContent: 'Ảnh lúc lỗi đã được dọn (chỉ giữ 10 lượt gần nhất).' })); }} /></a>
         )}
       </div>
     </div>

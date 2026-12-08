@@ -1,0 +1,4 @@
+# Sinh tự động, không commit
+generated/
+shots/.tmp-*
+# App mẫu commit cả shots/versions/ và runs/ để viewer demo có sẵn lịch sử.

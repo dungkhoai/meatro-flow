@@ -1,0 +1,137 @@
+{
+  "id": "R-20261208-022216",
+  "label": "Web: lần chụp đầu",
+  "trigger": "capture --all",
+  "device": null,
+  "git": {
+    "commit": "d48e9f8",
+    "branch": "main",
+    "dirty": true
+  },
+  "startedAt": "2026-12-08T02:22:16.560Z",
+  "finishedAt": "2026-12-08T02:22:40.463Z",
+  "results": [
+    {
+      "screen": "cart@has_item",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 7219,
+      "flow": "order_success"
+    },
+    {
+      "screen": "checkout",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 9618,
+      "flow": "order_success"
+    },
+    {
+      "screen": "order_success",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 12020,
+      "flow": "order_success"
+    },
+    {
+      "screen": "cart@coupon_invalid",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 12821,
+      "flow": "cart@coupon_invalid"
+    },
+    {
+      "screen": "products",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 14821,
+      "flow": "products@search_empty"
+    },
+    {
+      "screen": "product",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 16420,
+      "flow": "product"
+    },
+    {
+      "screen": "login",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 17624,
+      "flow": "login"
+    },
+    {
+      "screen": "products@search_empty",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 18826,
+      "flow": "products@search_empty"
+    },
+    {
+      "screen": "cart",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 19223,
+      "flow": "cart"
+    },
+    {
+      "screen": "orders@empty",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 20826,
+      "flow": "orders@empty"
+    },
+    {
+      "screen": "home",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 21228,
+      "flow": "home"
+    },
+    {
+      "screen": "orders",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 23229,
+      "flow": "orders"
+    }
+  ],
+  "plan": {
+    "screens": 12,
+    "flows": 9,
+    "reusedSessions": 0
+  },
+  "pending": [],
+  "current": [],
+  "counts": {
+    "total": 12,
+    "failed": 0,
+    "changed": 0,
+    "new": 12,
+    "same": 0
+  }
+}

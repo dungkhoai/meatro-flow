@@ -2,6 +2,7 @@
 import path from 'node:path';
 import YAML from 'yaml';
 import { screenTag } from './project.mjs';
+import { mockSets, mockKey, MOCK_PREFIX } from './mock.mjs';
 
 /**
  * Cạnh ẩn từ một màn tới các trạng thái của nó: màn cha → trạng thái (không `from`),
@@ -23,7 +24,7 @@ export function stateEdges(project, id) {
  */
 export function findPath(project, target) {
   const { screens, app } = project;
-  if (!screens[target]) throw new Error(`Không có màn hình "${target}" trong screens.yaml.`);
+  if (!screens[target]) throw new Error(`Không có màn hình "${target}" trong bản đồ màn hình (.mflow/screens/).`);
 
   const prev = new Map();
   const queue = [];
@@ -59,6 +60,20 @@ export function screensOnPath(p) {
   return [p.start.screen, ...p.hops.map((h) => h.to)];
 }
 
+/**
+ * Web: Maestro không đưa launch argument vào trang, nên seed và app.launchArgs đi theo query của URL
+ * (?mflow=1&mflow_seed=...&api=...). SDK web đọc query lúc mở trang và giữ trong sessionStorage cho các trang sau.
+ */
+export function webUrl(base, args = {}) {
+  const u = new URL(base);
+  if (Object.keys(args).length) u.searchParams.set('mflow', '1'); // dấu để SDK biết query này do mflow thêm
+  for (const [k, v] of Object.entries(args)) u.searchParams.set(k, String(v));
+  return u.toString();
+}
+
+/** Deep link của web có thể là đường dẫn tương đối (/cart) → ghép với app.url. */
+export const resolveDeepLink = (app, link) => (app.platform === 'web' && link && !/^[a-z][a-z0-9+.-]*:/i.test(link) ? new URL(link, app.url).toString() : link);
+
 /** Subflow cần chạy: gộp `requires` của mọi màn trên đường đi, giữ thứ tự, bỏ trùng. */
 export function requiresOnPath(project, p) {
   const out = [];
@@ -68,15 +83,22 @@ export function requiresOnPath(project, p) {
   return out;
 }
 
-/** Cách chạy subflow: shell (1 lần mỗi lượt), seed (app tự nạp qua launch argument), ui (chạy file flow). */
-export const subflowKind = (sf) => (sf?.shell ? 'shell' : sf?.seed ? 'seed' : 'ui');
+/**
+ * Cách chạy subflow: shell (1 lần mỗi lượt), seed (app tự nạp qua launch argument), mock (bộ mock API,
+ * đi theo địa chỉ server mock), ui (chạy file flow).
+ */
+export const subflowKind = (sf) => (sf?.shell ? 'shell' : sf?.seed ? 'seed' : sf?.mock ? 'mock' : 'ui');
+
+/** Địa chỉ API mock cho một đường đi: <server>/_mflow/<bộ nền+bộ của các subflow mock>. */
+export const mockUrl = (project, p, base) =>
+  `${base ?? `http://localhost:${project.app.mock.port}`}${MOCK_PREFIX}${mockKey(mockSets(project, requiresOnPath(project, p)))}`;
 
 /**
  * Khóa phiên: các flow chỉ cần cùng một nhóm subflow `keep` (vd. login) dùng chung phiên trên một máy:
  * flow đầu chạy login, flow sau mở lại app không clearState và bỏ qua login. null = luôn clearState.
  */
 export function sessionKey(project, p) {
-  const reqs = requiresOnPath(project, p).filter((r) => subflowKind(project.subflows[r]) !== 'shell');
+  const reqs = requiresOnPath(project, p).filter((r) => !['shell', 'mock'].includes(subflowKind(project.subflows[r])));
   if (!reqs.length || !reqs.every((r) => subflowKind(project.subflows[r]) === 'ui' && project.subflows[r].keep)) return null;
   return reqs.slice().sort().join(',');
 }
@@ -119,8 +141,9 @@ export function pathToText(project, p) {
  * - screenshot: đường dẫn ảnh (không đuôi .png) chụp ở màn cuối, hoặc null.
  * - shots: { <màn>: đường dẫn } chụp thêm ở các màn dọc đường (gộp nhiều màn vào một flow).
  * - continueSession: flow trước trên cùng máy đã chạy các subflow `keep` này → không clearState, bỏ qua chúng.
+ * - mockBase: địa chỉ server mock app gọi được (http://localhost:4010); có app.mock thì app nhận API qua launch argument.
  */
-export function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false } = {}) {
+export function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false, mockBase = null } = {}) {
   const { screens, app, subflows } = project;
   const web = app.platform === 'web';
   if (!web && !app.id) throw new Error('Thiếu app.id trong screens.yaml.');
@@ -136,12 +159,16 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
   const seeds = reqs.filter((r) => subflowKind(subflows[r]) === 'seed').map((r) => subflows[r].seed);
   const launch = {};
   if (app.clearState && !continueSession) launch.clearState = true;
-  const args = { ...(app.launchArgs ?? {}), ...(seeds.length ? { mflow_seed: seeds.join(',') } : {}) };
-  if (Object.keys(args).length) launch.arguments = args;
+  const args = {
+    ...(app.launchArgs ?? {}),
+    ...(seeds.length ? { mflow_seed: seeds.join(',') } : {}),
+    ...(app.mock ? { [app.mock.arg]: mockUrl(project, p, mockBase) } : {}),
+  };
+  if (Object.keys(args).length && !web) launch.arguments = args;
   steps.push(Object.keys(launch).length ? { launchApp: launch } : 'launchApp');
   for (const sub of reqs) {
     const sf = subflows[sub];
-    if (subflowKind(sf) !== 'ui' || (continueSession && sf.keep)) continue; // shell chạy ngoài, seed qua launch argument
+    if (subflowKind(sf) !== 'ui' || (continueSession && sf.keep)) continue; // shell chạy ngoài, seed/mock qua launch argument
     if (!sf.file) throw new Error(`subflows.${sub} cần file, seed hoặc shell.`);
     steps.push({ runFlow: path.resolve(project.mflowDir, sf.file) });
   }
@@ -155,7 +182,7 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
     const sameView = via?.state && !via.steps?.length;
     return [...(sameView ? [] : [wait(s.tag ?? screenTag(id))]), ...(s.ready && !skipReady ? [wait(s.ready)] : [])];
   };
-  if (p.start.kind === 'deeplink') steps.push({ openLink: screens[p.start.screen].deepLink });
+  if (p.start.kind === 'deeplink') steps.push({ openLink: resolveDeepLink(app, screens[p.start.screen].deepLink) });
   steps.push(...arrive(p.start.screen, p.hops[0]), ...snap(p.start.screen));
   p.hops.forEach((h, i) => {
     if (h.action.steps) steps.push(...h.action.steps);
@@ -163,9 +190,9 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
     steps.push(...arrive(h.to, p.hops[i + 1], h.action), ...snap(h.to));
   });
 
-  const head = [web ? `url: ${app.url}` : `appId: ${app.id}`, ...(name ? [`name: ${name}`] : [])].join('\n');
+  const head = [web ? `url: ${webUrl(app.url, args)}` : `appId: ${app.id}`, ...(name ? [`name: ${name}`] : [])].join('\n');
   return (
-    `# Sinh tự động bởi mflow cho màn "${target}". Không sửa tay: sửa .mflow/screens.yaml rồi chạy lại.\n` +
+    `# Sinh tự động bởi mflow cho màn "${target}". Không sửa tay: sửa khai báo màn trong .mflow/screens/ rồi chạy lại.\n` +
     `${head}\n---\n` +
     YAML.stringify(steps)
   );
@@ -184,7 +211,7 @@ export function planFlows(project, ids) {
     try {
       const p = findPath(project, id);
       if (p) paths[id] = p;
-      else skipped.push({ screen: id, error: `Màn "${id}" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.` });
+      else skipped.push({ screen: id, error: `Màn "${id}" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong khai báo màn.` });
     } catch (e) {
       skipped.push({ screen: id, error: e.message });
     }

@@ -1,0 +1,6 @@
+{
+  "method": "POST",
+  "path": "/orders",
+  "status": 201,
+  "body": { "id": "DH-1025", "items": 2, "total": 498000 }
+}

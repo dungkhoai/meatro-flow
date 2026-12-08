@@ -1,0 +1,276 @@
+{
+  "cart@has_item": {
+    "file": "cart@has_item.png",
+    "hash": "87f851e492f6d59ab3de1a2abfdd586c12e56d03",
+    "capturedAt": "2026-12-08T02:22:23.787Z",
+    "checkedAt": "2026-12-08T02:51:04.142Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "87f851e492f6d59ab3de1a2abfdd586c12e56d03",
+        "file": "versions/cart@has_item/cart@has_item_20261208-022223_v001.png",
+        "capturedAt": "2026-12-08T02:22:23.787Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "checkout": {
+    "file": "checkout.png",
+    "hash": "4c2d433c5c4cf155843a5cd390a08d7abd1a8449",
+    "capturedAt": "2026-12-08T02:22:26.186Z",
+    "checkedAt": "2026-12-08T02:51:06.546Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "4c2d433c5c4cf155843a5cd390a08d7abd1a8449",
+        "file": "versions/checkout/checkout_20261208-022226_v001.png",
+        "capturedAt": "2026-12-08T02:22:26.186Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "order_success": {
+    "file": "order_success.png",
+    "hash": "ad5003e9236c54230e9e64dd330b8aad3ac10296",
+    "capturedAt": "2026-12-08T02:22:28.588Z",
+    "checkedAt": "2026-12-08T02:51:08.948Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "ad5003e9236c54230e9e64dd330b8aad3ac10296",
+        "file": "versions/order_success/order_success_20261208-022228_v001.png",
+        "capturedAt": "2026-12-08T02:22:28.588Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "cart@coupon_invalid": {
+    "file": "cart@coupon_invalid.png",
+    "hash": "afe681a2498276765bc6727e4bf0fd6e8c61bd5f",
+    "capturedAt": "2026-12-08T02:22:29.389Z",
+    "checkedAt": "2026-12-08T02:51:09.748Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "afe681a2498276765bc6727e4bf0fd6e8c61bd5f",
+        "file": "versions/cart@coupon_invalid/cart@coupon_invalid_20261208-022229_v001.png",
+        "capturedAt": "2026-12-08T02:22:29.389Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "products": {
+    "file": "products.png",
+    "hash": "71fdc2a1edb5a24d9fd34925a45719eda607c528",
+    "capturedAt": "2026-12-08T02:22:31.389Z",
+    "checkedAt": "2026-12-08T02:51:03.745Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "71fdc2a1edb5a24d9fd34925a45719eda607c528",
+        "file": "versions/products/products_20261208-022231_v001.png",
+        "capturedAt": "2026-12-08T02:22:31.389Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "product": {
+    "file": "product.png",
+    "hash": "741a72536937d22ae5f3d65a0fcd4442e63833af",
+    "capturedAt": "2026-12-08T02:39:09.287Z",
+    "checkedAt": "2026-12-08T02:51:06.147Z",
+    "changed": false,
+    "v": 2,
+    "run": "R-20261208-023857",
+    "versions": [
+      {
+        "v": 2,
+        "hash": "741a72536937d22ae5f3d65a0fcd4442e63833af",
+        "file": "versions/product/product_20261208-023909_v002.png",
+        "capturedAt": "2026-12-08T02:39:09.287Z",
+        "run": "R-20261208-023857",
+        "commit": "d48e9f8",
+        "diff": {
+          "ratio": 0.01271,
+          "box": {
+            "x": 0.61563,
+            "y": 0.33667,
+            "w": 0.23438,
+            "h": 0.22667
+          }
+        }
+      },
+      {
+        "v": 1,
+        "hash": "16e2f89e563a9d701390d30cdd891ebd371264e7",
+        "file": "versions/product/product_20261208-022232_v001.png",
+        "capturedAt": "2026-12-08T02:22:32.989Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "login": {
+    "file": "login.png",
+    "hash": "710db9b36285053f90136d1416b9a167e8183a66",
+    "capturedAt": "2026-12-08T02:22:34.190Z",
+    "checkedAt": "2026-12-08T02:51:12.952Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "710db9b36285053f90136d1416b9a167e8183a66",
+        "file": "versions/login/login_20261208-022234_v001.png",
+        "capturedAt": "2026-12-08T02:22:34.190Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "products@search_empty": {
+    "file": "products@search_empty.png",
+    "hash": "606b108cfbbc6b615ea0e5cd2a592cd2db11bcd8",
+    "capturedAt": "2026-12-08T02:22:35.393Z",
+    "checkedAt": "2026-12-08T02:51:10.149Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "606b108cfbbc6b615ea0e5cd2a592cd2db11bcd8",
+        "file": "versions/products@search_empty/products@search_empty_20261208-022235_v001.png",
+        "capturedAt": "2026-12-08T02:22:35.393Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "cart": {
+    "file": "cart.png",
+    "hash": "c2b44433f3a7c7c7561e184e7abd058890f81470",
+    "capturedAt": "2026-12-08T02:22:35.790Z",
+    "checkedAt": "2026-12-08T02:51:12.151Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "c2b44433f3a7c7c7561e184e7abd058890f81470",
+        "file": "versions/cart/cart_20261208-022235_v001.png",
+        "capturedAt": "2026-12-08T02:22:35.790Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "orders@empty": {
+    "file": "orders@empty.png",
+    "hash": "2b316ddc733aaed78f2f7716531ddb60b9bb300d",
+    "capturedAt": "2026-12-08T02:22:37.394Z",
+    "checkedAt": "2026-12-08T02:51:04.548Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "2b316ddc733aaed78f2f7716531ddb60b9bb300d",
+        "file": "versions/orders@empty/orders@empty_20261208-022237_v001.png",
+        "capturedAt": "2026-12-08T02:22:37.394Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "home": {
+    "file": "home.png",
+    "hash": "c9fc02e15c01d8166fcd897a5620392e9d20d80b",
+    "capturedAt": "2026-12-08T02:22:37.795Z",
+    "checkedAt": "2026-12-08T02:51:07.347Z",
+    "changed": false,
+    "v": 1,
+    "run": "R-20261208-022216",
+    "versions": [
+      {
+        "v": 1,
+        "hash": "c9fc02e15c01d8166fcd897a5620392e9d20d80b",
+        "file": "versions/home/home_20261208-022237_v001.png",
+        "capturedAt": "2026-12-08T02:22:37.795Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  },
+  "orders": {
+    "file": "orders.png",
+    "hash": "b50c362e4633afaf8e02c08aa0a94748c857b496",
+    "capturedAt": "2026-12-08T02:39:14.090Z",
+    "checkedAt": "2026-12-08T02:51:08.949Z",
+    "changed": false,
+    "v": 2,
+    "run": "R-20261208-023857",
+    "versions": [
+      {
+        "v": 2,
+        "hash": "b50c362e4633afaf8e02c08aa0a94748c857b496",
+        "file": "versions/orders/orders_20261208-023914_v002.png",
+        "capturedAt": "2026-12-08T02:39:14.090Z",
+        "run": "R-20261208-023857",
+        "commit": "d48e9f8",
+        "diff": {
+          "ratio": 0.00164,
+          "box": {
+            "x": 0.17656,
+            "y": 0.33833,
+            "w": 0.12969,
+            "h": 0.145
+          }
+        }
+      },
+      {
+        "v": 1,
+        "hash": "b53f7ed5e4ff41403ac5b41f3e0f33969bcf7d71",
+        "file": "versions/orders/orders_20261208-022239_v001.png",
+        "capturedAt": "2026-12-08T02:22:39.797Z",
+        "run": "R-20261208-022216",
+        "commit": "d48e9f8",
+        "diff": null
+      }
+    ]
+  }
+}

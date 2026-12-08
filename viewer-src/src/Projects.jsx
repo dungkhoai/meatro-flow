@@ -7,6 +7,7 @@ import { api, fmtTime, runName } from './util.js';
 export const currentProjectId = () => /^\/p\/([^/]+)\//.exec(location.pathname)?.[1] ?? null;
 export const projectUrl = (id) => `/p/${encodeURIComponent(id)}/`;
 const PLATFORM = { android: 'Android', ios: 'iOS', web: 'Web' };
+const hostOf = (url) => { try { return new URL(url).host; } catch { return url ?? ''; } };
 
 function useProjects() {
   const [data, setData] = useState(null);
@@ -138,7 +139,7 @@ export function ProjectSwitcher({ app }) {
       <button type="button" className="switch-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} title="Đổi project">
         <span className="switch-name">
           <strong>{app.name}</strong>
-          <span className="muted small">{PLATFORM[app.platform] ?? app.platform} · {app.id}</span>
+          <span className="muted small">{PLATFORM[app.platform] ?? app.platform} · {app.id ?? hostOf(app.url)}</span>
         </span>
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>

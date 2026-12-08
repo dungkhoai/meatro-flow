@@ -50,6 +50,28 @@ object MeatroFlow {
      * Seed nên chạy đồng bộ (hoặc chặn tới khi xong) để màn đầu tiên đã thấy dữ liệu. Trả về các seed đã chạy.
      */
     fun seed(intent: Intent?, run: (String) -> Unit): List<String> = seeds(intent).onEach(run)
+
+    const val API_ARG = "api"
+    @Volatile private var api: String? = null
+
+    /**
+     * Địa chỉ API: lúc mflow chụp (app.mock trong screens.yaml) là server mock, bình thường là [fallback].
+     * Gọi đầu Activity.onCreate của bản debug, trước khi tạo Retrofit/OkHttp; nơi tạo client sau đó gọi apiBase(fallback):
+     *
+     *   MeatroFlow.apiBase(intent, BuildConfig.API_URL)          // MainActivity.onCreate
+     *   Retrofit.Builder().baseUrl(MeatroFlow.apiBase(BuildConfig.API_URL))
+     *
+     * Server mock dùng http://localhost (mflow tự adb reverse): bản debug cần cho phép cleartext tới localhost/10.0.2.2.
+     */
+    fun apiBase(intent: Intent?, fallback: String): String {
+        arg(intent, API_ARG)?.let { api = it }
+        return apiBase(fallback)
+    }
+
+    fun apiBase(fallback: String): String {
+        val v = api ?: return fallback
+        return if (fallback.endsWith("/") && !v.endsWith("/")) "$v/" else v
+    }
 }
 
 /**

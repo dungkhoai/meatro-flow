@@ -1,0 +1,8 @@
+# Màn "login" (id = tên file). Code gắn screen_login vào view gốc. Cú pháp: references/screens-yaml.md
+
+name: Đăng nhập
+group: Tài khoản
+files: [src/app.js]
+deepLink: /login
+actions:
+  - {id: btn_login, label: Đăng nhập, to: home}

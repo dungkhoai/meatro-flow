@@ -420,6 +420,210 @@ test('trạng thái của màn: dữ liệu (seed), thao tác (steps), nối ti�
   }
 });
 
+test('app web: seed/launchArgs qua query URL, deep link tương đối, không bỏ vùng thanh trạng thái, init --platform web', async () => {
+  const fs = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const { ignoreRegions } = await import('../cli/lib/versions.mjs');
+  const { detectDevices } = await import('../cli/lib/maestro.mjs');
+  const p = loadProject(root);
+  Object.assign(p.app, { platform: 'web', url: 'http://localhost:5173/', launchArgs: { api: 'http://localhost:4010' }, screenSize: '1280x800' });
+  p.screens.forgot_password.deepLink = '/forgot-password';
+  const yaml = buildFlow(p, findPath(p, 'cart@has_item'));
+  assert.match(yaml, /^url: http:\/\/localhost:5173\/\?mflow=1&api=http%3A%2F%2Flocalhost%3A4010&mflow_seed=cart_has_item$/m);
+  assert.doesNotMatch(yaml, /arguments:/);
+  assert.match(buildFlow(p, findPath(p, 'forgot_password')), /openLink: http:\/\/localhost:5173\/forgot-password/);
+  assert.deepEqual(ignoreRegions(p, 'home'), []);
+  assert.deepEqual(detectDevices('web'), []);
+  const msgs = validate(p).map((i) => i.message).join('\n');
+  assert.doesNotMatch(msgs, /không giống một URL|app\.url|seed qua/);
+
+  // App web mẫu: khai báo khớp code (SDK web, mflowScreen('...') nháy đơn).
+  const ws = loadProject(path.resolve(root, '../web-shop'));
+  assert.deepEqual(validate(ws, { code: true }), []);
+  assert.match(buildFlow(ws, findPath(ws, 'cart@has_item')), /^url: http:\/\/localhost:5180\/\?mflow=1&mflow_seed=login%2Ccart_has_item&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase$/m);
+
+  // validate --code nhận mflowScreen('id') nháy đơn (JS/TS).
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-web-'));
+  try {
+    const cli = path.resolve(root, '../../cli/mflow.mjs');
+    execFileSync('node', [cli, 'init', '--platform', 'web', '--url', 'http://localhost:5173', '--name', 'Web', '--no-skill', '--dir', tmp], { encoding: 'utf8' });
+    const yml = fs.readFileSync(path.join(tmp, '.mflow/screens.yaml'), 'utf8');
+    assert.match(yml, /^  url: http:\/\/localhost:5173/m);
+    assert.doesNotMatch(yml, /__APP_ID__|^  id:/m);
+    assert.match(fs.readFileSync(path.join(tmp, '.mflow/subflows/login.yaml'), 'utf8'), /^url: http:\/\/localhost:5173$/m);
+    assert.match(fs.readFileSync(path.join(tmp, '.mflow/screens/home.yaml'), 'utf8'), /^name: Trang chủ$/m);
+    fs.mkdirSync(path.join(tmp, 'src'));
+    fs.writeFileSync(path.join(tmp, 'src/Home.jsx'), "export const Home = () => <main {...mflowScreen('home')} />;\n");
+    const wp = loadProject(tmp);
+    wp.screens.home.files = ['src/Home.jsx'];
+    wp.screens.home.requires = [];
+    const issues = validate(wp, { code: true }).filter((i) => i.level === 'error');
+    assert.deepEqual(issues, []);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('mock API: bộ theo trạng thái, bộ sau đè bộ trước, báo API thiếu, ghi từ API thật', async () => {
+  const fs = await import('node:fs');
+  const http = await import('node:http');
+  const { startMockServer, fixtureFile, listMocks } = await import('../cli/lib/mock.mjs');
+  const { capture } = await import('../cli/lib/maestro.mjs');
+  const webRoot = path.resolve(root, '../web-shop');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  fs.cpSync(path.join(webRoot, '.mflow'), path.join(tmp, '.mflow'), { recursive: true });
+  for (const d of ['shots', 'runs', 'generated']) fs.rmSync(path.join(tmp, '.mflow', d), { recursive: true, force: true });
+  const p = loadProject(tmp);
+  assert.deepEqual(p.app.mock, { arg: 'api', port: 4010, base: 'base', target: 'http://localhost:5180/api', passthrough: false, host: null });
+  assert.equal(p.subflows.orders_empty.mock, 'orders_empty');
+
+  // Mỗi flow nhận địa chỉ API gồm các bộ cần cho đường đi của nó.
+  const url = (id) => decodeURIComponent(/api=([^&\n]+)/.exec(buildFlow(p, findPath(p, id), { mockBase: 'http://localhost:9999' }))[1]);
+  assert.equal(url('orders'), 'http://localhost:9999/_mflow/base');
+  assert.equal(url('orders@empty'), 'http://localhost:9999/_mflow/base+orders_empty');
+  assert.deepEqual(listMocks(p).map((x) => [x.set, x.usedBy]), [['base', []], ['orders_empty', ['orders_empty']]]);
+  assert.equal(fixtureFile('get', '/orders/12'), 'GET orders__12.json');
+  assert.match(fixtureFile('GET', '/search', { q: 'áo' }), /^GET search@[0-9a-f]{6}\.json$/);
+
+  // API thật để ghi.
+  const real = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ path: req.url, n: 42 })); });
+  await new Promise((r) => real.listen(0, '127.0.0.1', r));
+  const target = `http://127.0.0.1:${real.address().port}/api`;
+  const server = await startMockServer(p, { port: 0, target });
+  try {
+    const get = (key, api) => fetch(server.url('127.0.0.1', key) + api).then(async (r) => [r.status, await r.json()]);
+    assert.deepEqual((await get('base', '/orders'))[1].map((o) => o.status), ['Đang giao', 'Đã giao']);
+    assert.deepEqual(await get('base+orders_empty', '/orders'), [200, []]); // bộ sau đè
+    assert.equal((await get('base+orders_empty', '/products'))[1].length, 6); // còn lại lấy từ bộ nền
+    const [st] = await get('base', '/profile');
+    assert.equal(st, 404);
+    assert.equal(server.misses[0].suggest, path.join('.mflow', 'mocks', 'base', 'GET profile.json'));
+    // Ghi: chuyển tiếp tới API thật, lưu thành file sửa tay được, lần sau phát lại.
+    assert.deepEqual(await get('rec~profile_vip', '/profile'), [200, { path: '/api/profile', n: 42 }]);
+    const saved = JSON.parse(fs.readFileSync(path.join(tmp, '.mflow/mocks/profile_vip/GET profile.json'), 'utf8'));
+    assert.deepEqual(saved, { method: 'GET', path: '/profile', status: 200, body: { path: '/api/profile', n: 42 } });
+    assert.deepEqual(await get('profile_vip', '/profile'), [200, { path: '/api/profile', n: 42 }]);
+    // Mẫu đường dẫn và CORS cho app web.
+    fs.writeFileSync(path.join(tmp, '.mflow/mocks/base/GET order.json'), JSON.stringify({ path: '/orders/:id', body: { one: true } }));
+    assert.deepEqual(await get('base', '/orders/DH-1'), [200, { one: true }]);
+    const pre = await fetch(server.url('127.0.0.1', 'base') + '/orders', { method: 'OPTIONS' });
+    assert.equal(pre.headers.get('access-control-allow-origin'), '*');
+  } finally {
+    await server.close();
+    real.close();
+  }
+
+  // Lúc chụp: mflow tự bật server, flow lỗi vì thiếu mock thì lý do ghi rõ API và file cần thêm.
+  fs.rmSync(path.join(tmp, '.mflow/mocks/orders_empty'), { recursive: true });
+  fs.mkdirSync(path.join(tmp, '.mflow/mocks/orders_empty'));
+  fs.writeFileSync(path.join(tmp, '.mflow/mocks/orders_empty/GET coupons.json'), JSON.stringify({ path: '/coupons', body: [] }));
+  const png = fs.readFileSync(path.join(webRoot, '.mflow/shots/home.png'));
+  const runner = async (files, opts, { flows, shotsAt }) => {
+    for (const [i, f] of flows.entries()) {
+      const api = decodeURIComponent(/api=([^&\n]+)/.exec(fs.readFileSync(files[i], 'utf8'))[1]);
+      const r = await fetch(`${api}/orders`).then((x) => x.json());
+      if (f.target === 'orders@empty' && r.length) {
+        fs.writeFileSync(path.join(opts.outputDir, `commands-(mflow-${f.target}).json`), JSON.stringify([{ command: { assertConditionCommand: { condition: { visible: { idRegex: 'txt_orders_empty' } } } }, metadata: { status: 'FAILED' } }]));
+        continue;
+      }
+      for (const s of f.screens) fs.writeFileSync(`${shotsAt(f, s)}.png`, png);
+    }
+    return true;
+  };
+  // Bộ orders_empty giờ thiếu GET /orders → app nhận dữ liệu của bộ nền, trạng thái trống không hiện.
+  fs.writeFileSync(path.join(tmp, '.mflow/mocks/base/GET orders.json'), JSON.stringify({ path: '/orders', body: [{ id: 1 }] }));
+  const lines = [];
+  const run = await capture(loadProject(tmp), ['orders', 'orders@empty'], { runner, trigger: 'test', onLog: (l) => lines.push(l) });
+  const by = Object.fromEntries(run.results.map((r) => [r.screen, r]));
+  assert.equal(by.orders.status, 'new');
+  assert.equal(by['orders@empty'].status, 'failed');
+  assert.ok(run.mock.hits >= 2);
+  assert.ok(lines.some((l) => /^Mock API: http:\/\/localhost:\d+/.test(l)));
+
+  // Thiếu hẳn API: báo trong lỗi của màn.
+  fs.rmSync(path.join(tmp, '.mflow/mocks/base/GET orders.json'));
+  const run2 = await capture(loadProject(tmp), ['orders@empty'], { runner: async (files, opts, { flows }) => {
+    const api = decodeURIComponent(/api=([^&\n]+)/.exec(fs.readFileSync(files[0], 'utf8'))[1]);
+    await fetch(`${api}/orders`);
+    return false;
+  }, trigger: 'test' });
+  assert.match(run2.results[0].error, /API chưa có mock: GET \/orders \(thêm \.mflow\/mocks\/orders_empty\/GET orders\.json\)/);
+
+  // validate: subflow mock cần app.mock; JSON hỏng báo tên file.
+  fs.writeFileSync(path.join(tmp, '.mflow/mocks/base/GET bad.json'), '{ nope');
+  const q = loadProject(tmp);
+  assert.ok(validate(q).some((i) => i.level === 'error' && /GET bad\.json/.test(i.message)));
+  q.app.mock = null;
+  assert.ok(validate(q).some((i) => /subflows\.orders_empty: mock cần bật app\.mock/.test(i.message)));
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+test('mỗi màn một file: đọc .mflow/screens/, nhóm theo thư mục, tách screens.yaml cũ, mflow show', async () => {
+  const fs = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
+  const { splitScreens, describeScreen, screenToText } = await import('../cli/lib/screens.mjs');
+  const { staleScreens } = await import('../cli/lib/graph.mjs');
+  const cli = path.resolve(root, '../../cli/mflow.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mflow-'));
+  try {
+    fs.mkdirSync(path.join(tmp, '.mflow/screens/account'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, '.mflow/screens.yaml'), [
+      'app: { id: com.x, platform: android, root: home }',
+      'screens:',
+      '  # màn đầu tiên',
+      '  home:',
+      '    name: Trang chủ',
+      '    actions: [{ id: btn_login, label: Đăng nhập, to: login }]   # nút ở góc phải',
+      '',
+    ].join('\n'));
+    // File riêng, trong thư mục con (nhóm = tên thư mục), lỡ bọc thêm tầng <id>: vẫn đọc được.
+    fs.writeFileSync(path.join(tmp, '.mflow/screens/account/login.yaml'), [
+      'login:',
+      '  name: Đăng nhập',
+      '  states:',
+      '    fail: { name: Sai mật khẩu, steps: [{ tapOn: { id: btn_submit } }], ready: txt_login_error }',
+    ].join('\n'));
+    let p = loadProject(tmp);
+    assert.equal(p.screens.login.group, 'account');
+    assert.equal(p.screens.login.source, '.mflow/screens/account/login.yaml');
+    assert.equal(p.screens['login@fail'].source, '.mflow/screens/account/login.yaml');
+    assert.equal(p.screens.home.source, '.mflow/screens.yaml');
+
+    const d = describeScreen(p, 'login@fail');
+    assert.deepEqual(d.incoming, [{ from: 'login', id: '@fail', label: 'Sai mật khẩu', state: true }]);
+    assert.match(screenToText(describeScreen(p, 'login')), /Vào từ: home \[btn_login "Đăng nhập"\]\nTrạng thái: login@fail "Sai mật khẩu" 1 bước/);
+    assert.throws(() => describeScreen(p, 'logi'), /Gần giống: login/);
+    assert.match(execFileSync('node', [cli, 'show', 'login', '--dir', tmp], { encoding: 'utf8' }), /^login · Đăng nhập   \(\.mflow\/screens\/account\/login\.yaml\)/);
+
+    // Khai báo trùng ở hai nơi: lỗi chỉ rõ hai file.
+    fs.writeFileSync(path.join(tmp, '.mflow/screens/home.yaml'), 'name: Trùng\n');
+    assert.ok(validate(loadProject(tmp)).some((i) => i.level === 'error' && /"home" khai báo hai lần: \.mflow\/screens\.yaml và \.mflow\/screens\/home\.yaml/.test(i.message)));
+    fs.rmSync(path.join(tmp, '.mflow/screens/home.yaml'));
+
+    // Tách screens.yaml cũ: giữ comment, dữ liệu như cũ, không ghi đè file đã có.
+    const before = JSON.stringify(loadProject(tmp).screens.home.actions);
+    assert.deepEqual(splitScreens(loadProject(tmp)), ['.mflow/screens/home.yaml']);
+    const home = fs.readFileSync(path.join(tmp, '.mflow/screens/home.yaml'), 'utf8');
+    assert.match(home, /# màn đầu tiên/);
+    assert.match(home, /# nút ở góc phải/);
+    assert.doesNotMatch(fs.readFileSync(path.join(tmp, '.mflow/screens.yaml'), 'utf8'), /^screens:/m);
+    p = loadProject(tmp);
+    assert.equal(JSON.stringify(p.screens.home.actions), before);
+    assert.equal(p.screens.home.source, '.mflow/screens/home.yaml');
+    assert.deepEqual(splitScreens(p), []);
+
+    // Sửa file khai báo của một màn sau lần chụp → chỉ màn đó (và trạng thái của nó) cần chụp lại.
+    const old = new Date(Date.now() - 60_000).toISOString();
+    const shots = { home: { checkedAt: old }, login: { checkedAt: old }, 'login@fail': { checkedAt: old } };
+    fs.utimesSync(path.join(tmp, '.mflow/screens/home.yaml'), new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+    const st = staleScreens(p, shots, []);
+    assert.deepEqual(Object.keys(st).sort(), ['login', 'login@fail']);
+    assert.match(st.login[0], /sửa khai báo: \.mflow\/screens\/account\/login\.yaml/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('plugin đã đóng gói chạy được và khớp mã nguồn skill', async () => {
   const fs = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
