@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { buildFlow, findPath, pathToText, planFlows, requiresOnPath, sessionKey, shellSubflows } from './path.mjs';
-import { saveNotes, writeSnapshots } from './project.mjs';
+import { declHash, saveNotes, writeSnapshots } from './project.mjs';
 import { startMockServer, mockHost, mockSets, mockKey } from './mock.mjs';
-import { diffVersions, migrateVersionNames, pruneRunArtifacts, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
+import { diffVersions, migrateVersionNames, pruneRunArtifacts, pruneRuns, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
 
 const NO_MAESTRO = 'Không tìm thấy lệnh "maestro". Cài theo https://maestro.dev rồi thử lại.';
 
@@ -38,7 +38,7 @@ export async function openScreen(project, id, opts = {}) {
   if (m) {
     const server = await startMockServer(project, { port: m.port, target: opts.target ?? m.target, passthrough: m.passthrough, log: (l) => console.log(l) });
     const { host, cleanup } = mockHost(project, server.port, [opts.device ?? null]);
-    mock = { server, cleanup, base: `http://${host}:${server.port}` };
+    mock = { server, cleanup, base: `http://${host}:${server.port}`, n: 0 };
   }
   let content = buildFlow(project, p, { mockBase: mock?.base });
   if (opts.record) content = content.replace(/\/_mflow\/[^\s&"']+/, `/_mflow/rec~${opts.record}`);
@@ -190,6 +190,7 @@ export async function capture(project, ids, opts = {}) {
   fs.mkdirSync(project.shotsDir, { recursive: true });
   if (migrateVersionNames(project, shots)) writeSnapshots(project, shots); // tên file cũ vNNN-<hash>.png
   pruneRunArtifacts(project, project.app.keepRunArtifacts ?? 10);
+  pruneRuns(project, (project.app.keepRuns ?? 50) - 1); // chừa chỗ cho lượt này
   const log = opts.onLog ?? (() => {});
   const progress = () => opts.onProgress?.(run);
   let notesTouched = false;
@@ -259,10 +260,25 @@ export async function capture(project, ids, opts = {}) {
   if (project.app.mock && flows.length) {
     const server = await startMockServer(project, { port: project.app.mock.port, target: project.app.mock.target, passthrough: project.app.mock.passthrough, log: (l) => log(l, 'mock', 'mflow') });
     const { host, cleanup } = mockHost(project, server.port, web ? [null] : laneDevices);
-    mock = { server, cleanup, base: `http://${host}:${server.port}` };
+    mock = { server, cleanup, base: `http://${host}:${server.port}`, n: 0 };
     log(`Mock API: ${mock.base} (app nhận qua launch argument "${project.app.mock.arg}")`);
   }
   const mockBase = mock?.base ?? null;
+  // Mỗi lần sinh flow một mã mới (lần chạy lại cũng vậy), API gọi kèm mã đó được tính cho các màn của flow.
+  const tagFlow = (f) => (mock ? (f.mockTag = `f${++mock.n}`) : null);
+  // API màn đã gọi: các lời gọi của flow từ lúc chụp màn trước (trong cùng flow) tới lúc chụp màn này.
+  const apisOf = (flow, file) => {
+    if (!mock || !flow.mockTag) return null;
+    const at = fs.statSync(file).mtimeMs;
+    flow.shotTimes ??= [];
+    const prev = Math.max(0, ...flow.shotTimes.filter((t) => t < at));
+    flow.shotTimes.push(at);
+    const seen = new Set();
+    return mock.server.calls
+      .filter((c) => c.tag === flow.mockTag && c.at > prev && c.at <= at + 50)
+      .filter((c) => { const k = `${c.method} ${c.path}`; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map(({ method, path: p, mock: m }) => ({ method, path: p, mock: m }));
+  };
   const missesOf = (f) => {
     if (!mock) return [];
     const key = mockKey(mockSets(project, requiresOnPath(project, f.path)));
@@ -279,7 +295,10 @@ export async function capture(project, ids, opts = {}) {
   const t0 = Date.now();
   const record = (screen, file, flow) => {
     const at = new Date().toISOString();
+    const apis = apisOf(flow, file);
     const rec = recordShot(project, shots, screen, file, { run: run.id, commit: run.git?.commit ?? null, at });
+    if (apis) shots[screen].apis = apis; // mflow show <màn>: màn này dùng những file mock nào
+    if (project.screens[screen]) shots[screen].decl = declHash(project.screens[screen]); // để --stale biết khai báo đổi
     writeSnapshots(project, shots);
     if (rec.status === 'changed') {
       // Task đang mở của màn này chuyển sang "chờ kiểm tra" vì đã có ảnh mới.
@@ -333,7 +352,7 @@ export async function capture(project, ids, opts = {}) {
     const files = lane.flows.map((f, i) => {
       const shotsAt = Object.fromEntries(f.screens.map((s) => [s, shotName(f, s)]));
       const file = path.join(flowDir, `${String(i + 1).padStart(2, '0')}-${f.target}.yaml`);
-      fs.writeFileSync(file, buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession, mockBase }));
+      fs.writeFileSync(file, buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession, mockBase, mockTag: tagFlow(f) }));
       return file;
     });
     const done = new Set();
@@ -390,7 +409,7 @@ export async function capture(project, ids, opts = {}) {
         const missing = pendingOf(f);
         f.retrying = true;
         const file = path.join(flowDir, `retry${i}-${String(j + 1).padStart(2, '0')}-${f.target}.yaml`);
-        fs.writeFileSync(file, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, shotName(f, s)])), name: `mflow-${f.target}`, mockBase }));
+        fs.writeFileSync(file, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, shotName(f, s)])), name: `mflow-${f.target}`, mockBase, mockTag: tagFlow(f) }));
         return file;
       });
       failOut = `${out}-retry${i}`;
@@ -410,10 +429,12 @@ export async function capture(project, ids, opts = {}) {
         : st.kind === 'state' ? ` Tới màn ${st.from} rồi nhưng không vào được trạng thái "${st.action}" (một bước trong steps lỗi).`
         : st.kind === 'ready' ? ` Màn ${st.to} mở rồi nhưng dữ liệu chưa tải xong (không thấy ${st.ready}).`
         : ` Không thấy màn ${st.to}${st.action ? ` sau khi bấm ${st.action}` : ''}.`;
+      // Web: không mở được trang đầu tiên = dev server/staging ở app.url chưa chạy.
+      const noServer = web && !st && /launchApp/.test(JSON.stringify(failure?.step ?? '')) ? ` Không mở được ${project.app.url}: dev server/staging đã chạy chưa?` : '';
       const lack = missesOf(f);
       const noMock = lack.length ? ` API chưa có mock: ${lack.map((m) => `${m.method} ${m.path} (thêm ${m.suggest})`).join(', ')}.` : '';
       for (const s of missing) {
-        const error = opts.signal?.aborted ? 'Đã hủy.' : `Maestro dừng giữa đường.${where}${noMock}`;
+        const error = opts.signal?.aborted ? 'Đã hủy.' : `Maestro dừng giữa đường.${where}${noServer}${noMock}`;
         log(`✗ ${s}: ${error}`);
         run.results.push({ screen: s, status: 'failed', error, failure, ...(lack.length ? { mockMisses: lack } : {}), path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target, ...(f.retrying ? { retried: true } : {}) });
       }

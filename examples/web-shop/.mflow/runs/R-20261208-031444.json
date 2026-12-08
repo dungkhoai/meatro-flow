@@ -1,0 +1,97 @@
+{
+  "id": "R-20261208-031444",
+  "label": null,
+  "trigger": "capture orders orders@empty products product",
+  "device": null,
+  "git": {
+    "commit": "ccfbd1c",
+    "branch": "main",
+    "dirty": false
+  },
+  "startedAt": "2026-12-08T03:14:44.265Z",
+  "finishedAt": "2026-12-08T03:15:10.362Z",
+  "results": [
+    {
+      "screen": "orders@empty",
+      "status": "failed",
+      "error": "Maestro dừng giữa đường.",
+      "failure": {
+        "step": "launchApp: {\"appId\":\"http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%2Borders_empty%21f4\",\"clearState\":true,\"optional\":false}",
+        "error": "Unable to open http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%2Borders_empty%21f4: unknown error: net::ERR_CONNECTION_REFUSED",
+        "stuckAt": null,
+        "shot": "R-20261208-031444/lane-2-retry1/2026-12-08_101457/mflow-orders@empty/screenshots/step-003-launchApp-http_localhost5180_mflow=1&mfl.png",
+        "log": "R-20261208-031444/lane-2-retry1/2026-12-08_101457/mflow-orders@empty/logs/maestro.log"
+      },
+      "path": "[chạy trước: login, orders_empty] Mở deep link /orders → Đơn hàng (orders) → trạng thái \"Chưa có đơn\" → Đơn hàng · Chưa có đơn (orders@empty)",
+      "ms": 23846,
+      "flow": "orders@empty",
+      "retried": true
+    },
+    {
+      "screen": "products",
+      "status": "failed",
+      "error": "Maestro dừng giữa đường.",
+      "failure": {
+        "step": "launchApp: {\"appId\":\"http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6\",\"clearState\":true,\"optional\":false}",
+        "error": "Unable to open http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6: unknown error: net::ERR_CONNECTION_REFUSED",
+        "stuckAt": null,
+        "shot": "R-20261208-031444/lane-1-retry1/2026-12-08_101459/mflow-product/screenshots/step-003-launchApp-http_localhost5180_mflow=1&mfl.png",
+        "log": "R-20261208-031444/lane-1-retry1/2026-12-08_101459/mflow-product/logs/maestro.log"
+      },
+      "path": "[chạy trước: login] Mở deep link /products → Sản phẩm (products)",
+      "ms": 25891,
+      "flow": "product",
+      "retried": true
+    },
+    {
+      "screen": "product",
+      "status": "failed",
+      "error": "Maestro dừng giữa đường.",
+      "failure": {
+        "step": "launchApp: {\"appId\":\"http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6\",\"clearState\":true,\"optional\":false}",
+        "error": "Unable to open http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6: unknown error: net::ERR_CONNECTION_REFUSED",
+        "stuckAt": null,
+        "shot": "R-20261208-031444/lane-1-retry1/2026-12-08_101459/mflow-product/screenshots/step-003-launchApp-http_localhost5180_mflow=1&mfl.png",
+        "log": "R-20261208-031444/lane-1-retry1/2026-12-08_101459/mflow-product/logs/maestro.log"
+      },
+      "path": "[chạy trước: login] Mở deep link /products → Sản phẩm (products) → bấm \"Sản phẩm\" [cell_product] → Chi tiết sản phẩm (product)",
+      "ms": 25891,
+      "flow": "product",
+      "retried": true
+    },
+    {
+      "screen": "orders",
+      "status": "failed",
+      "error": "Maestro dừng giữa đường.",
+      "failure": {
+        "step": "launchApp: {\"appId\":\"http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f5\",\"clearState\":true,\"optional\":false}",
+        "error": "Unable to open http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f5: unknown error: net::ERR_CONNECTION_REFUSED",
+        "stuckAt": null,
+        "shot": "R-20261208-031444/lane-3-retry1/2026-12-08_101458/mflow-orders/screenshots/step-003-launchApp-http_localhost5180_mflow=1&mfl.png",
+        "log": "R-20261208-031444/lane-3-retry1/2026-12-08_101458/mflow-orders/logs/maestro.log"
+      },
+      "path": "[chạy trước: login] Mở deep link /orders → Đơn hàng (orders)",
+      "ms": 26078,
+      "flow": "orders",
+      "retried": true
+    }
+  ],
+  "plan": {
+    "screens": 4,
+    "flows": 3,
+    "reusedSessions": 0
+  },
+  "pending": [],
+  "current": [],
+  "mock": {
+    "hits": 0,
+    "misses": []
+  },
+  "counts": {
+    "total": 4,
+    "failed": 4,
+    "changed": 0,
+    "new": 0,
+    "same": 0
+  }
+}

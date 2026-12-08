@@ -9,8 +9,9 @@ disable-model-invocation: true
 Tham số người dùng đưa: `$ARGUMENTS` (có thể trống).
 
 Mục tiêu: sau khi xong, `mflow validate --code` không còn lỗi, và mở được viewer thấy đủ các màn chính.
-Quy ước đặt id và cách khai báo: đọc `${CLAUDE_PLUGIN_ROOT}/skills/meatro-flow/SKILL.md` và các file trong
-`${CLAUDE_PLUGIN_ROOT}/skills/meatro-flow/references/` trước khi bắt đầu.
+Trước khi bắt đầu chỉ đọc: `${CLAUDE_PLUGIN_ROOT}/skills/meatro-flow/SKILL.md`, `references/screens-yaml.md` và file của **đúng nền tảng**
+(`references/android.md`, `ios.md` hoặc `web.md`). `references/mocks.md` chỉ đọc khi người dùng chọn mock API.
+Không đọc các reference khác (chụp ảnh, task): chưa cần cho setup.
 
 1. **Xác định nền tảng và app id.** Android: `applicationId` trong `app/build.gradle(.kts)`.
    iOS: `PRODUCT_BUNDLE_IDENTIFIER` trong project. Web (`package.json` có react/vue/svelte/angular/next...):
@@ -34,8 +35,10 @@ Quy ước đặt id và cách khai báo: đọc `${CLAUDE_PLUGIN_ROOT}/skills/m
    Liệt kê cho người dùng: id đề xuất, tên, file, nhóm. **Hỏi xác nhận danh sách trước khi sửa code hàng loạt.**
 5. **Gắn id và khai báo.** Mỗi màn: `mflowScreen("<id>")` ở view gốc. Mỗi nút/tab/ô gây chuyển màn:
    `mflowAction("<id>")` và một dòng trong `actions:` với `to:` là màn đích. Mỗi màn một file
-   `.mflow/screens/<id>.yaml` (app nhiều màn: chia thư mục con theo nhóm/module, `screens/<nhóm>/<id>.yaml`);
-   viết từng màn xong rồi sang màn khác, không dựng cả bản đồ trong một lần ghi. Màn cần đăng nhập hoặc dữ liệu:
+   `.mflow/screens/<id>.yaml`. Trên khoảng 30 màn thì chia thư mục con theo nhóm/module của code
+   (`screens/<nhóm>/<id>.yaml`, tên thư mục snake_case; thư mục là `group` nên bỏ `group` trong file); ít hơn thì để phẳng.
+   Làm theo từng nhóm: đọc code của nhóm → gắn id → viết file các màn của nhóm (và mock của chúng) → sang nhóm khác,
+   không dựng cả bản đồ trong một lần ghi và không giữ code của mọi màn trong đầu cùng lúc. Màn cần đăng nhập hoặc dữ liệu:
    `requires:` + subflow trong `.mflow/subflows/` (hỏi tài khoản test, không tự bịa mật khẩu).
    Màn có deep link thì khai báo `deepLink`.
    Màn có nhánh UI khác nhau (empty view, error view, kết quả tìm rỗng, form lỗi): khai báo `states:` của màn
@@ -51,7 +54,7 @@ Quy ước đặt id và cách khai báo: đọc `${CLAUDE_PLUGIN_ROOT}/skills/m
    `.mflow/mocks/base/<METHOD> <path>.json` theo lời gọi API và model/DTO của màn đó; trạng thái cần dữ liệu khác
    (trống, lỗi) có bộ riêng + subflow `mock: true`. Không gọi API thật để lấy dữ liệu. Cách viết:
    `references/mocks.md`.
-6. **Kiểm tra:** `mflow validate --code`, sửa đến hết lỗi. Báo các cảnh báo còn lại và lý do.
+6. **Kiểm tra:** `mflow validate --code` (lần này cần xem toàn bộ), sửa đến hết lỗi. Báo các cảnh báo còn lại và lý do.
 7. **Build & cài app cho job chụp:** hỏi lệnh build + cài app (vd `./gradlew installDebug`) rồi ghi vào `app.build`.
 8. Kết thúc: tóm tắt số màn/nút đã khai báo, đề xuất `/meatro-flow:capture` để chụp lần đầu
    (cần thiết bị, sẽ xóa dữ liệu app) và `/meatro-flow:viewer` để xem sơ đồ.

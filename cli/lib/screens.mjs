@@ -4,7 +4,9 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { findPath, pathToText, requiresOnPath, stateEdges } from './path.mjs';
 import { mockKey, mockSets } from './mock.mjs';
-import { readShots } from './versions.mjs';
+import { listRuns, readShots } from './versions.mjs';
+import { staleScreens } from './graph.mjs';
+import { validate } from './validate.mjs';
 
 /**
  * Chuyển khối `screens:` trong screens.yaml thành mỗi màn một file (giữ comment).
@@ -65,6 +67,7 @@ export function describeScreen(project, id) {
     actions: s.actions.map((a) => ({ id: a.id, label: a.label, to: a.to, custom: Boolean(a.steps) })),
     states: s.states.map((sid) => ({ id: sid, name: project.screens[sid].stateName, from: project.screens[sid].from, requires: project.screens[sid].requires, steps: project.screens[sid].steps.length, ready: project.screens[sid].ready })),
     shot: shot ? { v: shot.v ?? null, file: shot.file ?? null, at: shot.checkedAt ?? shot.capturedAt ?? null } : null,
+    apis: shot?.apis ?? null, // ghi ở lần chụp gần nhất có mock
     notes: project.notes.filter((n) => n.screen === id && n.status !== 'done').map((n) => ({ id: n.id, status: n.status, text: n.text })),
   };
 }
@@ -80,7 +83,57 @@ export function screenToText(d) {
   if (d.actions.length) L.push(`Đi tới: ${d.actions.map((a) => `${a.id} "${a.label}" → ${a.to ?? '?'}${a.custom ? ' (steps)' : ''}`).join(', ')}`);
   if (d.states.length) L.push(`Trạng thái: ${d.states.map((x) => `${x.id} "${x.name}"${x.requires.length ? ` requires ${x.requires.join(',')}` : ''}${x.steps ? ` ${x.steps} bước` : ''}`).join(' · ')}`);
   if (d.files.length) L.push(`Code: ${d.files.join(', ')}`);
+  if (d.apis) L.push(`API (lần chụp gần nhất): ${d.apis.length ? d.apis.map((a) => `${a.method} ${a.path} → ${a.mock ?? 'CHƯA CÓ MOCK'}`).join(' · ') : 'không gọi API nào'}`);
   L.push(`Ảnh: ${d.shot ? `v${d.shot.v ?? '?'}${d.shot.at ? ` (${d.shot.at.slice(0, 16).replace('T', ' ')})` : ''}` : 'chưa có'}`);
   if (d.notes.length) L.push(`Task: ${d.notes.map((n) => `${n.id} [${n.status}] ${n.text}`).join(' | ')}`);
+  return L.join('\n');
+}
+
+/** Tóm tắt tình trạng cả project trong vài dòng (lệnh `mflow status`), thay cho đọc graph/notes/runs đầy đủ. */
+export function projectStatus(project, { limit = 15 } = {}) {
+  const runs = listRuns(project, 20);
+  const last = runs[0] ?? null;
+  const issues = validate(project, { code: true });
+  const notes = project.notes.filter((n) => n.status !== 'done');
+  const stale = staleScreens(project, readShots(project), runs);
+  return {
+    screens: Object.keys(project.screens).length,
+    lastRun: last && {
+      id: last.id, at: last.startedAt, counts: last.counts ?? null,
+      failed: last.results.filter((r) => r.status === 'failed').map((r) => ({ screen: r.screen, error: r.error })),
+      flaky: last.results.filter((r) => r.retried && r.status !== 'failed').map((r) => r.screen),
+    },
+    review: notes.filter((n) => n.status === 'review').map((n) => ({ id: n.id, screen: n.screen, author: n.author ?? null, text: n.text })),
+    open: notes.filter((n) => n.status !== 'review').map((n) => ({ id: n.id, screen: n.screen, status: n.status, author: n.author ?? null, text: n.text })),
+    stale: Object.entries(stale).map(([screen, why]) => ({ screen, why })),
+    errors: issues.filter((i) => i.level === 'error').map((i) => ({ screen: i.screen, message: i.message, file: i.file ?? null })),
+    warnings: issues.filter((i) => i.level !== 'error').length,
+    limit,
+  };
+}
+
+export function statusToText(st) {
+  const L = [], cut = (t, n = 90) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+  const more = (list) => (list.length > st.limit ? [`  … và ${list.length - st.limit} mục nữa (--json để xem hết)`] : []);
+  const r = st.lastRun;
+  if (r) {
+    const c = r.counts;
+    L.push(`Lượt gần nhất ${r.id}${c ? `: ${c.total - c.failed}/${c.total} màn chụp được, ${c.changed} đổi, ${c.failed} lỗi` : ''}`);
+    for (const f of r.failed.slice(0, st.limit)) L.push(`  ✗ ${f.screen}: ${cut(f.error ?? '', 140)}`);
+    L.push(...more(r.failed));
+    if (r.flaky.length) L.push(`  ↻ chập chờn: ${r.flaky.join(', ')}`);
+  } else L.push('Chưa có lượt chụp nào.');
+  L.push(`Task chờ QC: ${st.review.length}`);
+  for (const n of st.review.slice(0, st.limit)) L.push(`  ${n.id} [${n.screen}] ${cut(n.text)}${n.author ? ` · ${n.author}` : ''}`);
+  L.push(...more(st.review));
+  L.push(`Task đang mở: ${st.open.length}`);
+  for (const n of st.open.slice(0, st.limit)) L.push(`  ${n.id} [${n.screen}] ${n.status === 'in_progress' ? '(đang làm) ' : ''}${cut(n.text)}${n.author ? ` · ${n.author}` : ''}`);
+  L.push(...more(st.open));
+  L.push(`Cần chụp lại: ${st.stale.length}`);
+  for (const s of st.stale.slice(0, st.limit)) L.push(`  ${s.screen}: ${s.why.join('; ')}`);
+  L.push(...more(st.stale));
+  L.push(`Bản đồ: ${st.screens} màn · ${st.errors.length} lỗi · ${st.warnings} cảnh báo`);
+  for (const e of st.errors.slice(0, st.limit)) L.push(`  ✗ ${e.screen ? `[${e.screen}] ` : ''}${e.message}${e.file && !e.file.endsWith('screens.yaml') ? ` (${e.file})` : ''}`);
+  L.push(...more(st.errors));
   return L.join('\n');
 }

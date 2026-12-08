@@ -124,6 +124,7 @@ export function taskContext(project, id) {
     element,
     code,
     path: p ? pathToText(project, p) : null,
+    apis: snap?.apis ?? null,
     commands: { open: `mflow open ${screen.id}`, capture: `mflow capture ${screen.id}`, resolve: `mflow resolve ${note.id} "<đã sửa gì>"` },
     images,
   };
@@ -160,6 +161,7 @@ export function taskToMarkdown(ctx, root) {
   L.push('', `**Cần sửa:** ${t.text}`, '');
   L.push(`- Màn hình: ${s.name} (\`${s.id}\`, view gốc \`${s.tag ?? screenTag(s.id)}\`)`);
   if (s.source) L.push(`- Khai báo màn (nút, trạng thái, ready): \`${s.source}\``);
+  if (ctx.apis?.length) L.push(`- API của màn (mock): ${ctx.apis.map((a) => `${a.method} ${a.path} → ${a.mock ? `\`${a.mock}\`` : 'chưa có mock'}`).join(', ')}`);
   if (s.parent) {
     L.push(`- Trạng thái: "${s.stateName}" của màn \`${s.parent}\`${s.description ? `: ${s.description}` : ''}. Chỉ sửa phần giao diện của trạng thái này, không làm hỏng trạng thái khác của màn.`);
     if (s.requires?.length) L.push(`- Dữ liệu của trạng thái: ${s.requires.map((r) => `\`${r}\``).join(', ')}`);

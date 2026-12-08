@@ -6,11 +6,11 @@ import { parseArgs } from 'node:util';
 import { IS_PLUGIN, SDK_DIR, SKILL_DIR, TEMPLATES_DIR } from './lib/kit.mjs';
 import { NOTE_STATUSES, findProjectRoot, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
 import { addProject, configDir, listProjects, removeProject } from './lib/registry.mjs';
-import { buildFlow, findPath, pathToText } from './lib/path.mjs';
+import { buildFlow, findPath, pathToText, planFlows } from './lib/path.mjs';
 import { validate } from './lib/validate.mjs';
 import { capture, detectDevices, openScreen } from './lib/maestro.mjs';
 import { listMocks, mockHost, startMockServer } from './lib/mock.mjs';
-import { describeScreen, screenToText, splitScreens } from './lib/screens.mjs';
+import { describeScreen, projectStatus, screenToText, splitScreens, statusToText } from './lib/screens.mjs';
 import { buildGraph, changedScreens, staleScreens } from './lib/graph.mjs';
 import { serve } from './lib/serve.mjs';
 import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
@@ -24,7 +24,9 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
   init --platform android|ios --app-id <id> [--name <tên>] [--no-skill]
   init --platform web --url <http://localhost:5173> [--name <tên>]
                                Tạo .mflow/ và cài Claude Code skill vào .claude/skills/
-  validate [--code]            Kiểm tra bản đồ màn hình; --code đối chiếu id trong source code
+  validate [<màn...>] [--code] Kiểm tra bản đồ màn hình; --code đối chiếu id trong source code.
+                               Có <màn>: mọi lỗi + cảnh báo của riêng các màn đó (gọn cho app lớn)
+  status                       Tóm tắt: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ
   show <màn>                   Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task
   split [--by-group]           Tách khối screens: trong screens.yaml thành .mflow/screens/<id>.yaml
   path <màn>  [--yaml]         In đường đi tới màn hình (dạng chữ hoặc flow Maestro)
@@ -41,6 +43,7 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
                                [--device <id>] [--devices auto|id1,id2] chia flow cho nhiều máy chạy song song
                                [--workers N] app web: N trình duyệt headless song song (mặc định 4)
                                [--verbose] in cả log Maestro/build (mặc định chỉ in kết quả từng màn và dòng lỗi)
+                               [--dry-run] chỉ in màn nào sẽ chụp, gộp thành flow nào (không chạy Maestro)
   runs [<R-id>]                Danh sách lượt chạy, hoặc chi tiết một lượt (màn nào đổi/lỗi)
   versions <màn>               Các phiên bản ảnh của màn (v1, v2, ...) và lượt chạy tạo ra
   diff <màn> [<vA>] [<vB>]     So 2 phiên bản (mặc định: bản trước với bản hiện tại),
@@ -105,6 +108,7 @@ async function main(argv) {
       host: { type: 'string' },
       json: { type: 'boolean' },
       verbose: { type: 'boolean', short: 'v' },
+      'dry-run': { type: 'boolean' },
       'by-group': { type: 'boolean' },
       record: { type: 'string' },
       target: { type: 'string' },
@@ -121,9 +125,24 @@ async function main(argv) {
     case 'init': return init(o);
 
     case 'validate': {
-      const issues = validate(project(), { code: o.code });
-      if (o.json) console.log(JSON.stringify({ ok: !issues.some((i) => i.level === 'error'), issues }, null, 2));
-      else printIssues(issues);
+      const p = project();
+      let issues = validate(p, { code: o.code });
+      let hidden = 0;
+      if (args.length) {
+        // Chỉ kiểm màn vừa sửa: vẫn báo mọi LỖI (xóa/đổi tên màn làm hỏng màn khác), cảnh báo chỉ của các màn này
+        // (gồm trạng thái của chúng), để app lớn không in lại hàng trăm cảnh báo cũ mỗi lần.
+        for (const a of args) if (!p.screens[a]) throw new Error(`Không có màn "${a}".`);
+        const base = (id) => p.screens[id]?.parent ?? id;
+        const want = new Set(args.map(base));
+        const keep = issues.filter((i) => i.level === 'error' || (i.screen && want.has(base(i.screen))));
+        hidden = issues.length - keep.length;
+        issues = keep;
+      }
+      if (o.json) console.log(JSON.stringify({ ok: !issues.some((i) => i.level === 'error'), issues, hiddenWarnings: hidden }, null, 2));
+      else {
+        printIssues(issues);
+        if (hidden) console.log(`(${hidden} cảnh báo của màn khác không in; chạy mflow validate không tham số để xem hết)`);
+      }
       if (issues.some((i) => i.level === 'error')) process.exitCode = 1;
       return;
     }
@@ -140,6 +159,11 @@ async function main(argv) {
     case 'open': return openScreen(project(), need(args[0], 'Cần tên màn hình: mflow open <màn>'), { device: o.device, record: o.record, target: o.target });
 
     case 'mock': return mockCmd(project(), args, o);
+
+    case 'status': {
+      const st = projectStatus(project());
+      return out(st, () => statusToText(st));
+    }
 
     case 'show': {
       const d = describeScreen(project(), need(args[0], 'Cần tên màn hình: mflow show <màn>'));
@@ -170,6 +194,15 @@ async function main(argv) {
         console.log(`Màn bị ảnh hưởng: ${ids.join(', ')}`);
       }
       need(ids.length, 'Cần tên màn hình, --stale, --changed hoặc --all.');
+      if (o['dry-run']) {
+        // Chỉ xem kế hoạch: màn nào, gộp thành flow nào. Không chạy Maestro, không cần thiết bị.
+        const { flows, skipped } = planFlows(p, ids);
+        if (o.json) return console.log(JSON.stringify({ flows: flows.map((f) => ({ target: f.target, screens: f.screens })), skipped }, null, 2));
+        console.log(`${[...new Set(ids)].length} màn → ${flows.length} flow:`);
+        for (const f of flows) console.log(`  ${f.screens.join(', ')}`);
+        for (const s of skipped) console.log(`✗ ${s.screen}: ${s.error}`);
+        return;
+      }
       const print = o.json ? (l) => console.error(l) : (l) => console.log(l);
       const trigger = `capture ${o.all ? '--all' : o.stale ? '--stale' : o.changed ? `--changed${o.base ? ` --base ${o.base}` : ''}` : ids.join(' ')}`;
       const devices = o.devices === 'auto' ? detectDevices(p.app.platform) : o.devices ? o.devices.split(',') : o.device ? [o.device] : null;

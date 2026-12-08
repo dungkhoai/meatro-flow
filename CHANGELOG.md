@@ -1,5 +1,23 @@
 # Thay đổi
 
+## 0.4.1
+
+Tối ưu luồng làm việc của agent (bớt token với app lớn):
+
+- `mflow status`: tóm tắt gọn lượt chụp gần nhất, task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ. Lệnh
+  `/meatro-flow:status` dùng lệnh này thay cho đọc `graph`/`notes --json`/`runs --json` của cả project.
+- `mflow validate <màn...>`: vẫn báo mọi lỗi, nhưng cảnh báo chỉ của các màn vừa sửa.
+- `mflow capture ... --dry-run`: xem trước màn nào sẽ chụp, gộp thành flow nào.
+- Mỗi màn ghi lại API đã gọi và file mock đã dùng ở lần chụp gần nhất; `mflow show`, `mflow task` in ra, nên sửa màn
+  biết ngay file mock cần sửa mà không phải dò cả thư mục `mocks/`.
+- `--stale` phát hiện "sửa khai báo" theo nội dung khai báo của màn (hash), không theo giờ sửa file: git clone hay
+  `mflow split` không làm mọi màn thành cần chụp lại.
+- `runs/R-*.json` chỉ giữ 50 lượt gần nhất (`app.keepRuns`).
+- Web: không mở được `app.url` thì báo "dev server/staging đã chạy chưa?" thay vì lỗi `launchApp` khó hiểu.
+- Skill: `SKILL.md` gọn hơn (17 → 12 KB) vì phần chụp ảnh/đọc lỗi và sửa task tách sang `references/capture.md`,
+  `references/tasks.md`; `/setup` chỉ đọc reference của đúng nền tảng; `/capture`, `/fix` trỏ tới reference thay vì
+  chép lại nội dung; hướng dẫn chia thư mục `screens/` theo nhóm khi app quá ~30 màn.
+
 ## 0.4.0
 
 - **Mỗi màn một file**: `.mflow/screens/<id>.yaml` chứa màn và mọi trạng thái của nó (id = tên file, thư mục con =

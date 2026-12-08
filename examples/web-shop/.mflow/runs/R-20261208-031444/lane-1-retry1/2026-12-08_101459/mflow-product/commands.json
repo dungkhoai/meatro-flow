@@ -1,0 +1,89 @@
+[ {
+  "command" : {
+    "defineVariablesCommand" : {
+      "env" : {
+        "MAESTRO_FILENAME" : "retry1-01-product",
+        "MAESTRO_DEVICE_UDID" : "chromium",
+        "MAESTRO_SHARD_ID" : "1",
+        "MAESTRO_SHARD_INDEX" : "0"
+      },
+      "optional" : false
+    }
+  },
+  "metadata" : {
+    "status" : "COMPLETED",
+    "timestamp" : 1796699707126,
+    "duration" : 7,
+    "sequenceNumber" : 0,
+    "depth" : 0,
+    "evaluatedCommand" : {
+      "defineVariablesCommand" : {
+        "env" : {
+          "MAESTRO_FILENAME" : "retry1-01-product",
+          "MAESTRO_DEVICE_UDID" : "chromium",
+          "MAESTRO_SHARD_ID" : "1",
+          "MAESTRO_SHARD_INDEX" : "0"
+        },
+        "optional" : false
+      }
+    }
+  }
+}, {
+  "command" : {
+    "applyConfigurationCommand" : {
+      "config" : {
+        "appId" : "http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6",
+        "name" : "mflow-product"
+      },
+      "optional" : false
+    }
+  },
+  "metadata" : {
+    "status" : "COMPLETED",
+    "timestamp" : 1796699707135,
+    "duration" : 2,
+    "sequenceNumber" : 1,
+    "depth" : 0,
+    "evaluatedCommand" : {
+      "applyConfigurationCommand" : {
+        "config" : {
+          "appId" : "http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6",
+          "name" : "mflow-product"
+        },
+        "optional" : false
+      }
+    }
+  }
+}, {
+  "command" : {
+    "launchAppCommand" : {
+      "appId" : "http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6",
+      "clearState" : true,
+      "optional" : false
+    }
+  },
+  "metadata" : {
+    "status" : "FAILED",
+    "timestamp" : 1796699707138,
+    "duration" : 214,
+    "error" : {
+      "message" : "Unable to open http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6: unknown error: net::ERR_CONNECTION_REFUSED"
+    },
+    "sequenceNumber" : 2,
+    "depth" : 0,
+    "evaluatedCommand" : {
+      "launchAppCommand" : {
+        "appId" : "http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f6",
+        "clearState" : true,
+        "optional" : false
+      }
+    },
+    "artifacts" : [ {
+      "type" : "SCREEN_HIERARCHY",
+      "path" : "screen-hierarchy/step-003-launchApp-http_localhost5180_mflow=1&mfl.json"
+    }, {
+      "type" : "SCREENSHOT",
+      "path" : "screenshots/step-003-launchApp-http_localhost5180_mflow=1&mfl.png"
+    } ]
+  }
+} ]

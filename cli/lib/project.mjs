@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
+import crypto from 'node:crypto';
 
 export const ID_RE = /^[a-z][a-z0-9_]*$/;
 export const NOTE_STATUSES = ['open', 'in_progress', 'review', 'done'];
@@ -10,6 +11,16 @@ export const screenTag = (id) => `screen_${id}`;
 /** Id của trạng thái trong màn: <màn>@<trạng thái>, vd cart@empty. */
 export const STATE_SEP = '@';
 export const stateId = (screen, state) => `${screen}${STATE_SEP}${state}`;
+
+/**
+ * Dấu vân tay phần khai báo ảnh hưởng tới ảnh chụp của một màn (cách vào, chờ gì, bấm gì). Không phụ thuộc định dạng,
+ * comment hay việc tách file, nên git clone / mflow split không làm màn thành "cần chụp lại".
+ */
+export function declHash(s) {
+  const pick = { requires: s.requires, deepLink: s.deepLink, ready: s.ready, timeout: s.timeout, shotIgnore: s.shotIgnore,
+    from: s.from ?? null, steps: s.steps ?? null, actions: s.actions.map((a) => [a.id, a.to, a.steps ?? null]) };
+  return crypto.createHash('sha1').update(JSON.stringify(pick)).digest('hex').slice(0, 12);
+}
 
 /** Đi ngược từ thư mục hiện tại lên tới thư mục chứa .mflow/screens.yaml. */
 export function findProjectRoot(start = process.cwd()) {
@@ -192,6 +203,7 @@ export function loadProject(root) {
       shotThreshold: app.shotThreshold ?? null,
       keepVersions: app.keepVersions ?? null,
       keepRunArtifacts: Number.isInteger(app.keepRunArtifacts) && app.keepRunArtifacts >= 0 ? app.keepRunArtifacts : null, // số lượt giữ output Maestro của màn lỗi
+      keepRuns: Number.isInteger(app.keepRuns) && app.keepRuns > 0 ? app.keepRuns : null, // số lượt chạy (R-*.json) giữ lại, mặc định 50
       build: app.build ?? null,
       url: app.url ?? null,
       timeout: Number(app.timeout) > 0 ? Number(app.timeout) : null, // ms chờ mỗi màn, mặc định của Maestro nếu bỏ trống

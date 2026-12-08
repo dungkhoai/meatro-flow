@@ -9479,12 +9479,26 @@ var SDK_DIR = path.join(KIT_DIR, "sdk");
 var import_yaml = __toESM(require_dist(), 1);
 import fs2 from "node:fs";
 import path2 from "node:path";
+import crypto from "node:crypto";
 var ID_RE = /^[a-z][a-z0-9_]*$/;
 var NOTE_STATUSES = ["open", "in_progress", "review", "done"];
 var NOTE_TYPES = ["bug", "design", "copy", "question"];
 var screenTag = (id) => `screen_${id}`;
 var STATE_SEP = "@";
 var stateId = (screen, state) => `${screen}${STATE_SEP}${state}`;
+function declHash(s) {
+  const pick = {
+    requires: s.requires,
+    deepLink: s.deepLink,
+    ready: s.ready,
+    timeout: s.timeout,
+    shotIgnore: s.shotIgnore,
+    from: s.from ?? null,
+    steps: s.steps ?? null,
+    actions: s.actions.map((a) => [a.id, a.to, a.steps ?? null])
+  };
+  return crypto.createHash("sha1").update(JSON.stringify(pick)).digest("hex").slice(0, 12);
+}
 function findProjectRoot(start = process.cwd()) {
   let dir = path2.resolve(start);
   for (; ; ) {
@@ -9665,6 +9679,8 @@ function loadProject(root) {
       keepVersions: app.keepVersions ?? null,
       keepRunArtifacts: Number.isInteger(app.keepRunArtifacts) && app.keepRunArtifacts >= 0 ? app.keepRunArtifacts : null,
       // số lượt giữ output Maestro của màn lỗi
+      keepRuns: Number.isInteger(app.keepRuns) && app.keepRuns > 0 ? app.keepRuns : null,
+      // số lượt chạy (R-*.json) giữ lại, mặc định 50
       build: app.build ?? null,
       url: app.url ?? null,
       timeout: Number(app.timeout) > 0 ? Number(app.timeout) : null,
@@ -9791,7 +9807,7 @@ function writeSnapshots(project, data) {
 import fs3 from "node:fs";
 import os from "node:os";
 import path3 from "node:path";
-import crypto from "node:crypto";
+import crypto2 from "node:crypto";
 var configDir = () => process.env.MFLOW_CONFIG_DIR || path3.join(process.env.XDG_CONFIG_HOME || path3.join(os.homedir(), ".config"), "meatro-flow");
 var file = () => path3.join(configDir(), "projects.json");
 function read() {
@@ -9807,7 +9823,7 @@ function write(projects) {
   fs3.writeFileSync(file(), JSON.stringify({ projects }, null, 2) + "\n");
 }
 var slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "app";
-var idFor = (root) => `${slug(path3.basename(root))}-${crypto.createHash("sha1").update(root).digest("hex").slice(0, 4)}`;
+var idFor = (root) => `${slug(path3.basename(root))}-${crypto2.createHash("sha1").update(root).digest("hex").slice(0, 4)}`;
 function listProjects() {
   return read().map((p) => ({ ...p, missing: !fs3.existsSync(path3.join(p.root, ".mflow", "screens.yaml")) }));
 }
@@ -9847,7 +9863,7 @@ import path5 from "node:path";
 import fs4 from "node:fs";
 import http from "node:http";
 import path4 from "node:path";
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 import { execFileSync } from "node:child_process";
 var MOCK_PREFIX = "/_mflow/";
 var mocksDir = (project) => path4.join(project.mflowDir, "mocks");
@@ -9866,7 +9882,7 @@ function mockSets(project, reqs) {
 var mockKey = (sets) => sets.length ? sets.join("+") : "_";
 function fixtureFile(method, apiPath, query = {}) {
   const slug2 = apiPath.replace(/^\/+|\/+$/g, "").replace(/[^\w.@-]+/g, "__") || "root";
-  const q = Object.keys(query).length ? `@${crypto2.createHash("sha1").update(new URLSearchParams(query).toString()).digest("hex").slice(0, 6)}` : "";
+  const q = Object.keys(query).length ? `@${crypto3.createHash("sha1").update(new URLSearchParams(query).toString()).digest("hex").slice(0, 6)}` : "";
   return `${method.toUpperCase()} ${slug2}${q}.json`;
 }
 function loadSet(project, name) {
@@ -9938,8 +9954,8 @@ function toFixture(method, apiPath, query, status, headers, buf) {
 function startMockServer(project, { port = 4010, target = null, passthrough = false, log = () => {
 } } = {}) {
   const misses = [], recorded = [];
+  const calls = [];
   let hits = 0;
-  const cache = /* @__PURE__ */ new Map();
   const fixturesFor = (sets) => sets.flatMap((s) => loadSet(project, s));
   const forward = async (req, apiPath, search, body) => {
     const url = target.replace(/\/+$/, "") + apiPath + search;
@@ -9964,7 +9980,8 @@ function startMockServer(project, { port = 4010, target = null, passthrough = fa
     }
     const rest = url.pathname.slice(MOCK_PREFIX.length);
     const slash = rest.indexOf("/");
-    const key = decodeURIComponent(slash < 0 ? rest : rest.slice(0, slash));
+    const [key, tag = null] = decodeURIComponent(slash < 0 ? rest : rest.slice(0, slash)).split("!");
+    const at = Date.now();
     const apiPath = slash < 0 ? "/" : rest.slice(slash);
     const query = Object.fromEntries(url.searchParams.entries());
     const method = req.method.toUpperCase();
@@ -9984,8 +10001,8 @@ function startMockServer(project, { port = 4010, target = null, passthrough = fa
         return res.end(r.buf);
       }
       const sets = key === "_" ? [] : key.split("+");
-      if (!cache.has(key)) cache.set(key, 0);
       const fx = findFixture(fixturesFor(sets), method, apiPath, query);
+      if (tag) calls.push({ tag, method, path: apiPath, mock: fx?.file ?? null, status: fx ? fx.status ?? 200 : null, at });
       if (fx) {
         hits++;
         if (fx.delay) await new Promise((r) => setTimeout(r, Number(fx.delay)));
@@ -9998,7 +10015,7 @@ function startMockServer(project, { port = 4010, target = null, passthrough = fa
         res.writeHead(r.status, { ...cors, "content-type": r.headers["content-type"] ?? "application/octet-stream" });
         return res.end(r.buf);
       }
-      const miss = { key, method, path: apiPath, query, suggest: path4.join(".mflow", "mocks", sets.at(-1) ?? project.app.mock?.base ?? "base", fixtureFile(method, apiPath, query)) };
+      const miss = { key, tag, method, path: apiPath, query, suggest: path4.join(".mflow", "mocks", sets.at(-1) ?? project.app.mock?.base ?? "base", fixtureFile(method, apiPath, query)) };
       if (!misses.some((m) => m.key === key && m.method === method && m.path === apiPath)) {
         misses.push(miss);
         log(`\u26A0 Thi\u1EBFu mock ${method} ${apiPath} (b\u1ED9 ${sets.join("+") || "kh\xF4ng c\xF3"}) \u2192 th\xEAm ${miss.suggest}`);
@@ -10020,6 +10037,7 @@ function startMockServer(project, { port = 4010, target = null, passthrough = fa
         close: () => new Promise((r) => server.close(() => r())),
         misses,
         recorded,
+        calls,
         get hits() {
           return hits;
         }
@@ -10123,7 +10141,7 @@ function requiresOnPath(project, p) {
   return out;
 }
 var subflowKind = (sf) => sf?.shell ? "shell" : sf?.seed ? "seed" : sf?.mock ? "mock" : "ui";
-var mockUrl = (project, p, base) => `${base ?? `http://localhost:${project.app.mock.port}`}${MOCK_PREFIX}${mockKey(mockSets(project, requiresOnPath(project, p)))}`;
+var mockUrl = (project, p, base, tag = null) => `${base ?? `http://localhost:${project.app.mock.port}`}${MOCK_PREFIX}${mockKey(mockSets(project, requiresOnPath(project, p)))}${tag ? `!${tag}` : ""}`;
 function sessionKey(project, p) {
   const reqs = requiresOnPath(project, p).filter((r) => !["shell", "mock"].includes(subflowKind(project.subflows[r])));
   if (!reqs.length || !reqs.every((r) => subflowKind(project.subflows[r]) === "ui" && project.subflows[r].keep)) return null;
@@ -10154,7 +10172,7 @@ function pathToText(project, p) {
   }).join(" \u2192 ");
   return d.requires.length ? `[ch\u1EA1y tr\u01B0\u1EDBc: ${d.requires.join(", ")}] ${text}` : text;
 }
-function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false, mockBase = null } = {}) {
+function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false, mockBase = null, mockTag = null } = {}) {
   const { screens, app, subflows } = project;
   const web = app.platform === "web";
   if (!web && !app.id) throw new Error("Thi\u1EBFu app.id trong screens.yaml.");
@@ -10171,7 +10189,7 @@ function buildFlow(project, p, { screenshot = null, shots = {}, name = null, con
   const args = {
     ...app.launchArgs ?? {},
     ...seeds.length ? { mflow_seed: seeds.join(",") } : {},
-    ...app.mock ? { [app.mock.arg]: mockUrl(project, p, mockBase) } : {}
+    ...app.mock ? { [app.mock.arg]: mockUrl(project, p, mockBase, mockTag) } : {}
   };
   if (Object.keys(args).length && !web) launch.arguments = args;
   steps.push(Object.keys(launch).length ? { launchApp: launch } : "launchApp");
@@ -10369,9 +10387,9 @@ import { spawn, spawnSync, execFileSync as execFileSync3 } from "node:child_proc
 var import_pngjs = __toESM(require_png(), 1);
 import fs6 from "node:fs";
 import path7 from "node:path";
-import crypto3 from "node:crypto";
+import crypto4 from "node:crypto";
 import { execFileSync as execFileSync2 } from "node:child_process";
-var sha1 = (file2) => crypto3.createHash("sha1").update(fs6.readFileSync(file2)).digest("hex");
+var sha1 = (file2) => crypto4.createHash("sha1").update(fs6.readFileSync(file2)).digest("hex");
 var pad = (n) => String(n).padStart(3, "0");
 var stamp = (at) => new Date(at).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 function versionFile(project, id, at, v) {
@@ -10551,6 +10569,13 @@ function pruneRunArtifacts(project, keep = 10) {
   for (const d of old) fs6.rmSync(path7.join(dir, d), { recursive: true, force: true });
   return old.length;
 }
+function pruneRuns(project, keep = 50) {
+  const dir = runsDir(project);
+  if (!fs6.existsSync(dir)) return 0;
+  const old = fs6.readdirSync(dir).filter((f) => /^R-.*\.json$/.test(f)).sort().reverse().slice(keep);
+  for (const f of old) fs6.rmSync(path7.join(dir, f), { force: true });
+  return old.length;
+}
 var runArtifactsDir = (project, run, screenId) => path7.join(runsDir(project), run.id, screenId);
 function saveRun(project, run) {
   const r = run.results;
@@ -10677,7 +10702,7 @@ async function openScreen(project, id, opts = {}) {
   if (m) {
     const server = await startMockServer(project, { port: m.port, target: opts.target ?? m.target, passthrough: m.passthrough, log: (l) => console.log(l) });
     const { host, cleanup } = mockHost(project, server.port, [opts.device ?? null]);
-    mock = { server, cleanup, base: `http://${host}:${server.port}` };
+    mock = { server, cleanup, base: `http://${host}:${server.port}`, n: 0 };
   }
   let content = buildFlow(project, p, { mockBase: mock?.base });
   if (opts.record) content = content.replace(/\/_mflow\/[^\s&"']+/, `/_mflow/rec~${opts.record}`);
@@ -10813,6 +10838,7 @@ async function capture(project, ids, opts = {}) {
   fs7.mkdirSync(project.shotsDir, { recursive: true });
   if (migrateVersionNames(project, shots)) writeSnapshots(project, shots);
   pruneRunArtifacts(project, project.app.keepRunArtifacts ?? 10);
+  pruneRuns(project, (project.app.keepRuns ?? 50) - 1);
   const log = opts.onLog ?? (() => {
   });
   const progress = () => opts.onProgress?.(run);
@@ -10877,10 +10903,25 @@ async function capture(project, ids, opts = {}) {
   if (project.app.mock && flows.length) {
     const server = await startMockServer(project, { port: project.app.mock.port, target: project.app.mock.target, passthrough: project.app.mock.passthrough, log: (l) => log(l, "mock", "mflow") });
     const { host, cleanup } = mockHost(project, server.port, web ? [null] : laneDevices);
-    mock = { server, cleanup, base: `http://${host}:${server.port}` };
+    mock = { server, cleanup, base: `http://${host}:${server.port}`, n: 0 };
     log(`Mock API: ${mock.base} (app nh\u1EADn qua launch argument "${project.app.mock.arg}")`);
   }
   const mockBase = mock?.base ?? null;
+  const tagFlow = (f) => mock ? f.mockTag = `f${++mock.n}` : null;
+  const apisOf = (flow, file2) => {
+    if (!mock || !flow.mockTag) return null;
+    const at = fs7.statSync(file2).mtimeMs;
+    flow.shotTimes ??= [];
+    const prev = Math.max(0, ...flow.shotTimes.filter((t) => t < at));
+    flow.shotTimes.push(at);
+    const seen = /* @__PURE__ */ new Set();
+    return mock.server.calls.filter((c) => c.tag === flow.mockTag && c.at > prev && c.at <= at + 50).filter((c) => {
+      const k = `${c.method} ${c.path}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).map(({ method, path: p, mock: m }) => ({ method, path: p, mock: m }));
+  };
   const missesOf = (f) => {
     if (!mock) return [];
     const key = mockKey(mockSets(project, requiresOnPath(project, f.path)));
@@ -10895,7 +10936,10 @@ async function capture(project, ids, opts = {}) {
   const t0 = Date.now();
   const record = (screen, file2, flow) => {
     const at = (/* @__PURE__ */ new Date()).toISOString();
+    const apis = apisOf(flow, file2);
     const rec = recordShot(project, shots, screen, file2, { run: run.id, commit: run.git?.commit ?? null, at });
+    if (apis) shots[screen].apis = apis;
+    if (project.screens[screen]) shots[screen].decl = declHash(project.screens[screen]);
     writeSnapshots(project, shots);
     if (rec.status === "changed") {
       for (const n of project.notes) {
@@ -10951,7 +10995,7 @@ async function capture(project, ids, opts = {}) {
     const files = lane.flows.map((f, i) => {
       const shotsAt = Object.fromEntries(f.screens.map((s) => [s, shotName(f, s)]));
       const file2 = path8.join(flowDir, `${String(i + 1).padStart(2, "0")}-${f.target}.yaml`);
-      fs7.writeFileSync(file2, buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession, mockBase }));
+      fs7.writeFileSync(file2, buildFlow(project, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession, mockBase, mockTag: tagFlow(f) }));
       return file2;
     });
     const done = /* @__PURE__ */ new Set();
@@ -11020,7 +11064,7 @@ async function capture(project, ids, opts = {}) {
         const missing = pendingOf(f);
         f.retrying = true;
         const file2 = path8.join(flowDir, `retry${i}-${String(j + 1).padStart(2, "0")}-${f.target}.yaml`);
-        fs7.writeFileSync(file2, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, shotName(f, s)])), name: `mflow-${f.target}`, mockBase }));
+        fs7.writeFileSync(file2, buildFlow(project, f.path, { shots: Object.fromEntries(missing.map((s) => [s, shotName(f, s)])), name: `mflow-${f.target}`, mockBase, mockTag: tagFlow(f) }));
         return file2;
       });
       failOut = `${out}-retry${i}`;
@@ -11035,10 +11079,11 @@ async function capture(project, ids, opts = {}) {
       const failure = opts.signal?.aborted ? null : readFailure(project, f.retrying ? failOut : out, f.path, { match: f.target });
       const st = failure?.stuckAt;
       const where = !st ? "" : st.kind === "tap" ? ` K\u1EB9t khi b\u1EA5m ${st.action} tr\xEAn m\xE0n ${st.from}.` : st.kind === "state" ? ` T\u1EDBi m\xE0n ${st.from} r\u1ED3i nh\u01B0ng kh\xF4ng v\xE0o \u0111\u01B0\u1EE3c tr\u1EA1ng th\xE1i "${st.action}" (m\u1ED9t b\u01B0\u1EDBc trong steps l\u1ED7i).` : st.kind === "ready" ? ` M\xE0n ${st.to} m\u1EDF r\u1ED3i nh\u01B0ng d\u1EEF li\u1EC7u ch\u01B0a t\u1EA3i xong (kh\xF4ng th\u1EA5y ${st.ready}).` : ` Kh\xF4ng th\u1EA5y m\xE0n ${st.to}${st.action ? ` sau khi b\u1EA5m ${st.action}` : ""}.`;
+      const noServer = web && !st && /launchApp/.test(JSON.stringify(failure?.step ?? "")) ? ` Kh\xF4ng m\u1EDF \u0111\u01B0\u1EE3c ${project.app.url}: dev server/staging \u0111\xE3 ch\u1EA1y ch\u01B0a?` : "";
       const lack = missesOf(f);
       const noMock = lack.length ? ` API ch\u01B0a c\xF3 mock: ${lack.map((m) => `${m.method} ${m.path} (th\xEAm ${m.suggest})`).join(", ")}.` : "";
       for (const s of missing) {
-        const error = opts.signal?.aborted ? "\u0110\xE3 h\u1EE7y." : `Maestro d\u1EEBng gi\u1EEFa \u0111\u01B0\u1EDDng.${where}${noMock}`;
+        const error = opts.signal?.aborted ? "\u0110\xE3 h\u1EE7y." : `Maestro d\u1EEBng gi\u1EEFa \u0111\u01B0\u1EDDng.${where}${noServer}${noMock}`;
         log(`\u2717 ${s}: ${error}`);
         run.results.push({ screen: s, status: "failed", error, failure, ...lack.length ? { mockMisses: lack } : {}, path: pathToText(project, findPath(project, s)), ms: Date.now() - t0, flow: f.target, ...f.retrying ? { retried: true } : {} });
       }
@@ -11059,90 +11104,12 @@ async function capture(project, ids, opts = {}) {
 
 // cli/lib/screens.mjs
 var import_yaml3 = __toESM(require_dist(), 1);
-import fs8 from "node:fs";
-import path9 from "node:path";
-function splitScreens(project, { byGroup = false } = {}) {
-  const text = fs8.readFileSync(project.screensFile, "utf8");
-  const doc = import_yaml3.default.parseDocument(text);
-  const node = doc.get("screens", true);
-  if (!node || !import_yaml3.default.isMap(node) || !node.items.length) return [];
-  const slug2 = (g) => String(g).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "khac";
-  const plan = node.items.map((pair, i) => {
-    const id = String(pair.key.value ?? pair.key);
-    const group = import_yaml3.default.isMap(pair.value) ? pair.value.get("group") : null;
-    const dir = byGroup && group ? path9.join(project.screensDir, slug2(group)) : project.screensDir;
-    const comment = pair.key?.commentBefore ?? (i === 0 ? node.commentBefore : null) ?? null;
-    return { id, pair, comment, file: path9.join(dir, `${id}.yaml`) };
-  });
-  const exists = plan.filter((x) => fs8.existsSync(x.file));
-  if (exists.length) throw new Error(`\u0110\xE3 c\xF3 file: ${exists.map((x) => path9.relative(project.root, x.file)).join(", ")}. X\xF3a ho\u1EB7c g\u1ED9p tay tr\u01B0\u1EDBc.`);
-  for (const { id, pair, comment: before, file: file2 } of plan) {
-    const d = new import_yaml3.default.Document(pair.value ?? {});
-    d.commentBefore = ` M\xE0n "${id}" (id = t\xEAn file). Code g\u1EAFn screen_${id} v\xE0o view g\u1ED1c. C\xFA ph\xE1p: references/screens-yaml.md${before ? `
-${before}` : ""}`;
-    fs8.mkdirSync(path9.dirname(file2), { recursive: true });
-    fs8.writeFileSync(file2, d.toString({ lineWidth: 0, flowCollectionPadding: false }));
-  }
-  doc.delete("screens");
-  const out = doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trimEnd() + "\n\n# M\xE0n h\xECnh: m\u1ED7i m\xE0n m\u1ED9t file .mflow/screens/<id>.yaml (c\xF9ng c\xE1c tr\u1EA1ng th\xE1i c\u1EE7a n\xF3).\n";
-  fs8.writeFileSync(project.screensFile, out);
-  return plan.map((x) => path9.relative(project.root, x.file));
-}
-function describeScreen(project, id) {
-  const s = project.screens[id];
-  if (!s) {
-    const near = Object.keys(project.screens).filter((k) => k.includes(id) || id.includes(k)).slice(0, 8);
-    throw new Error(`Kh\xF4ng c\xF3 m\xE0n "${id}".${near.length ? ` G\u1EA7n gi\u1ED1ng: ${near.join(", ")}.` : ""}`);
-  }
-  const incoming = [];
-  for (const o of Object.values(project.screens)) {
-    for (const a of o.actions) if (a.to === id) incoming.push({ from: o.id, id: a.id, label: a.label });
-    for (const e of stateEdges(project, o.id)) if (e.to === id) incoming.push({ from: o.id, id: e.id, label: e.label, state: true });
-  }
-  const p = findPath(project, id);
-  const shot = readShots(project)[id] ?? null;
-  return {
-    id,
-    name: s.name,
-    group: s.group,
-    source: s.source,
-    files: s.files,
-    parent: s.parent,
-    state: s.state,
-    from: s.from ?? null,
-    steps: s.steps ?? null,
-    requires: s.requires,
-    deepLink: s.deepLink,
-    ready: s.ready,
-    timeout: s.timeout,
-    path: p ? pathToText(project, p) : null,
-    mock: p && project.app.mock ? mockKey(mockSets(project, requiresOnPath(project, p))) : null,
-    incoming,
-    actions: s.actions.map((a) => ({ id: a.id, label: a.label, to: a.to, custom: Boolean(a.steps) })),
-    states: s.states.map((sid) => ({ id: sid, name: project.screens[sid].stateName, from: project.screens[sid].from, requires: project.screens[sid].requires, steps: project.screens[sid].steps.length, ready: project.screens[sid].ready })),
-    shot: shot ? { v: shot.v ?? null, file: shot.file ?? null, at: shot.checkedAt ?? shot.capturedAt ?? null } : null,
-    notes: project.notes.filter((n) => n.screen === id && n.status !== "done").map((n) => ({ id: n.id, status: n.status, text: n.text }))
-  };
-}
-function screenToText(d) {
-  const L = [];
-  L.push(`${d.id} \xB7 ${d.name}${d.source ? `   (${d.source})` : ""}`);
-  if (d.parent) L.push(`Tr\u1EA1ng th\xE1i "${d.state}" c\u1EE7a m\xE0n ${d.parent}${d.from ? `, \u0111i ti\u1EBFp t\u1EEB ${d.parent}@${d.from}` : ""}${d.steps?.length ? `, ${d.steps.length} b\u01B0\u1EDBc` : ""}`);
-  const meta = [d.group && `nh\xF3m ${d.group}`, d.requires.length && `requires ${d.requires.join(", ")}`, d.deepLink && `deepLink ${d.deepLink}`, d.ready && `ready ${d.ready}`, d.mock && `mock ${d.mock}`].filter(Boolean);
-  if (meta.length) L.push(meta.join(" \xB7 "));
-  L.push(`\u0110\u01B0\u1EDDng \u0111i: ${d.path ?? "KH\xD4NG C\xD3 (kh\xF4ng m\xE0n n\xE0o tr\u1ECF t\u1EDBi, kh\xF4ng deepLink)"}`);
-  L.push(`V\xE0o t\u1EEB: ${d.incoming.length ? d.incoming.map((x) => `${x.from} [${x.state ? `tr\u1EA1ng th\xE1i "${x.label}"` : `${x.id} "${x.label}"`}]`).join(", ") : "\u2014"}`);
-  if (d.actions.length) L.push(`\u0110i t\u1EDBi: ${d.actions.map((a) => `${a.id} "${a.label}" \u2192 ${a.to ?? "?"}${a.custom ? " (steps)" : ""}`).join(", ")}`);
-  if (d.states.length) L.push(`Tr\u1EA1ng th\xE1i: ${d.states.map((x) => `${x.id} "${x.name}"${x.requires.length ? ` requires ${x.requires.join(",")}` : ""}${x.steps ? ` ${x.steps} b\u01B0\u1EDBc` : ""}`).join(" \xB7 ")}`);
-  if (d.files.length) L.push(`Code: ${d.files.join(", ")}`);
-  L.push(`\u1EA2nh: ${d.shot ? `v${d.shot.v ?? "?"}${d.shot.at ? ` (${d.shot.at.slice(0, 16).replace("T", " ")})` : ""}` : "ch\u01B0a c\xF3"}`);
-  if (d.notes.length) L.push(`Task: ${d.notes.map((n) => `${n.id} [${n.status}] ${n.text}`).join(" | ")}`);
-  return L.join("\n");
-}
-
-// cli/lib/graph.mjs
 import fs9 from "node:fs";
 import path10 from "node:path";
+
+// cli/lib/graph.mjs
+import fs8 from "node:fs";
+import path9 from "node:path";
 import { execFileSync as execFileSync4 } from "node:child_process";
 function staleScreens(project, shots = readShots(project), runs = listRuns(project, 20)) {
   const last = {};
@@ -11158,18 +11125,13 @@ function staleScreens(project, shots = readShots(project), runs = listRuns(proje
       const since = new Date(e.checkedAt ?? e.capturedAt).getTime();
       const edited = s.files.filter((f) => {
         try {
-          return fs9.statSync(path10.resolve(project.root, f)).mtimeMs > since;
+          return fs8.statSync(path9.resolve(project.root, f)).mtimeMs > since;
         } catch {
           return false;
         }
       });
-      if (edited.length) reasons.push(`s\u1EEDa code: ${edited.map((f) => path10.basename(f)).join(", ")}`);
-      if (s.source && !s.source.endsWith("screens.yaml")) {
-        try {
-          if (fs9.statSync(path10.resolve(project.root, s.source)).mtimeMs > since) reasons.push(`s\u1EEDa khai b\xE1o: ${s.source}`);
-        } catch {
-        }
-      }
+      if (edited.length) reasons.push(`s\u1EEDa code: ${edited.map((f) => path9.basename(f)).join(", ")}`);
+      if (e.decl && e.decl !== declHash(s)) reasons.push(`s\u1EEDa khai b\xE1o${s.source ? `: ${s.source}` : ""}`);
       const fixed = project.notes.filter((n) => n.screen === s.id && n.resolution && n.status === "review" && new Date(n.updated ?? 0).getTime() > since);
       if (fixed.length) reasons.push(`dev b\xE1o \u0111\xE3 s\u1EEDa ${fixed.map((n) => n.id).join(", ")}`);
     }
@@ -11223,6 +11185,137 @@ function changedScreens(project, base = "HEAD") {
   }
   const changed = new Set(out.split("\n").map((l) => l.trim()).filter(Boolean));
   return Object.values(project.screens).filter((s) => s.files.some((f) => changed.has(f.replace(/^\.\//, ""))) || s.source && !s.source.endsWith("screens.yaml") && changed.has(s.source)).map((s) => s.id);
+}
+
+// cli/lib/screens.mjs
+function splitScreens(project, { byGroup = false } = {}) {
+  const text = fs9.readFileSync(project.screensFile, "utf8");
+  const doc = import_yaml3.default.parseDocument(text);
+  const node = doc.get("screens", true);
+  if (!node || !import_yaml3.default.isMap(node) || !node.items.length) return [];
+  const slug2 = (g) => String(g).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "khac";
+  const plan = node.items.map((pair, i) => {
+    const id = String(pair.key.value ?? pair.key);
+    const group = import_yaml3.default.isMap(pair.value) ? pair.value.get("group") : null;
+    const dir = byGroup && group ? path10.join(project.screensDir, slug2(group)) : project.screensDir;
+    const comment = pair.key?.commentBefore ?? (i === 0 ? node.commentBefore : null) ?? null;
+    return { id, pair, comment, file: path10.join(dir, `${id}.yaml`) };
+  });
+  const exists = plan.filter((x) => fs9.existsSync(x.file));
+  if (exists.length) throw new Error(`\u0110\xE3 c\xF3 file: ${exists.map((x) => path10.relative(project.root, x.file)).join(", ")}. X\xF3a ho\u1EB7c g\u1ED9p tay tr\u01B0\u1EDBc.`);
+  for (const { id, pair, comment: before, file: file2 } of plan) {
+    const d = new import_yaml3.default.Document(pair.value ?? {});
+    d.commentBefore = ` M\xE0n "${id}" (id = t\xEAn file). Code g\u1EAFn screen_${id} v\xE0o view g\u1ED1c. C\xFA ph\xE1p: references/screens-yaml.md${before ? `
+${before}` : ""}`;
+    fs9.mkdirSync(path10.dirname(file2), { recursive: true });
+    fs9.writeFileSync(file2, d.toString({ lineWidth: 0, flowCollectionPadding: false }));
+  }
+  doc.delete("screens");
+  const out = doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trimEnd() + "\n\n# M\xE0n h\xECnh: m\u1ED7i m\xE0n m\u1ED9t file .mflow/screens/<id>.yaml (c\xF9ng c\xE1c tr\u1EA1ng th\xE1i c\u1EE7a n\xF3).\n";
+  fs9.writeFileSync(project.screensFile, out);
+  return plan.map((x) => path10.relative(project.root, x.file));
+}
+function describeScreen(project, id) {
+  const s = project.screens[id];
+  if (!s) {
+    const near = Object.keys(project.screens).filter((k) => k.includes(id) || id.includes(k)).slice(0, 8);
+    throw new Error(`Kh\xF4ng c\xF3 m\xE0n "${id}".${near.length ? ` G\u1EA7n gi\u1ED1ng: ${near.join(", ")}.` : ""}`);
+  }
+  const incoming = [];
+  for (const o of Object.values(project.screens)) {
+    for (const a of o.actions) if (a.to === id) incoming.push({ from: o.id, id: a.id, label: a.label });
+    for (const e of stateEdges(project, o.id)) if (e.to === id) incoming.push({ from: o.id, id: e.id, label: e.label, state: true });
+  }
+  const p = findPath(project, id);
+  const shot = readShots(project)[id] ?? null;
+  return {
+    id,
+    name: s.name,
+    group: s.group,
+    source: s.source,
+    files: s.files,
+    parent: s.parent,
+    state: s.state,
+    from: s.from ?? null,
+    steps: s.steps ?? null,
+    requires: s.requires,
+    deepLink: s.deepLink,
+    ready: s.ready,
+    timeout: s.timeout,
+    path: p ? pathToText(project, p) : null,
+    mock: p && project.app.mock ? mockKey(mockSets(project, requiresOnPath(project, p))) : null,
+    incoming,
+    actions: s.actions.map((a) => ({ id: a.id, label: a.label, to: a.to, custom: Boolean(a.steps) })),
+    states: s.states.map((sid) => ({ id: sid, name: project.screens[sid].stateName, from: project.screens[sid].from, requires: project.screens[sid].requires, steps: project.screens[sid].steps.length, ready: project.screens[sid].ready })),
+    shot: shot ? { v: shot.v ?? null, file: shot.file ?? null, at: shot.checkedAt ?? shot.capturedAt ?? null } : null,
+    apis: shot?.apis ?? null,
+    // ghi ở lần chụp gần nhất có mock
+    notes: project.notes.filter((n) => n.screen === id && n.status !== "done").map((n) => ({ id: n.id, status: n.status, text: n.text }))
+  };
+}
+function screenToText(d) {
+  const L = [];
+  L.push(`${d.id} \xB7 ${d.name}${d.source ? `   (${d.source})` : ""}`);
+  if (d.parent) L.push(`Tr\u1EA1ng th\xE1i "${d.state}" c\u1EE7a m\xE0n ${d.parent}${d.from ? `, \u0111i ti\u1EBFp t\u1EEB ${d.parent}@${d.from}` : ""}${d.steps?.length ? `, ${d.steps.length} b\u01B0\u1EDBc` : ""}`);
+  const meta = [d.group && `nh\xF3m ${d.group}`, d.requires.length && `requires ${d.requires.join(", ")}`, d.deepLink && `deepLink ${d.deepLink}`, d.ready && `ready ${d.ready}`, d.mock && `mock ${d.mock}`].filter(Boolean);
+  if (meta.length) L.push(meta.join(" \xB7 "));
+  L.push(`\u0110\u01B0\u1EDDng \u0111i: ${d.path ?? "KH\xD4NG C\xD3 (kh\xF4ng m\xE0n n\xE0o tr\u1ECF t\u1EDBi, kh\xF4ng deepLink)"}`);
+  L.push(`V\xE0o t\u1EEB: ${d.incoming.length ? d.incoming.map((x) => `${x.from} [${x.state ? `tr\u1EA1ng th\xE1i "${x.label}"` : `${x.id} "${x.label}"`}]`).join(", ") : "\u2014"}`);
+  if (d.actions.length) L.push(`\u0110i t\u1EDBi: ${d.actions.map((a) => `${a.id} "${a.label}" \u2192 ${a.to ?? "?"}${a.custom ? " (steps)" : ""}`).join(", ")}`);
+  if (d.states.length) L.push(`Tr\u1EA1ng th\xE1i: ${d.states.map((x) => `${x.id} "${x.name}"${x.requires.length ? ` requires ${x.requires.join(",")}` : ""}${x.steps ? ` ${x.steps} b\u01B0\u1EDBc` : ""}`).join(" \xB7 ")}`);
+  if (d.files.length) L.push(`Code: ${d.files.join(", ")}`);
+  if (d.apis) L.push(`API (l\u1EA7n ch\u1EE5p g\u1EA7n nh\u1EA5t): ${d.apis.length ? d.apis.map((a) => `${a.method} ${a.path} \u2192 ${a.mock ?? "CH\u01AFA C\xD3 MOCK"}`).join(" \xB7 ") : "kh\xF4ng g\u1ECDi API n\xE0o"}`);
+  L.push(`\u1EA2nh: ${d.shot ? `v${d.shot.v ?? "?"}${d.shot.at ? ` (${d.shot.at.slice(0, 16).replace("T", " ")})` : ""}` : "ch\u01B0a c\xF3"}`);
+  if (d.notes.length) L.push(`Task: ${d.notes.map((n) => `${n.id} [${n.status}] ${n.text}`).join(" | ")}`);
+  return L.join("\n");
+}
+function projectStatus(project, { limit = 15 } = {}) {
+  const runs = listRuns(project, 20);
+  const last = runs[0] ?? null;
+  const issues = validate(project, { code: true });
+  const notes = project.notes.filter((n) => n.status !== "done");
+  const stale = staleScreens(project, readShots(project), runs);
+  return {
+    screens: Object.keys(project.screens).length,
+    lastRun: last && {
+      id: last.id,
+      at: last.startedAt,
+      counts: last.counts ?? null,
+      failed: last.results.filter((r) => r.status === "failed").map((r) => ({ screen: r.screen, error: r.error })),
+      flaky: last.results.filter((r) => r.retried && r.status !== "failed").map((r) => r.screen)
+    },
+    review: notes.filter((n) => n.status === "review").map((n) => ({ id: n.id, screen: n.screen, author: n.author ?? null, text: n.text })),
+    open: notes.filter((n) => n.status !== "review").map((n) => ({ id: n.id, screen: n.screen, status: n.status, author: n.author ?? null, text: n.text })),
+    stale: Object.entries(stale).map(([screen, why]) => ({ screen, why })),
+    errors: issues.filter((i) => i.level === "error").map((i) => ({ screen: i.screen, message: i.message, file: i.file ?? null })),
+    warnings: issues.filter((i) => i.level !== "error").length,
+    limit
+  };
+}
+function statusToText(st) {
+  const L = [], cut = (t, n = 90) => t.length > n ? `${t.slice(0, n - 1)}\u2026` : t;
+  const more = (list) => list.length > st.limit ? [`  \u2026 v\xE0 ${list.length - st.limit} m\u1EE5c n\u1EEFa (--json \u0111\u1EC3 xem h\u1EBFt)`] : [];
+  const r = st.lastRun;
+  if (r) {
+    const c = r.counts;
+    L.push(`L\u01B0\u1EE3t g\u1EA7n nh\u1EA5t ${r.id}${c ? `: ${c.total - c.failed}/${c.total} m\xE0n ch\u1EE5p \u0111\u01B0\u1EE3c, ${c.changed} \u0111\u1ED5i, ${c.failed} l\u1ED7i` : ""}`);
+    for (const f of r.failed.slice(0, st.limit)) L.push(`  \u2717 ${f.screen}: ${cut(f.error ?? "", 140)}`);
+    L.push(...more(r.failed));
+    if (r.flaky.length) L.push(`  \u21BB ch\u1EADp ch\u1EDDn: ${r.flaky.join(", ")}`);
+  } else L.push("Ch\u01B0a c\xF3 l\u01B0\u1EE3t ch\u1EE5p n\xE0o.");
+  L.push(`Task ch\u1EDD QC: ${st.review.length}`);
+  for (const n of st.review.slice(0, st.limit)) L.push(`  ${n.id} [${n.screen}] ${cut(n.text)}${n.author ? ` \xB7 ${n.author}` : ""}`);
+  L.push(...more(st.review));
+  L.push(`Task \u0111ang m\u1EDF: ${st.open.length}`);
+  for (const n of st.open.slice(0, st.limit)) L.push(`  ${n.id} [${n.screen}] ${n.status === "in_progress" ? "(\u0111ang l\xE0m) " : ""}${cut(n.text)}${n.author ? ` \xB7 ${n.author}` : ""}`);
+  L.push(...more(st.open));
+  L.push(`C\u1EA7n ch\u1EE5p l\u1EA1i: ${st.stale.length}`);
+  for (const s of st.stale.slice(0, st.limit)) L.push(`  ${s.screen}: ${s.why.join("; ")}`);
+  L.push(...more(st.stale));
+  L.push(`B\u1EA3n \u0111\u1ED3: ${st.screens} m\xE0n \xB7 ${st.errors.length} l\u1ED7i \xB7 ${st.warnings} c\u1EA3nh b\xE1o`);
+  for (const e of st.errors.slice(0, st.limit)) L.push(`  \u2717 ${e.screen ? `[${e.screen}] ` : ""}${e.message}${e.file && !e.file.endsWith("screens.yaml") ? ` (${e.file})` : ""}`);
+  L.push(...more(st.errors));
+  return L.join("\n");
 }
 
 // cli/lib/serve.mjs
@@ -11724,6 +11817,7 @@ function taskContext(project, id) {
     element,
     code,
     path: p ? pathToText(project, p) : null,
+    apis: snap?.apis ?? null,
     commands: { open: `mflow open ${screen.id}`, capture: `mflow capture ${screen.id}`, resolve: `mflow resolve ${note.id} "<\u0111\xE3 s\u1EEDa g\xEC>"` },
     images
   };
@@ -11752,6 +11846,7 @@ function taskToMarkdown(ctx, root) {
   L.push("", `**C\u1EA7n s\u1EEDa:** ${t.text}`, "");
   L.push(`- M\xE0n h\xECnh: ${s.name} (\`${s.id}\`, view g\u1ED1c \`${s.tag ?? screenTag(s.id)}\`)`);
   if (s.source) L.push(`- Khai b\xE1o m\xE0n (n\xFAt, tr\u1EA1ng th\xE1i, ready): \`${s.source}\``);
+  if (ctx.apis?.length) L.push(`- API c\u1EE7a m\xE0n (mock): ${ctx.apis.map((a) => `${a.method} ${a.path} \u2192 ${a.mock ? `\`${a.mock}\`` : "ch\u01B0a c\xF3 mock"}`).join(", ")}`);
   if (s.parent) {
     L.push(`- Tr\u1EA1ng th\xE1i: "${s.stateName}" c\u1EE7a m\xE0n \`${s.parent}\`${s.description ? `: ${s.description}` : ""}. Ch\u1EC9 s\u1EEDa ph\u1EA7n giao di\u1EC7n c\u1EE7a tr\u1EA1ng th\xE1i n\xE0y, kh\xF4ng l\xE0m h\u1ECFng tr\u1EA1ng th\xE1i kh\xE1c c\u1EE7a m\xE0n.`);
     if (s.requires?.length) L.push(`- D\u1EEF li\u1EC7u c\u1EE7a tr\u1EA1ng th\xE1i: ${s.requires.map((r) => `\`${r}\``).join(", ")}`);
@@ -11793,7 +11888,9 @@ C\xE1ch d\xF9ng: mflow <l\u1EC7nh> [tham s\u1ED1] [--dir <th\u01B0 m\u1EE5c app>
   init --platform android|ios --app-id <id> [--name <t\xEAn>] [--no-skill]
   init --platform web --url <http://localhost:5173> [--name <t\xEAn>]
                                T\u1EA1o .mflow/ v\xE0 c\xE0i Claude Code skill v\xE0o .claude/skills/
-  validate [--code]            Ki\u1EC3m tra b\u1EA3n \u0111\u1ED3 m\xE0n h\xECnh; --code \u0111\u1ED1i chi\u1EBFu id trong source code
+  validate [<m\xE0n...>] [--code] Ki\u1EC3m tra b\u1EA3n \u0111\u1ED3 m\xE0n h\xECnh; --code \u0111\u1ED1i chi\u1EBFu id trong source code.
+                               C\xF3 <m\xE0n>: m\u1ECDi l\u1ED7i + c\u1EA3nh b\xE1o c\u1EE7a ri\xEAng c\xE1c m\xE0n \u0111\xF3 (g\u1ECDn cho app l\u1EDBn)
+  status                       T\xF3m t\u1EAFt: l\u01B0\u1EE3t ch\u1EE5p g\u1EA7n nh\u1EA5t (l\u1ED7i), task ch\u1EDD QC/\u0111ang m\u1EDF, m\xE0n c\u1EA7n ch\u1EE5p l\u1EA1i, l\u1ED7i b\u1EA3n \u0111\u1ED3
   show <m\xE0n>                   M\u1ED9t m\xE0n: file khai b\xE1o, \u0111\u01B0\u1EDDng \u0111i, v\xE0o t\u1EEB \u0111\xE2u, n\xFAt, tr\u1EA1ng th\xE1i, \u1EA3nh, task
   split [--by-group]           T\xE1ch kh\u1ED1i screens: trong screens.yaml th\xE0nh .mflow/screens/<id>.yaml
   path <m\xE0n>  [--yaml]         In \u0111\u01B0\u1EDDng \u0111i t\u1EDBi m\xE0n h\xECnh (d\u1EA1ng ch\u1EEF ho\u1EB7c flow Maestro)
@@ -11810,6 +11907,7 @@ C\xE1ch d\xF9ng: mflow <l\u1EC7nh> [tham s\u1ED1] [--dir <th\u01B0 m\u1EE5c app>
                                [--device <id>] [--devices auto|id1,id2] chia flow cho nhi\u1EC1u m\xE1y ch\u1EA1y song song
                                [--workers N] app web: N tr\xECnh duy\u1EC7t headless song song (m\u1EB7c \u0111\u1ECBnh 4)
                                [--verbose] in c\u1EA3 log Maestro/build (m\u1EB7c \u0111\u1ECBnh ch\u1EC9 in k\u1EBFt qu\u1EA3 t\u1EEBng m\xE0n v\xE0 d\xF2ng l\u1ED7i)
+                               [--dry-run] ch\u1EC9 in m\xE0n n\xE0o s\u1EBD ch\u1EE5p, g\u1ED9p th\xE0nh flow n\xE0o (kh\xF4ng ch\u1EA1y Maestro)
   runs [<R-id>]                Danh s\xE1ch l\u01B0\u1EE3t ch\u1EA1y, ho\u1EB7c chi ti\u1EBFt m\u1ED9t l\u01B0\u1EE3t (m\xE0n n\xE0o \u0111\u1ED5i/l\u1ED7i)
   versions <m\xE0n>               C\xE1c phi\xEAn b\u1EA3n \u1EA3nh c\u1EE7a m\xE0n (v1, v2, ...) v\xE0 l\u01B0\u1EE3t ch\u1EA1y t\u1EA1o ra
   diff <m\xE0n> [<vA>] [<vB>]     So 2 phi\xEAn b\u1EA3n (m\u1EB7c \u0111\u1ECBnh: b\u1EA3n tr\u01B0\u1EDBc v\u1EDBi b\u1EA3n hi\u1EC7n t\u1EA1i),
@@ -11871,6 +11969,7 @@ async function main(argv) {
       host: { type: "string" },
       json: { type: "boolean" },
       verbose: { type: "boolean", short: "v" },
+      "dry-run": { type: "boolean" },
       "by-group": { type: "boolean" },
       record: { type: "string" },
       target: { type: "string" },
@@ -11889,9 +11988,22 @@ async function main(argv) {
     case "init":
       return init(o);
     case "validate": {
-      const issues = validate(project(), { code: o.code });
-      if (o.json) console.log(JSON.stringify({ ok: !issues.some((i) => i.level === "error"), issues }, null, 2));
-      else printIssues(issues);
+      const p = project();
+      let issues = validate(p, { code: o.code });
+      let hidden = 0;
+      if (args.length) {
+        for (const a of args) if (!p.screens[a]) throw new Error(`Kh\xF4ng c\xF3 m\xE0n "${a}".`);
+        const base = (id) => p.screens[id]?.parent ?? id;
+        const want = new Set(args.map(base));
+        const keep = issues.filter((i) => i.level === "error" || i.screen && want.has(base(i.screen)));
+        hidden = issues.length - keep.length;
+        issues = keep;
+      }
+      if (o.json) console.log(JSON.stringify({ ok: !issues.some((i) => i.level === "error"), issues, hiddenWarnings: hidden }, null, 2));
+      else {
+        printIssues(issues);
+        if (hidden) console.log(`(${hidden} c\u1EA3nh b\xE1o c\u1EE7a m\xE0n kh\xE1c kh\xF4ng in; ch\u1EA1y mflow validate kh\xF4ng tham s\u1ED1 \u0111\u1EC3 xem h\u1EBFt)`);
+      }
       if (issues.some((i) => i.level === "error")) process.exitCode = 1;
       return;
     }
@@ -11907,6 +12019,10 @@ async function main(argv) {
       return openScreen(project(), need(args[0], "C\u1EA7n t\xEAn m\xE0n h\xECnh: mflow open <m\xE0n>"), { device: o.device, record: o.record, target: o.target });
     case "mock":
       return mockCmd(project(), args, o);
+    case "status": {
+      const st = projectStatus(project());
+      return out(st, () => statusToText(st));
+    }
     case "show": {
       const d = describeScreen(project(), need(args[0], "C\u1EA7n t\xEAn m\xE0n h\xECnh: mflow show <m\xE0n>"));
       return out(d, () => screenToText(d));
@@ -11934,6 +12050,14 @@ async function main(argv) {
         console.log(`M\xE0n b\u1ECB \u1EA3nh h\u01B0\u1EDFng: ${ids.join(", ")}`);
       }
       need(ids.length, "C\u1EA7n t\xEAn m\xE0n h\xECnh, --stale, --changed ho\u1EB7c --all.");
+      if (o["dry-run"]) {
+        const { flows, skipped } = planFlows(p, ids);
+        if (o.json) return console.log(JSON.stringify({ flows: flows.map((f) => ({ target: f.target, screens: f.screens })), skipped }, null, 2));
+        console.log(`${[...new Set(ids)].length} m\xE0n \u2192 ${flows.length} flow:`);
+        for (const f of flows) console.log(`  ${f.screens.join(", ")}`);
+        for (const s of skipped) console.log(`\u2717 ${s.screen}: ${s.error}`);
+        return;
+      }
       const print = o.json ? (l) => console.error(l) : (l) => console.log(l);
       const trigger = `capture ${o.all ? "--all" : o.stale ? "--stale" : o.changed ? `--changed${o.base ? ` --base ${o.base}` : ""}` : ids.join(" ")}`;
       const devices = o.devices === "auto" ? detectDevices(p.app.platform) : o.devices ? o.devices.split(",") : o.device ? [o.device] : null;

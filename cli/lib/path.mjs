@@ -90,8 +90,8 @@ export function requiresOnPath(project, p) {
 export const subflowKind = (sf) => (sf?.shell ? 'shell' : sf?.seed ? 'seed' : sf?.mock ? 'mock' : 'ui');
 
 /** Địa chỉ API mock cho một đường đi: <server>/_mflow/<bộ nền+bộ của các subflow mock>. */
-export const mockUrl = (project, p, base) =>
-  `${base ?? `http://localhost:${project.app.mock.port}`}${MOCK_PREFIX}${mockKey(mockSets(project, requiresOnPath(project, p)))}`;
+export const mockUrl = (project, p, base, tag = null) =>
+  `${base ?? `http://localhost:${project.app.mock.port}`}${MOCK_PREFIX}${mockKey(mockSets(project, requiresOnPath(project, p)))}${tag ? `!${tag}` : ''}`;
 
 /**
  * Khóa phiên: các flow chỉ cần cùng một nhóm subflow `keep` (vd. login) dùng chung phiên trên một máy:
@@ -142,8 +142,9 @@ export function pathToText(project, p) {
  * - shots: { <màn>: đường dẫn } chụp thêm ở các màn dọc đường (gộp nhiều màn vào một flow).
  * - continueSession: flow trước trên cùng máy đã chạy các subflow `keep` này → không clearState, bỏ qua chúng.
  * - mockBase: địa chỉ server mock app gọi được (http://localhost:4010); có app.mock thì app nhận API qua launch argument.
+ * - mockTag: mã flow gắn vào địa chỉ mock, để biết màn nào gọi API nào.
  */
-export function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false, mockBase = null } = {}) {
+export function buildFlow(project, p, { screenshot = null, shots = {}, name = null, continueSession = false, mockBase = null, mockTag = null } = {}) {
   const { screens, app, subflows } = project;
   const web = app.platform === 'web';
   if (!web && !app.id) throw new Error('Thiếu app.id trong screens.yaml.');
@@ -162,7 +163,7 @@ export function buildFlow(project, p, { screenshot = null, shots = {}, name = nu
   const args = {
     ...(app.launchArgs ?? {}),
     ...(seeds.length ? { mflow_seed: seeds.join(',') } : {}),
-    ...(app.mock ? { [app.mock.arg]: mockUrl(project, p, mockBase) } : {}),
+    ...(app.mock ? { [app.mock.arg]: mockUrl(project, p, mockBase, mockTag) } : {}),
   };
   if (Object.keys(args).length && !web) launch.arguments = args;
   steps.push(Object.keys(launch).length ? { launchApp: launch } : 'launchApp');

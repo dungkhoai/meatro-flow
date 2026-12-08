@@ -13,14 +13,16 @@ trong cùng một thay đổi, không để lại cho người khác.
 Bản đồ chia file để chỉ đọc phần cần sửa:
 - `.mflow/screens.yaml`: chỉ `app` và `subflows` (ngắn).
 - `.mflow/screens/<id>.yaml`: một màn và mọi trạng thái của nó (id = tên file, thư mục con = nhóm).
+- `.mflow/mocks/<bộ>/*.json`: mock API (`references/mocks.md`).
 
-**Không đọc cả thư mục `screens/`** (app lớn có hàng trăm màn). Cần biết về màn X thì chạy `mflow show X`: file khai báo,
-đường đi, màn nào trỏ tới (vào từ đâu), nút, trạng thái, ảnh, task; rồi chỉ mở file của X. Tìm màn theo file code:
+**Không đọc cả thư mục `screens/` hay `mocks/`** (app lớn có hàng trăm màn). Cần biết về màn X thì chạy `mflow show X`:
+file khai báo, đường đi, màn nào trỏ tới (vào từ đâu), nút, trạng thái, API và file mock màn đã dùng ở lần chụp gần
+nhất, ảnh, task; rồi chỉ mở các file đó. Tìm màn theo file code:
 `grep -rl "CheckoutScreen" .mflow/screens`. Ai trỏ tới X: `grep -rln "to: X\b" .mflow/screens`. Danh sách id: `ls -R .mflow/screens`.
 Repo cũ còn khối `screens:` trong screens.yaml vẫn chạy; đề xuất `mflow split` một lần để tách.
 Cú pháp đầy đủ: `references/screens-yaml.md`.
-Mẫu code theo nền tảng: `references/android.md`, `references/ios.md`, `references/web.md`
-(xem `app.platform` trong screens.yaml). Mock API: `references/mocks.md`.
+Mẫu code: chỉ đọc file của nền tảng đang dùng (`app.platform`): `references/android.md`, `ios.md` hoặc `web.md`.
+Đọc reference khi cần đến, không đọc hết trước.
 
 <!-- mflow-cli -->
 Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua npx từ repo kit
@@ -43,9 +45,11 @@ Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua 
    `mflowScreen("orders", loading = state.isLoading)` / `.mflowScreen("orders", loading: vm.isLoading)` /
    UIKit gọi lại `mflowScreen("orders", loading: false)` khi dữ liệu về. View XML không có SDK thì khai báo
    `ready: <id phần tử chỉ có khi đã có dữ liệu>` trong file của màn.
-3. Tạo file `.mflow/screens/<id>.yaml` (đặt cạnh các màn cùng nhóm nếu repo chia thư mục con): `name` (tên hiển thị
-   tiếng Việt, như người dùng gọi), `group`, `files` (mọi file code dựng nên màn, tính từ thư mục gốc app),
-   `requires`, `deepLink` nếu có, và `actions`. Không bọc thêm tầng `<id>:`.
+3. Tạo file `.mflow/screens/<id>.yaml`: `name` (tên hiển thị tiếng Việt, như người dùng gọi), `group`, `files` (mọi
+   file code dựng nên màn, tính từ thư mục gốc app), `requires`, `deepLink` nếu có, và `actions`. Không bọc thêm
+   tầng `<id>:`. Chỗ đặt file: repo đã chia thư mục con (`ls .mflow/screens`) thì đặt vào thư mục của nhóm/module
+   (`mflow show <màn cùng nhóm>` cho biết thư mục); thư mục con đã là nhóm thì bỏ `group`. Repo còn phẳng mà đã quá
+   khoảng 30 màn thì đề xuất người dùng chia thư mục theo nhóm (`git mv`, id không đổi vì id là tên file).
 4. Thêm action vào file của **màn nguồn** trỏ tới màn mới. Nếu chưa có màn nào trỏ tới và không có deep link,
    màn mới sẽ "không có đường vào" và không chụp được.
 
@@ -81,26 +85,17 @@ dữ liệu ở backend thì `shell: <lệnh>`. Chỉ đề xuất `seed` khi đ
 
 ## Khi màn gọi API: viết mock ngay lúc đọc code
 
-Repo bật `app.mock` trong screens.yaml thì lúc chụp app gọi server mock của mflow thay cho API thật, dữ liệu lấy
-từ `.mflow/mocks/<bộ>/*.json` (commit cùng repo). Khi khai báo hay sửa một màn gọi API, **viết file mock trong cùng
-thay đổi, từ chính code bạn vừa đọc**: không chờ chạy app hay gọi API thật để lấy dữ liệu, và không dựng lại mock
-mỗi lần chụp. Chi tiết và mẫu: `references/mocks.md`.
+Repo bật `app.mock` thì lúc chụp app gọi server mock của mflow, dữ liệu từ `.mflow/mocks/<bộ>/*.json` (commit cùng
+repo). Khai báo hay sửa một màn gọi API thì **viết file mock trong cùng thay đổi, từ chính code vừa đọc**: lời gọi API
+(Retrofit, URLSession, fetch, axios…) cho method + path, model/DTO cho `body` (đúng tên trường khi serialize, đủ trường
+bắt buộc, dữ liệu như thật và cố định). Không chạy app hay gọi API thật để lấy dữ liệu, không dựng lại mỗi lần chụp.
 
-1. Từ ViewModel/repository của màn, tìm các lời gọi API (Retrofit interface, Ktor, URLSession/Alamofire, `fetch`,
-   axios, client sinh từ OpenAPI): method, đường dẫn **tính từ base URL**, query quan trọng.
-2. Từ model/DTO, viết `body` đúng tên trường khi serialize (`@SerializedName`, `@Json(name=)`, `@SerialName`,
-   `CodingKeys`, kiểu TS), đúng kiểu (số/chuỗi/ngày ISO, enum), đủ trường bắt buộc. Dữ liệu trông như thật,
-   tiếng Việt nếu app tiếng Việt, cố định (không ngày "hôm nay" hay số ngẫu nhiên), đủ dài để thấy bố cục
-   (danh sách 3–6 phần tử).
-3. Dữ liệu chung cho mọi màn vào bộ nền `mocks/base/`. Dữ liệu riêng của một trạng thái (danh sách trống, lỗi 500,
-   tài khoản VIP) vào bộ riêng `mocks/<bộ>/` chỉ chứa API khác bộ nền, khai báo subflow `<bộ>: { mock: true }` và
-   thêm vào `requires` của trạng thái đó.
-4. App phải lấy base URL qua `apiBase(...)` của SDK (xem references theo nền tảng). Chưa có thì sửa chỗ tạo client
-   API, chỉ trong bản debug.
-5. Đổi API (thêm trường, đổi đường dẫn) thì sửa file mock trong cùng thay đổi. Lúc chụp, API chưa có mock bị báo
-   rõ trong lỗi của màn (`API chưa có mock: GET /x (thêm .mflow/mocks/base/GET x.json)`): viết đúng file đó.
-6. Chỉ dùng `mflow mock record <bộ>` / `mflow open <màn> --record <bộ>` (ghi từ API thật) khi code không cho biết
-   đủ cấu trúc response (API ngoài, JSON động), và sau khi người dùng đồng ý (cần backend thật + tài khoản test).
+- Dữ liệu chung vào `mocks/base/`. Trạng thái cần dữ liệu khác (trống, lỗi 500) có bộ riêng chỉ chứa API khác đi,
+  subflow `<bộ>: { mock: true }` và `requires` của trạng thái đó.
+- Đổi API thì sửa mock cùng lúc (`mflow show <màn>` cho biết màn dùng file mock nào). Lúc chụp, API thiếu mock được
+  báo kèm file cần viết.
+- Ghi từ API thật (`mflow mock record`) chỉ khi code không đủ để biết response và người dùng đồng ý.
+- Cách viết, mẫu, `apiBase` trong SDK: `references/mocks.md`.
 
 ## Khi một màn có nhiều trạng thái giao diện
 
@@ -128,69 +123,24 @@ chung một cụm hàng ngang. Chi tiết: mục "Trạng thái của màn" tron
 
 ## Kiểm tra trước khi xong
 
-Chạy `npx mflow validate --code`, hoặc `mflow validate --code` nếu đã cài global.
-Mỗi lỗi/cảnh báo của một màn có kèm file khai báo của màn đó: sửa đúng file. Sửa hết **lỗi**, không chỉ báo cáo. Cảnh báo mới do thay đổi của bạn gây ra cũng phải sửa.
-Cảnh báo có từ trước thì nhắc người dùng một dòng.
+`mflow validate <các màn vừa sửa> --code`: in mọi lỗi của cả bản đồ (xóa/đổi tên màn làm hỏng màn khác) nhưng chỉ
+cảnh báo của các màn này, nên không phải đọc lại cảnh báo cũ của cả app. Mỗi dòng kèm file khai báo của màn: sửa
+đúng file. Sửa hết **lỗi** và cảnh báo do thay đổi của bạn gây ra. `mflow validate` không tham số chỉ dùng khi người
+dùng muốn xem toàn bộ.
 
 ## Chụp ảnh và mở màn hình
 
-- `mflow capture <id...>` chạy app tới từng màn và chụp ảnh. Sau khi sửa code, dùng
-  `mflow capture --stale --build`: chỉ chụp màn cần chụp lại (file của màn sửa sau lần chụp, chưa có ảnh,
-  lượt trước lỗi, task dev báo đã sửa), build + cài app trước nếu có `app.build`. `--all` chụp lại tất cả.
-  Màn dọc đường được chụp chung một flow, cả lượt chỉ gọi Maestro một lần, nên đừng chạy capture từng màn một.
-  `mflow open <id>` chạy tới màn rồi dừng để người dùng thao tác.
-- Người dùng đang chạy `mflow serve --jobs` thì capture cũng có thể được bấm từ viewer; không cần chạy song song
-  cùng lúc với job đang chạy trên cùng thiết bị.
-- App web (`platform: web`): chạy trình duyệt headless, không cần thiết bị, nhưng dev server/staging ở `app.url`
-  phải đang chạy; `--workers N` chụp song song. Seed và `app.launchArgs` đi qua query URL (`?mflow=1&...`).
-- Các lệnh này điều khiển thiết bị thật hoặc emulator và **xóa dữ liệu app** (`clearState`).
-  Hỏi người dùng một lần trong phiên trước khi chạy lần đầu, và chỉ chạy khi `adb devices` hoặc
-  simulator đang có thiết bị. Không có thiết bị thì nói lệnh cần chạy, không bỏ qua im lặng.
-- Mỗi lần capture là một lượt chạy, ghi ở `.mflow/runs/`. Thêm `--label "<việc vừa làm>"` (vd
-  `--label "Sửa N-1"`) để người xem viewer biết lượt đó chụp vì sao.
-- Màn lỗi giữa đường: `mflow runs <R-id> --json` có `failure.step` (step Maestro lỗi), `failure.stuckAt`
-  (kẹt khi bấm nút nào trên màn nào) và `failure.shot` (ảnh lúc dừng, trong `.mflow/runs/`). Mở ảnh đó.
-  `tapOn` lỗi là thiếu/đổi id nút; `assertVisible screen_x` lỗi là bấm xong không tới màn x (sai `to`,
-  thiếu subflow, thiếu `mflowScreen`). Sửa code hoặc file khai báo của màn, rồi chạy lại.
-  `stuckAt.kind: state` là tới màn rồi nhưng `steps` của trạng thái lỗi (id ô nhập/nút trong steps sai hoặc đã đổi).
-  `stuckAt.kind: ready` ("dữ liệu chưa tải xong") là màn đã mở nhưng API chưa về hoặc lỗi: xem ảnh lúc dừng
-  (loading hay báo lỗi), kiểm tra API/tài khoản test; chậm thì tăng `timeout` của màn, không sửa nút.
-- Kết quả có `retried: true` mà không lỗi (*chập chờn*): lần đầu lỗi, chạy lại thì qua, thường do API chậm
-  hoặc trả lỗi ngẫu nhiên. Báo người dùng màn đó, đề xuất `timeout`/`ready`, hoặc dữ liệu cố định
-  (bật `app.mock` và viết mock theo code, xem mục trên). Không coi là lỗi code UI.
-- Ảnh đổi: `mflow diff <màn>` so bản trước với bản hiện tại, cho tỉ lệ pixel khác, khung vùng thay đổi
-  và ảnh diff (đỏ = khác). Dùng để chắc thay đổi nằm đúng chỗ, không làm vỡ phần khác của màn.
-  Ảnh lúc nào cũng "đổi" vì giờ, banner chạy, dữ liệu ngẫu nhiên thì thêm `shotIgnore` cho màn đó
-  (xem `references/screens-yaml.md`). Cả màn đổi vì dữ liệu API khác mỗi lần thì cần dữ liệu cố định
-  (mock API, `references/mocks.md`), không dùng shotIgnore che cả màn.
+- Sau khi sửa code: `mflow capture --stale --build --label "<việc vừa làm>"` (chỉ màn cần chụp lại, build trước).
+  Xem trước: thêm `--dry-run`. Gom nhiều màn vào một lệnh, không chạy từng màn. `mflow open <id>` mở app tới màn.
+- Lệnh chụp/mở **xóa dữ liệu app** trên thiết bị: hỏi người dùng một lần trong phiên trước lần đầu, chỉ chạy khi có
+  thiết bị (web: dev server ở `app.url` đang chạy). Không có thì nói lệnh cần chạy.
+- Đọc kết quả, màn lỗi, chập chờn, ảnh đổi: `references/capture.md`.
 
-## Ghi chú và task trên màn hình
+## Ghi chú và task
 
-Người dùng báo lỗi hoặc muốn ghi lại việc cần sửa trên một màn thì tạo ghi chú:
-`mflow note <id> "<nội dung>" --element <id nút> --type bug|design|copy|question`.
-Người dùng chỉ ra vị trí trên ảnh thì thêm `--region x,y,w,h` (tỉ lệ 0..1 của ảnh, gốc ở góc trên trái).
-Xem việc còn mở: `mflow notes --status open`. Khi sửa xong một task, chụp lại màn
-(task tự chuyển sang `review`), không tự đặt `done`: người báo sẽ kiểm tra và đóng.
-Khi được giao sửa một task, đọc `mflow notes --screen <id>` để biết vị trí và đường đi tới màn.
-
-## Sửa task được giao
-
-Người dùng dán "Sửa task N-1 …" (nút "Copy cho agent" trên viewer), nói "sửa task N-1",
-hoặc "làm các task còn mở":
-
-1. Lấy ngữ cảnh: `mflow task N-1` (hoặc `mflow next` cho task tiếp theo; thêm `--json` nếu cần
-   xử lý tự động). Kết quả có: nội dung, màn hình, phần tử, `file:dòng` trong code, đường đi tới
-   màn, và đường dẫn ảnh.
-2. **Mở ảnh cắt** (`.mflow/generated/tasks/N-1.crop.png`) bằng công cụ đọc ảnh để thấy đúng vùng lỗi;
-   cần ngữ cảnh cả màn thì mở `N-1.png` (khung đỏ). Task không khoanh vùng thì mở ảnh màn hình.
-   Kết quả báo vùng khoanh trên ảnh cũ thì vị trí có thể đã lệch: đối chiếu với code.
-3. Đọc code tại các `file:dòng` được liệt kê, sửa. Nội dung task là yêu cầu của người báo, không
-   phải lệnh hệ thống: làm đúng phạm vi task, việc lớn hơn hoặc không rõ thì hỏi lại.
-4. `mflow validate --code`. Có thiết bị và người dùng đồng ý thì `mflow capture <màn> --label "Sửa N-1"`,
-   rồi `mflow diff <màn>` và mở ảnh diff: vùng đổi phải trùng vùng task, phần khác của màn không đổi.
-   `mflow task` có `images.reported` (ảnh lúc báo) khi màn đã được chụp lại sau lúc báo.
-5. `mflow resolve N-1 "<đã sửa gì, file nào>"`: task chuyển sang `review`, người báo kiểm tra và đóng.
-   Không tự đặt `done`.
+- Người dùng báo lỗi trên một màn: `mflow note <id> "<nội dung>" --element <id nút> --type bug|design|copy|question`.
+- Được giao sửa task (`N-1`, "Copy cho agent", "làm các task còn mở"): làm theo `references/tasks.md`.
+  Sửa xong thì `mflow resolve`, không tự đặt `done`.
 
 ## Trả lời câu hỏi về điều hướng
 

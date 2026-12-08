@@ -83,7 +83,7 @@
     "file": "products.png",
     "hash": "71fdc2a1edb5a24d9fd34925a45719eda607c528",
     "capturedAt": "2026-12-08T02:22:31.389Z",
-    "checkedAt": "2026-12-08T02:51:03.745Z",
+    "checkedAt": "2026-12-08T03:15:34.103Z",
     "changed": false,
     "v": 1,
     "run": "R-20261208-022216",
@@ -97,13 +97,20 @@
         "commit": "d48e9f8",
         "diff": null
       }
+    ],
+    "apis": [
+      {
+        "method": "GET",
+        "path": "/products",
+        "mock": ".mflow/mocks/base/GET products.json"
+      }
     ]
   },
   "product": {
     "file": "product.png",
     "hash": "741a72536937d22ae5f3d65a0fcd4442e63833af",
     "capturedAt": "2026-12-08T02:39:09.287Z",
-    "checkedAt": "2026-12-08T02:51:06.147Z",
+    "checkedAt": "2026-12-08T03:15:36.504Z",
     "changed": false,
     "v": 2,
     "run": "R-20261208-023857",
@@ -134,7 +141,8 @@
         "commit": "d48e9f8",
         "diff": null
       }
-    ]
+    ],
+    "apis": []
   },
   "login": {
     "file": "login.png",
@@ -200,7 +208,7 @@
     "file": "orders@empty.png",
     "hash": "2b316ddc733aaed78f2f7716531ddb60b9bb300d",
     "capturedAt": "2026-12-08T02:22:37.394Z",
-    "checkedAt": "2026-12-08T02:51:04.548Z",
+    "checkedAt": "2026-12-08T03:15:34.104Z",
     "changed": false,
     "v": 1,
     "run": "R-20261208-022216",
@@ -214,13 +222,25 @@
         "commit": "d48e9f8",
         "diff": null
       }
+    ],
+    "apis": [
+      {
+        "method": "GET",
+        "path": "/products",
+        "mock": ".mflow/mocks/base/GET products.json"
+      },
+      {
+        "method": "GET",
+        "path": "/orders",
+        "mock": ".mflow/mocks/orders_empty/GET orders.json"
+      }
     ]
   },
   "home": {
     "file": "home.png",
     "hash": "c9fc02e15c01d8166fcd897a5620392e9d20d80b",
     "capturedAt": "2026-12-08T02:22:37.795Z",
-    "checkedAt": "2026-12-08T02:51:07.347Z",
+    "checkedAt": "2026-12-08T03:15:32.916Z",
     "changed": false,
     "v": 1,
     "run": "R-20261208-022216",
@@ -234,13 +254,20 @@
         "commit": "d48e9f8",
         "diff": null
       }
+    ],
+    "apis": [
+      {
+        "method": "GET",
+        "path": "/products",
+        "mock": ".mflow/mocks/base/GET products.json"
+      }
     ]
   },
   "orders": {
     "file": "orders.png",
     "hash": "b50c362e4633afaf8e02c08aa0a94748c857b496",
     "capturedAt": "2026-12-08T02:39:14.090Z",
-    "checkedAt": "2026-12-08T02:51:08.949Z",
+    "checkedAt": "2026-12-08T03:15:34.909Z",
     "changed": false,
     "v": 2,
     "run": "R-20261208-023857",
@@ -270,6 +297,18 @@
         "run": "R-20261208-022216",
         "commit": "d48e9f8",
         "diff": null
+      }
+    ],
+    "apis": [
+      {
+        "method": "GET",
+        "path": "/products",
+        "mock": ".mflow/mocks/base/GET products.json"
+      },
+      {
+        "method": "GET",
+        "path": "/orders",
+        "mock": ".mflow/mocks/base/GET orders.json"
       }
     ]
   }

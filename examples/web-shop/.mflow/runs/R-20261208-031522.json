@@ -1,0 +1,93 @@
+{
+  "id": "R-20261208-031522",
+  "label": null,
+  "trigger": "capture orders orders@empty products product home",
+  "device": null,
+  "git": {
+    "commit": "ccfbd1c",
+    "branch": "main",
+    "dirty": true
+  },
+  "startedAt": "2026-12-08T03:15:22.458Z",
+  "finishedAt": "2026-12-08T03:15:37.876Z",
+  "results": [
+    {
+      "screen": "home",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 10441,
+      "flow": "home"
+    },
+    {
+      "screen": "products",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 11627,
+      "flow": "product"
+    },
+    {
+      "screen": "orders@empty",
+      "status": "same",
+      "v": 1,
+      "from": 1,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 11628,
+      "flow": "orders@empty"
+    },
+    {
+      "screen": "orders",
+      "status": "same",
+      "v": 2,
+      "from": 2,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 12433,
+      "flow": "orders"
+    },
+    {
+      "screen": "product",
+      "status": "same",
+      "v": 2,
+      "from": 2,
+      "diff": {
+        "ratio": 0,
+        "box": null
+      },
+      "ms": 14028,
+      "flow": "product"
+    }
+  ],
+  "plan": {
+    "screens": 5,
+    "flows": 4,
+    "reusedSessions": 0
+  },
+  "pending": [],
+  "current": [],
+  "mock": {
+    "hits": 9,
+    "misses": []
+  },
+  "counts": {
+    "total": 5,
+    "failed": 0,
+    "changed": 0,
+    "new": 0,
+    "same": 5
+  }
+}

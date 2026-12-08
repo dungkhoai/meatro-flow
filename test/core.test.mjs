@@ -538,6 +538,11 @@ test('mock API: bộ theo trạng thái, bộ sau đè bộ trước, báo API t
   assert.equal(by.orders.status, 'new');
   assert.equal(by['orders@empty'].status, 'failed');
   assert.ok(run.mock.hits >= 2);
+  // Màn nào gọi API nào, dùng file mock nào: ghi vào shots/index.json, mflow show in ra.
+  const idx = JSON.parse(fs.readFileSync(path.join(tmp, '.mflow/shots/index.json'), 'utf8'));
+  assert.deepEqual(idx.orders.apis, [{ method: 'GET', path: '/orders', mock: '.mflow/mocks/base/GET orders.json' }]);
+  const { describeScreen, screenToText } = await import('../cli/lib/screens.mjs');
+  assert.match(screenToText(describeScreen(loadProject(tmp), 'orders')), /API \(lần chụp gần nhất\): GET \/orders → \.mflow\/mocks\/base\/GET orders\.json/);
   assert.ok(lines.some((l) => /^Mock API: http:\/\/localhost:\d+/.test(l)));
 
   // Thiếu hẳn API: báo trong lỗi của màn.
@@ -612,13 +617,35 @@ test('mỗi màn một file: đọc .mflow/screens/, nhóm theo thư mục, tác
     assert.equal(p.screens.home.source, '.mflow/screens/home.yaml');
     assert.deepEqual(splitScreens(p), []);
 
-    // Sửa file khai báo của một màn sau lần chụp → chỉ màn đó (và trạng thái của nó) cần chụp lại.
-    const old = new Date(Date.now() - 60_000).toISOString();
-    const shots = { home: { checkedAt: old }, login: { checkedAt: old }, 'login@fail': { checkedAt: old } };
-    fs.utimesSync(path.join(tmp, '.mflow/screens/home.yaml'), new Date(Date.now() - 120_000), new Date(Date.now() - 120_000));
+    // Khai báo của màn đổi sau lần chụp (so nội dung, không so giờ sửa file) → chỉ màn đó cần chụp lại.
+    const { declHash } = await import('../cli/lib/project.mjs');
+    const now = new Date().toISOString();
+    const shots = Object.fromEntries(['home', 'login', 'login@fail'].map((id) => [id, { checkedAt: now, decl: declHash(p.screens[id]) }]));
+    assert.deepEqual(staleScreens(p, shots, []), {}); // vừa tách file (mtime mới) nhưng nội dung như cũ
+    const lf = path.join(tmp, '.mflow/screens/account/login.yaml');
+    fs.writeFileSync(lf, fs.readFileSync(lf, 'utf8').replace('ready: txt_login_error }', 'ready: txt_login_error, timeout: 9000 }'));
+    p = loadProject(tmp);
     const st = staleScreens(p, shots, []);
-    assert.deepEqual(Object.keys(st).sort(), ['login', 'login@fail']);
-    assert.match(st.login[0], /sửa khai báo: \.mflow\/screens\/account\/login\.yaml/);
+    assert.deepEqual(Object.keys(st), ['login@fail']);
+    assert.match(st['login@fail'][0], /sửa khai báo: \.mflow\/screens\/account\/login\.yaml/);
+
+    // validate <màn>: mọi lỗi, nhưng cảnh báo chỉ của màn đó (và trạng thái của nó).
+    fs.writeFileSync(path.join(tmp, '.mflow/screens/orphan.yaml'), 'name: Lạc\n');
+    const all = execFileSync('node', [cli, 'validate', '--dir', tmp], { encoding: 'utf8' });
+    assert.match(all, /\[orphan\] Không có đường vào/);
+    const one = execFileSync('node', [cli, 'validate', 'login@fail', '--dir', tmp], { encoding: 'utf8' });
+    assert.doesNotMatch(one, /orphan/);
+    assert.match(one, /cảnh báo của màn khác không in/);
+
+    // capture --dry-run: kế hoạch chụp, không chạy Maestro.
+    assert.match(execFileSync('node', [cli, 'capture', 'login@fail', 'home', '--dry-run', '--dir', tmp], { encoding: 'utf8' }), /^2 màn → 1 flow:\n  home, login@fail$/m);
+
+    // Chỉ giữ N lượt chạy gần nhất (R-*.json được commit).
+    const { pruneRuns } = await import('../cli/lib/versions.mjs');
+    fs.mkdirSync(path.join(tmp, '.mflow/runs'), { recursive: true });
+    for (let i = 1; i <= 5; i++) fs.writeFileSync(path.join(tmp, `.mflow/runs/R-2026120${i}-000000.json`), '{}');
+    assert.equal(pruneRuns(p, 3), 2);
+    assert.deepEqual(fs.readdirSync(path.join(tmp, '.mflow/runs')).sort(), ['R-20261203-000000.json', 'R-20261204-000000.json', 'R-20261205-000000.json']);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

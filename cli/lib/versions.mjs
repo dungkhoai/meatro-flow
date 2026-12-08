@@ -237,6 +237,15 @@ export function pruneRunArtifacts(project, keep = 10) {
   return old.length;
 }
 
+/** Kết quả lượt chạy (R-*.json, được commit): chỉ giữ `keep` lượt gần nhất để repo không phình mãi. */
+export function pruneRuns(project, keep = 50) {
+  const dir = runsDir(project);
+  if (!fs.existsSync(dir)) return 0;
+  const old = fs.readdirSync(dir).filter((f) => /^R-.*\.json$/.test(f)).sort().reverse().slice(keep);
+  for (const f of old) fs.rmSync(path.join(dir, f), { force: true });
+  return old.length;
+}
+
 export const runArtifactsDir = (project, run, screenId) => path.join(runsDir(project), run.id, screenId);
 
 export function saveRun(project, run) {

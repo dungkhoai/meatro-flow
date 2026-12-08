@@ -11,6 +11,7 @@
 // Server mock nhận request ở /_mflow/<bộ1+bộ2+...>/<đường dẫn API>. Bộ sau đè bộ trước (cùng method + path).
 // mflow truyền http://<host>:<port>/_mflow/<khóa> cho app qua launch argument (mặc định "api"), mỗi flow một
 // khóa riêng nên nhiều flow chạy song song với dữ liệu khác nhau vẫn không lẫn.
+// Khóa có thể kèm "!<mã flow>" (base+orders_empty!f3): mflow ghi lại flow nào gọi API nào để biết mỗi màn dùng mock nào.
 // Khóa "rec~<bộ>": ghi lại — chuyển tiếp tới API thật (app.mock.target) và lưu response vào bộ đó.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -114,8 +115,8 @@ function toFixture(method, apiPath, query, status, headers, buf) {
  */
 export function startMockServer(project, { port = 4010, target = null, passthrough = false, log = () => {} } = {}) {
   const misses = [], recorded = [];
+  const calls = []; // { tag, method, path, mock: file | null, status, at } — chỉ khi khóa có !<mã flow>
   let hits = 0;
-  const cache = new Map();
   const fixturesFor = (sets) => sets.flatMap((s) => loadSet(project, s)); // đọc lại mỗi lần: sửa file là có tác dụng ngay
 
   const forward = async (req, apiPath, search, body) => {
@@ -133,7 +134,8 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
     if (!url.pathname.startsWith(MOCK_PREFIX)) { res.writeHead(404, cors); return res.end('mflow mock'); }
     const rest = url.pathname.slice(MOCK_PREFIX.length);
     const slash = rest.indexOf('/');
-    const key = decodeURIComponent(slash < 0 ? rest : rest.slice(0, slash));
+    const [key, tag = null] = decodeURIComponent(slash < 0 ? rest : rest.slice(0, slash)).split('!');
+    const at = Date.now();
     const apiPath = slash < 0 ? '/' : rest.slice(slash);
     const query = Object.fromEntries(url.searchParams.entries());
     const method = req.method.toUpperCase();
@@ -154,8 +156,8 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
         return res.end(r.buf);
       }
       const sets = key === '_' ? [] : key.split('+');
-      if (!cache.has(key)) cache.set(key, 0);
       const fx = findFixture(fixturesFor(sets), method, apiPath, query);
+      if (tag) calls.push({ tag, method, path: apiPath, mock: fx?.file ?? null, status: fx ? fx.status ?? 200 : null, at });
       if (fx) {
         hits++;
         if (fx.delay) await new Promise((r) => setTimeout(r, Number(fx.delay)));
@@ -168,7 +170,7 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
         res.writeHead(r.status, { ...cors, 'content-type': r.headers['content-type'] ?? 'application/octet-stream' });
         return res.end(r.buf);
       }
-      const miss = { key, method, path: apiPath, query, suggest: path.join('.mflow', 'mocks', sets.at(-1) ?? project.app.mock?.base ?? 'base', fixtureFile(method, apiPath, query)) };
+      const miss = { key, tag, method, path: apiPath, query, suggest: path.join('.mflow', 'mocks', sets.at(-1) ?? project.app.mock?.base ?? 'base', fixtureFile(method, apiPath, query)) };
       if (!misses.some((m) => m.key === key && m.method === method && m.path === apiPath)) {
         misses.push(miss);
         log(`⚠ Thiếu mock ${method} ${apiPath} (bộ ${sets.join('+') || 'không có'}) → thêm ${miss.suggest}`);
@@ -189,7 +191,7 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
         port: actual,
         url: (host, key) => `http://${host}:${actual}${MOCK_PREFIX}${encodeURIComponent(key).replace(/%2B/g, '+')}`,
         close: () => new Promise((r) => server.close(() => r())),
-        misses, recorded,
+        misses, recorded, calls,
         get hits() { return hits; },
       });
     };

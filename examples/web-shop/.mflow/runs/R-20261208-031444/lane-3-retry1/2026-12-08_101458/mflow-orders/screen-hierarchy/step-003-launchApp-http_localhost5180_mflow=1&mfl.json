@@ -1,0 +1,126 @@
+{
+  "attributes" : {
+    "text" : "    \n\n",
+    "bounds" : "[8,84][1272,498]",
+    "url" : "http://localhost:5180/?mflow=1&mflow_seed=login&api=http%3A%2F%2Flocalhost%3A4010%2F_mflow%2Fbase%21f5"
+  },
+  "children" : [ {
+    "attributes" : {
+      "text" : "                    ",
+      "bounds" : "[8,84][1272,498]",
+      "resource-id" : "content"
+    },
+    "children" : [ {
+      "attributes" : {
+        "text" : "                                    ",
+        "bounds" : "[340,84][940,498]",
+        "resource-id" : "main-frame-error"
+      },
+      "children" : [ {
+        "attributes" : {
+          "text" : "                      ",
+          "bounds" : "[340,84][940,398]",
+          "resource-id" : "main-content"
+        },
+        "children" : [ {
+          "attributes" : {
+            "bounds" : "[340,84][412,156]"
+          }
+        }, {
+          "attributes" : {
+            "text" : "                                          \n                                \n          \n                  ",
+            "bounds" : "[340,203][940,398]",
+            "resource-id" : "main-message"
+          },
+          "children" : [ {
+            "attributes" : {
+              "text" : "                      ",
+              "bounds" : "[340,203][940,233]"
+            },
+            "children" : [ {
+              "attributes" : {
+                "text" : "This site can’t be reached",
+                "bounds" : "[340,204][650,232]"
+              }
+            } ]
+          }, {
+            "attributes" : {
+              "text" : " refused to connect.",
+              "bounds" : "[340,251][567,269]"
+            },
+            "children" : [ {
+              "attributes" : {
+                "text" : "localhost",
+                "bounds" : "[340,251][417,269]"
+              }
+            } ]
+          }, {
+            "attributes" : {
+              "text" : "                                        ",
+              "bounds" : "[340,287][940,359]",
+              "resource-id" : "suggestions-list"
+            },
+            "children" : [ {
+              "attributes" : {
+                "text" : "Try:",
+                "bounds" : "[340,287][940,311]"
+              }
+            }, {
+              "attributes" : {
+                "text" : "                                                                                                  ",
+                "bounds" : "[340,311][940,359]"
+              },
+              "children" : [ {
+                "attributes" : {
+                  "text" : "Checking the connection",
+                  "bounds" : "[380,311][940,335]"
+                }
+              }, {
+                "attributes" : {
+                  "bounds" : "[380,335][940,359]"
+                },
+                "children" : [ {
+                  "attributes" : {
+                    "text" : "Checking the proxy and the firewall",
+                    "bounds" : "[380,338][647,356]"
+                  }
+                } ]
+              } ]
+            } ]
+          }, {
+            "attributes" : {
+              "text" : "ERR_CONNECTION_REFUSED",
+              "bounds" : "[340,374][940,398]"
+            }
+          } ]
+        } ]
+      }, {
+        "attributes" : {
+          "text" : "                                        ",
+          "bounds" : "[340,449][940,498]",
+          "resource-id" : "buttons"
+        },
+        "children" : [ {
+          "attributes" : {
+            "text" : "                                                  ",
+            "bounds" : "[866,449][940,480]",
+            "resource-id" : "control-buttons"
+          },
+          "children" : [ {
+            "attributes" : {
+              "text" : "              Reload            ",
+              "bounds" : "[866,449][940,480]",
+              "resource-id" : "reload-button"
+            }
+          } ]
+        }, {
+          "attributes" : {
+            "text" : "            Details          ",
+            "bounds" : "[340,449][414,482]",
+            "resource-id" : "details-button"
+          }
+        } ]
+      } ]
+    } ]
+  } ]
+}

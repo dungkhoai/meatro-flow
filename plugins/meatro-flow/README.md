@@ -163,8 +163,9 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 | --- | --- |
 | `mflow init --platform android\|ios --app-id <id>` | Tạo `.mflow/` và cài skill |
 | `mflow init --platform web --url <url>` | Như trên, cho app web |
-| `mflow validate [--code]` | Kiểm tra bản đồ màn hình; `--code` đối chiếu id trong source. Lỗi của màn kèm file khai báo |
-| `mflow show <màn>` | Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task |
+| `mflow validate [<màn...>] [--code]` | Kiểm tra bản đồ màn hình; `--code` đối chiếu id trong source. Có `<màn>`: mọi lỗi + cảnh báo của riêng màn đó. Lỗi kèm file khai báo |
+| `mflow status` | Tóm tắt gọn: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ |
+| `mflow show <màn>` | Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, API/mock đã dùng, ảnh, task |
 | `mflow split [--by-group]` | Tách khối `screens:` của screens.yaml cũ thành mỗi màn một file |
 | `mflow mock [serve\|record <bộ>]` | Bộ mock API; chạy server mock để thử; ghi API thật thành mock |
 | `mflow path <màn> [--yaml]` | In đường đi tới màn (dạng chữ hoặc flow Maestro) |
@@ -173,6 +174,7 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 | `mflow capture --stale [--build]` | Chỉ chụp màn cần chụp lại; `--build` chạy `app.build` trước |
 | `mflow capture --changed [--base main]` | Chỉ chụp màn có file đã sửa (theo `git diff`) |
 | `mflow capture --all [--devices auto] [--workers N]` | Chụp toàn bộ; nhiều máy hoặc web thì chạy song song |
+| `mflow capture <tham số> --dry-run` | Chỉ in màn nào sẽ chụp, gộp thành flow nào (không chạy Maestro) |
 | `mflow runs [<R-id>]` | Danh sách lượt chạy, hoặc chi tiết một lượt: màn đổi (vN → vM, % pixel khác), màn lỗi (step Maestro lỗi, kẹt ở nút nào) |
 | `mflow versions <màn>` | Các phiên bản ảnh của màn và lượt chạy tạo ra |
 | `mflow diff <màn> [vA] [vB]` | So 2 phiên bản theo pixel, xuất ảnh diff và khung vùng thay đổi |
@@ -182,7 +184,7 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 | `mflow task <N-id> [--json]` | Ngữ cảnh cho agent: nội dung, `file:dòng`, đường đi, ảnh khung đỏ + **ảnh cắt vùng cần sửa** |
 | `mflow next [--screen] [--type] [--json]` | Task tiếp theo cần làm, kèm ngữ cảnh như `task` |
 | `mflow resolve <N-id> "<đã sửa gì>"` | Ghi cách sửa, chuyển task sang review |
-| `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON |
+| `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON (cho viewer/công cụ; agent dùng `status`/`show` cho gọn) |
 | `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
 | `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
 

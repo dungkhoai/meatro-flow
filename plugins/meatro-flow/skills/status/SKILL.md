@@ -5,12 +5,10 @@ disable-model-invocation: true
 
 # Tình trạng màn hình và task
 
-Chạy (đọc dữ liệu, không điều khiển thiết bị):
-
-- `mflow validate --code --json`
-- `mflow notes --json`
-- `mflow runs --json` rồi `mflow runs <R-id mới nhất> --json`
-- `mflow graph` (chỉ cần trường `stale` và `lastResult` của từng màn)
+Chạy `mflow status` (đọc dữ liệu, không điều khiển thiết bị). Lệnh in sẵn bản tóm tắt gọn: lượt chụp gần nhất và
+màn lỗi, task chờ QC, task đang mở, màn cần chụp lại kèm lý do, lỗi của bản đồ. Không chạy `mflow graph`,
+`notes --json` hay `runs --json` để tổng hợp (in dữ liệu của cả project). Cần chi tiết một màn lỗi thì
+`mflow runs <R-id>` hoặc `mflow show <màn>`.
 
 Trả lời ngắn, theo thứ tự ưu tiên:
 

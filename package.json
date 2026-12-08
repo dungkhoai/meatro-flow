@@ -1,6 +1,6 @@
 {
   "name": "meatro-flow",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Bản đồ màn hình cho app native: đường đi Maestro tới từng màn, chụp lại bằng một lệnh, ghi chú theo màn hình.",
   "type": "module",
   "bin": {

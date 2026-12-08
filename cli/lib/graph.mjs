@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { describePath, findPath } from './path.mjs';
 import { listRuns, readShots } from './versions.mjs';
 import { validate } from './validate.mjs';
+import { declHash } from './project.mjs';
 
 /**
  * Màn cần chụp lại và lý do: chưa có ảnh, lượt trước lỗi, file code sửa sau lần chụp gần nhất,
@@ -26,10 +27,8 @@ export function staleScreens(project, shots = readShots(project), runs = listRun
         try { return fs.statSync(path.resolve(project.root, f)).mtimeMs > since; } catch { return false; }
       });
       if (edited.length) reasons.push(`sửa code: ${edited.map((f) => path.basename(f)).join(', ')}`);
-      // Sửa khai báo của riêng màn (steps, ready, trạng thái) trong .mflow/screens/<id>.yaml.
-      if (s.source && !s.source.endsWith('screens.yaml')) {
-        try { if (fs.statSync(path.resolve(project.root, s.source)).mtimeMs > since) reasons.push(`sửa khai báo: ${s.source}`); } catch { /* bỏ qua */ }
-      }
+      // Khai báo của màn (requires, steps, ready, nút...) khác lúc chụp: so nội dung, không so giờ sửa file.
+      if (e.decl && e.decl !== declHash(s)) reasons.push(`sửa khai báo${s.source ? `: ${s.source}` : ''}`);
       const fixed = project.notes.filter((n) => n.screen === s.id && n.resolution && n.status === 'review' && new Date(n.updated ?? 0).getTime() > since);
       if (fixed.length) reasons.push(`dev báo đã sửa ${fixed.map((n) => n.id).join(', ')}`);
     }
