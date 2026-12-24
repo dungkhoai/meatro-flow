@@ -1,0 +1,3 @@
+# Luôn dùng LF, kể cả khi build trên Windows: script sh và tài liệu trong bản cài phải giống nhau ở mọi hệ điều hành.
+* text=auto eol=lf
+*.png binary

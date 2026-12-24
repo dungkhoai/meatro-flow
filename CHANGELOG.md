@@ -1,5 +1,37 @@
 # Thay đổi
 
+## 0.5.0
+
+- **App desktop** (Electron) gom mọi project về một nơi: trang đầu có việc đang chờ ở mọi project, chạy ở khay hệ thống,
+  thông báo khi agent hỏi.
+- **MCP** ở `/mcp`: agent xem màn, sửa task, xin chụp, hỏi người dùng. Chụp trên Android/iOS phải được duyệt trên app.
+- **Giao diện mới theo bố cục trình soạn code**: thanh hoạt động, thanh bên có cây màn hình, panel dưới (Vấn đề, Output),
+  thanh trạng thái, theme tối/sáng/theo hệ thống. `Ctrl+P` tìm màn, task, project; `Ctrl+Shift+P` chạy lệnh;
+  `Ctrl+B`, `Ctrl+J` ẩn/hiện thanh bên và panel. Tìm kiếm không cần gõ dấu. Trang Cảnh báo chuyển vào panel Vấn đề.
+- **Ảnh QC**: QC thêm nhiều ảnh/video cùng lúc (chọn file, kéo thả, `Ctrl+V`), xem thành lưới ảnh liền nhau, gom theo bản
+  build, màn hình, tình trạng, ngày hoặc người thêm. Bấm ảnh để mở chi tiết, kéo trên ảnh để khoanh lỗi; video thì dừng
+  đúng lúc lỗi rồi khoanh trên khung hình đó. Lỗi là task (N-n) trên bảng Task chung, lọc được theo bản build. Ảnh chưa
+  gắn màn vẫn giao được cho agent: `mflow task` và MCP `get_task` trả ảnh QC trước tiên.
+- **Dọn dung lượng**: `mflow clean` (mặc định chỉ xem trước, `--yes` mới xóa) và nút *Dọn dung lượng…* ở trang Lượt chụp,
+  trang đầu, `Ctrl+Shift+P`. Dọn ảnh lưu trùng, ảnh cũ, log của màn lỗi, tệp tạm; giữ ảnh mà task chưa xong còn cần.
+- Ảnh mới nhất của màn chỉ lưu một lần (`shots/<màn>.png`), lúc có bản mới hơn mới chuyển vào `versions/`.
+- **Chuỗi màn** dưới sơ đồ: chọn một màn là thấy chuỗi dẫn tới nó và các màn đi tiếp; bấm hoặc ←/→ để đi dọc luồng, không
+  phải kéo sơ đồ hay tìm trên cây. Kéo mép để đổi độ cao, thu gọn được.
+- Dropdown nhiều lựa chọn (màn hình, nhóm, nút, phiên bản ảnh, lượt chụp) có ô tìm, không cần gõ dấu; chọn màn có ảnh nhỏ
+  kèm theo.
+- Trang Lượt chụp: bấm ảnh lúc lỗi hoặc ảnh màn mới là xem ảnh lớn ngay trong app, ←/→ để qua ảnh khác.
+- **Hướng dẫn** (biểu tượng ⓘ, ở mọi project và trang đầu): mọi lệnh `mflow` kèm ví dụ copy được, câu nhắn và tool cho agent, phím
+  tắt, cách làm từng việc trong app. Có ô tìm. Test bảo đảm lệnh hoặc tham số mới đều có trong trang này.
+- Link trong app không còn mở ra trình duyệt, trừ link tới trang web khác.
+- **Kiểm tra lần lượt**: xem từng task chờ kiểm tra cạnh ảnh mới, phím ←/→, Đạt hoặc Chưa đạt kèm lý do.
+- Sơ đồ và danh sách màn gộp thành trang **Màn hình** (Sơ đồ/Lưới). Hộp chụp ảnh cho chọn máy theo tên và nhắc dữ liệu app
+  trên máy sẽ bị xóa; nối nhiều máy mà chưa chọn thì không chụp.
+- **Trang Agent**: nhắn việc, giao task, trả lời câu hỏi.
+- Bản cài cho **Linux, macOS (Apple Silicon và Intel), Windows**, build tự động khi đẩy tag `v*`.
+- Windows: chạy được `maestro.bat`, hủy lượt chụp dừng hẳn Maestro, không nháy cửa sổ console.
+- `mflow init` không còn chép skill vào `.claude/skills/`; hướng dẫn lấy qua MCP (tool `guide`) hoặc `mflow guide`.
+- Server chặn yêu cầu ghi từ trang web khác (kiểm tra Origin).
+
 ## 0.4.1
 
 Tối ưu luồng làm việc của agent (bớt token với app lớn):

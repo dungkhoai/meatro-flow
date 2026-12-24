@@ -17,7 +17,7 @@ app:
   shotIgnore:               # vùng bỏ qua khi so ảnh, tỉ lệ 0..1 (mặc định: thanh trạng thái)
     - { x: 0, y: 0, w: 1, h: 0.045 }
   shotThreshold: 0.001      # tỉ lệ pixel khác tối thiểu để thành phiên bản mới
-  keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn
+  keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn (dọn tay: mflow clean)
   keepRuns: 50              # số lượt chụp (runs/R-*.json) giữ lại; output Maestro của màn lỗi: keepRunArtifacts (10)
   timeout: 15000            # ms chờ mỗi màn hiện ra (màn gọi API chậm); bỏ trống = mặc định của Maestro
   retries: 1                # flow lỗi được chạy lại mấy lần (API chập chờn); 0 = không chạy lại

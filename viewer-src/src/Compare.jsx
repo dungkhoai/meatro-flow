@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { fmtPct, fmtTime, regionStyle } from './util.js';
+import Select from './Select.jsx';
+import { fmtPct, fmtTime, regionStyle, store } from './util.js';
 
 const MODES = { side: 'Song song', slide: 'Trượt', diff: 'Khác biệt' };
 
@@ -7,9 +8,8 @@ function VersionSelect({ versions, value, onChange, label }) {
   return (
     <label className="vsel">
       <span className="muted">{label}</span>
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
-        {versions.map((x, i) => <option key={x.v} value={x.v}>v{x.v}{i === 0 ? ' (hiện tại)' : ''} · {fmtTime(x.capturedAt)}</option>)}
-      </select>
+      <Select value={value} label={label} placeholder="Tìm phiên bản, ngày" onChange={onChange}
+        options={versions.map((x, i) => ({ value: x.v, label: `v${x.v}${i === 0 ? ' (hiện tại)' : ''} · ${fmtTime(x.capturedAt)}` }))} />
     </label>
   );
 }
@@ -27,11 +27,11 @@ function Marks({ box, region }) {
  * So 2 phiên bản ảnh của một màn. Khung cam = vùng khác nhau (tính trên server), khung đỏ nét đứt = vùng task.
  * Props: screen, a, b (số phiên bản), region (vùng task, tuỳ chọn), title.
  */
-export default function Compare({ screen, a: a0, b: b0, region = null, title = null, onClose }) {
+export default function Compare({ screen, a: a0, b: b0, region = null, title = null, intro = null, footer = null, onClose }) {
   const versions = screen.shot?.versions ?? [];
   const [a, setA] = useState(a0 ?? versions[1]?.v ?? versions[0]?.v);
   const [b, setB] = useState(b0 ?? versions[0]?.v);
-  const [mode, setMode] = useState('side');
+  const [mode, setMode] = useState(() => (MODES[store.get('mflow.cmp')] ? store.get('mflow.cmp') : 'side'));
   const [pos, setPos] = useState(50);
   const [stats, setStats] = useState(null);
   const [err, setErr] = useState(null);
@@ -39,7 +39,7 @@ export default function Compare({ screen, a: a0, b: b0, region = null, title = n
   const va = versions.find((x) => x.v === a), vb = versions.find((x) => x.v === b);
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    const onKey = (e) => { if (e.key === 'Escape' && !e.target.matches?.('textarea')) { e.stopPropagation(); onClose(); } };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [onClose]);
@@ -70,25 +70,26 @@ export default function Compare({ screen, a: a0, b: b0, region = null, title = n
           <div>
             <h2>{title ?? `So sánh phiên bản · ${screen.name}`}</h2>
             <div className="muted small">
-              {a === b ? 'Chọn hai phiên bản khác nhau.' : err ? <span className="error-text">{err}</span>
+              {a === b ? (footer ? 'Chưa có ảnh mới từ lúc báo. Nên chụp lại màn này trước khi kết luận.' : 'Chọn hai phiên bản khác nhau.') : err ? <span className="error-text">{err}</span>
                 : stats ? <>Khác {fmtPct(stats.ratio)} số pixel{stats.sizeChanged ? ' · kích thước ảnh khác nhau' : ''}{box ? ' · khung cam là vùng thay đổi' : ' · không có thay đổi'}{region ? ' · khung đỏ là vùng task' : ''}</> : 'Đang so…'}
             </div>
           </div>
           <button className="close" type="button" aria-label="Đóng" onClick={onClose}>×</button>
         </div>
+        {intro}
         <div className="cmp-tools">
           <VersionSelect versions={versions} value={a} onChange={setA} label="Trước" />
           <button className="btn small" type="button" title="Đổi chiều" onClick={() => { setA(b); setB(a); }}>⇄</button>
           <VersionSelect versions={versions} value={b} onChange={setB} label="Sau" />
           <div className="seg">
-            {Object.entries(MODES).map(([k, l]) => <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{l}</button>)}
+            {Object.entries(MODES).map(([k, l]) => <button key={k} type="button" className={mode === k ? 'on' : ''} onClick={() => { setMode(k); store.set('mflow.cmp', k); }}>{l}</button>)}
           </div>
         </div>
 
         <div className="cmp-body">
           {mode === 'side' && (
             <div className="cmp-side">
-              {[va, vb].map((x, i) => x && (
+              {(a === b ? [vb] : [va, vb]).map((x, i) => x && (
                 <figure key={i}>
                   <div className="cmp-img"><img src={x.url} alt={`v${x.v}`} draggable="false" /><Marks box={box} region={region} /></div>
                   {caption(x)}
@@ -116,7 +117,7 @@ export default function Compare({ screen, a: a0, b: b0, region = null, title = n
             </figure>
           )}
         </div>
-        <div className="cmp-foot muted small">Dòng lệnh: <code>mflow diff {screen.id} v{a} v{b}</code></div>
+        {footer}
       </div>
     </div>
   );

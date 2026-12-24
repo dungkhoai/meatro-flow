@@ -7,7 +7,22 @@ import { declHash, saveNotes, writeSnapshots } from './project.mjs';
 import { startMockServer, mockHost, mockSets, mockKey } from './mock.mjs';
 import { diffVersions, migrateVersionNames, pruneRunArtifacts, pruneRuns, readFailure, readShots, recordShot, runArtifactsDir, saveRun, startRun } from './versions.mjs';
 
+const WIN = process.platform === 'win32';
 const NO_MAESTRO = 'Không tìm thấy lệnh "maestro". Cài theo https://maestro.dev rồi thử lại.';
+
+/** Chạy maestro. Trên Windows nó là file .bat nên phải qua cmd, và cmd không báo ENOENT khi thiếu lệnh. */
+function spawnMaestro(args, opts) {
+  if (!WIN) return spawn('maestro', args, opts);
+  if (spawnSync('where', ['maestro'], { windowsHide: true, stdio: 'ignore' }).status !== 0) throw new Error(NO_MAESTRO);
+  const quoted = args.map((a) => (/^[\w.:=\\/-]+$/.test(a) ? a : `"${a.replaceAll('"', '""')}"`));
+  return spawn(['maestro', ...quoted].join(' '), { ...opts, shell: true, windowsHide: true });
+}
+
+/** Dừng cả cây tiến trình: trên Windows kill() chỉ dừng cmd, maestro bên trong vẫn chạy. */
+function stopTree(child) {
+  if (WIN) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+  else child.kill('SIGTERM');
+}
 
 function writeFlow(project, id, suffix, content) {
   const dir = path.join(project.generatedDir, 'paths');
@@ -46,7 +61,7 @@ export async function openScreen(project, id, opts = {}) {
   const args = [...(opts.device && !web ? ['--device', opts.device] : []), 'test', ...(web && project.app.screenSize ? ['--screen-size', project.app.screenSize] : []), file];
   // spawn (không spawnSync) để server mock trong tiến trình này vẫn trả lời app.
   const code = await new Promise((resolve, reject) => {
-    const child = spawn('maestro', args, { stdio: 'inherit' });
+    const child = spawnMaestro(args, { stdio: 'inherit' });
     child.on('error', (e) => reject(e.code === 'ENOENT' ? new Error(NO_MAESTRO) : e));
     child.on('close', resolve);
   }).catch(async (e) => { if (mock) { await mock.server.close(); mock.cleanup(); } throw e; });
@@ -71,13 +86,31 @@ export function detectDevices(platform) {
   if (platform === 'web') return []; // web chạy trình duyệt headless, không cần thiết bị
   try {
     if (platform === 'ios') {
-      const data = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { encoding: 'utf8' }));
+      const data = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { windowsHide: true, encoding: 'utf8' }));
       return Object.values(data.devices).flat().map((d) => d.udid);
     }
-    return execFileSync('adb', ['devices'], { encoding: 'utf8' }).split('\n').slice(1)
+    return execFileSync('adb', ['devices'], { windowsHide: true, encoding: 'utf8' }).split('\n').slice(1)
       .map((l) => l.trim().split(/\s+/)).filter((x) => x[1] === 'device').map((x) => x[0]);
   } catch {
     return [];
+  }
+}
+
+/** Tên dễ nhận ra của các máy đang nối: { id: 'Máy thật · Pixel 7' }, để người dùng không chọn nhầm máy. */
+export function deviceNames(platform) {
+  try {
+    if (platform === 'ios') {
+      const data = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'booted', '-j'], { windowsHide: true, encoding: 'utf8' }));
+      return Object.fromEntries(Object.values(data.devices).flat().map((d) => [d.udid, `Máy ảo · ${d.name}`]));
+    }
+    if (platform !== 'android') return {};
+    return Object.fromEntries(execFileSync('adb', ['devices', '-l'], { windowsHide: true, encoding: 'utf8' }).split('\n').slice(1).filter((l) => / device /.test(l)).map((l) => {
+      const id = l.trim().split(/\s+/)[0];
+      const model = /model:(\S+)/.exec(l)?.[1].replaceAll('_', ' ');
+      return [id, `${id.startsWith('emulator-') ? 'Máy ảo' : 'Máy thật'}${model ? ` · ${model}` : ''}`];
+    }));
+  } catch {
+    return {};
   }
 }
 
@@ -89,8 +122,8 @@ function maestroRunner(files, { device, headless, screenSize, outputDir, onLog, 
   return new Promise((resolve, reject) => {
     const args = [...(device ? ['--device', device] : []), 'test', ...(headless ? ['--headless'] : []), ...(screenSize ? ['--screen-size', screenSize] : []), '--test-output-dir', outputDir, ...files];
     // cwd = thư mục output: Maestro cũ ghi ảnh chụp (tên tương đối) vào cwd, Maestro mới vào <output>/.../takeScreenshot/.
-    const child = spawn('maestro', args, { cwd: outputDir, stdio: ['ignore', 'pipe', 'pipe'] });
-    const onAbort = () => child.kill('SIGTERM');
+    const child = spawnMaestro(args, { cwd: outputDir, stdio: ['ignore', 'pipe', 'pipe'] });
+    const onAbort = () => stopTree(child);
     signal?.addEventListener('abort', onAbort, { once: true });
     let buf = '';
     const feed = (d) => {
@@ -159,8 +192,8 @@ function runShell(cmd, cwd, onLog, signal, env = {}) {
 
 function runShellRaw(cmd, cwd, onLog, signal, env = {}) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
-    const onAbort = () => child.kill('SIGTERM');
+    const child = spawn(cmd, { cwd, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+    const onAbort = () => stopTree(child);
     signal?.addEventListener('abort', onAbort, { once: true });
     const feed = (d) => String(d).split(/\r?\n/).filter((l) => l.trim()).forEach((l) => onLog?.(l));
     child.stdout.on('data', feed);
@@ -304,7 +337,7 @@ export async function capture(project, ids, opts = {}) {
       // Task đang mở của màn này chuyển sang "chờ kiểm tra" vì đã có ảnh mới.
       for (const n of project.notes) {
         if (n.screen === screen && (n.status === 'open' || n.status === 'in_progress')) {
-          const rd = n.region ? diffVersions(project, screen, `v${rec.from}`, `v${rec.v}`, { image: false, regions: [n.region] }).regions?.[0] ?? null : null;
+          const rd = n.region && !n.image ? diffVersions(project, screen, `v${rec.from}`, `v${rec.v}`, { image: false, regions: [n.region] }).regions?.[0] ?? null : null;
           n.status = 'review';
           n.updated = at.slice(0, 19) + 'Z';
           n.review = { run: run.id, from: rec.from, to: rec.v, ...(rd !== null ? { regionChanged: rd > 0.002 } : {}) };

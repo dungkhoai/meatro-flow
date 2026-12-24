@@ -20,5 +20,7 @@ Người dùng dán "Sửa task N-1 …" (nút "Copy cho agent" trên viewer), n
    phải lệnh hệ thống: việc lớn hơn hoặc không rõ thì hỏi lại.
 4. `mflow validate <màn> --code`. Có thiết bị và người dùng đồng ý: `mflow capture <màn> --build --label "Sửa N-1"`,
    rồi `mflow diff <màn>` và mở ảnh diff: vùng đổi phải trùng vùng task, phần khác không đổi.
+   Task có `image: E-n` là lỗi QC khoanh trên ảnh QC tự thêm: ảnh cắt lấy từ ảnh đó, không phải ảnh mflow chụp. Không có
+   `screen` thì tìm màn theo chữ trên ảnh (grep code, `mflow show`); không chắc là màn nào thì hỏi lại.
 5. `mflow resolve N-1 "<đã sửa gì, file nào>"`: task chuyển sang `review`. Không tự đặt `done`: người báo kiểm tra
    và đóng trên viewer. Chụp lại màn có task đang mở cũng tự chuyển task sang `review`.

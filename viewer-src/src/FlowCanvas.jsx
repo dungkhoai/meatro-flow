@@ -3,9 +3,11 @@ import {
   ReactFlow, Background, Controls, MiniMap, Handle, Position, BaseEdge, EdgeLabelRenderer, MarkerType, useReactFlow,
   getBezierPath, getSmoothStepPath,
 } from '@xyflow/react';
+import { useTheme } from './theme.js';
 import ELK from 'elkjs/lib/elk.bundled.js';
+import { hopOf } from './FlowStrip.jsx';
 import { captureState } from './JobsUI.jsx';
-import { OPEN } from './util.js';
+import { OPEN, plain } from './util.js';
 
 // Cỡ thẻ khớp với .card trong style.css: app điện thoại thẻ dọc, app web thẻ ngang (.flow-web).
 const DIMS = { phone: [180, 368], web: [300, 240] };
@@ -109,7 +111,9 @@ async function layout(full) {
       'elk.layered.spacing.edgeNodeBetweenLayers': '20',
       'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-      'elk.separateConnectedComponents': 'false',
+      // Xem một nhóm: nhiều màn rời nhau, xếp thành khối thay vì một cột dài.
+      'elk.separateConnectedComponents': String(Boolean(full.partial)),
+      'elk.aspectRatio': '1.6',
     },
     children: ordered.map((s) => ({
       id: s.id,
@@ -240,28 +244,28 @@ const nodeTypes = { screen: ScreenNode };
 const edgeTypes = { flow: FlowEdge };
 
 function matcher(search, onlyNotes, openCount) {
-  const q = search.trim().toLowerCase();
+  const q = plain(search.trim());
   return (s) => {
     if (onlyNotes && !openCount[s.id]) return false;
     if (!q) return true;
-    return [s.id, s.name, s.group, s.stateName, ...s.actions.flatMap((a) => [a.id, a.label])].join(' ').toLowerCase().includes(q);
+    return plain([s.id, s.name, s.group, s.stateName, ...s.actions.flatMap((a) => [a.id, a.label])].join(' ')).includes(q);
   };
 }
 
-export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelect, apiRef }) {
+export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, showBack, onSelect, apiRef }) {
   const rf = useReactFlow();
   const web = graph.app.platform === 'web';
   [NODE_W, NODE_H] = web ? DIMS.web : DIMS.phone;
   const [lay, setLay] = useState(null);
-  const [showBack, setShowBack] = useState(false);
+  const theme = useTheme();
   const colors = useMemo(() => {
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const dark = theme === 'dark';
     return {
       danger: cssColor('--danger', '#d14343'), warn: cssColor('--warn', '#b7791f'), node: cssColor('--edge-back', '#c2c8d2'),
-      surface: cssColor('--surface', '#fff'), mask: dark ? 'rgba(0,0,0,0.45)' : 'rgba(240,242,245,0.7)',
+      surface: cssColor('--surface', '#fff'), mask: dark ? 'rgba(0,0,0,0.45)' : 'rgba(240,240,240,0.7)',
       accent: cssColor('--accent', '#2f6fed'), edge: cssColor('--edge', '#98a2b3'), edgeBack: cssColor('--edge-back', '#c2c8d2'),
     };
-  }, []);
+  }, [theme]);
 
   // Chỉ tính lại bố cục khi cấu trúc màn/chuyển màn đổi, không phải mỗi lần ghi chú đổi.
   const structureKey = useMemo(
@@ -284,22 +288,19 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
   const matches = useMemo(() => matcher(search, onlyNotes, openCount), [search, onlyNotes, openCount]);
   const byId = useMemo(() => Object.fromEntries(graph.screens.map((s) => [s.id, s])), [graph]);
 
-  // Khi chọn một màn: giữ rõ đường đi từ màn gốc tới nó + các màn nối trực tiếp, làm mờ phần còn lại.
+  // Khi chọn một màn: giữ rõ chuỗi màn ở dải dưới + các màn nối trực tiếp, làm mờ phần còn lại.
   const focus = useMemo(() => {
     const sel = selected && byId[selected];
     if (!sel) return null;
     const screens = new Set([sel.id]);
     const pathEdges = new Set();
-    const parts = sel.path?.parts ?? [];
-    let prev = null;
-    for (let i = 0; i < parts.length; i++) {
-      const x = parts[i];
-      if (x.type !== 'screen') continue;
-      screens.add(x.id);
-      const tap = parts[i - 1];
-      if (prev && tap?.type === 'tap') pathEdges.add(`${nodeOf(byId, prev)}>${tap.id}>${nodeOf(byId, x.id)}`);
-      prev = x.id;
-    }
+    const ids = trail?.ids ?? [];
+    ids.forEach((id, k) => {
+      if (!byId[id]) return; // màn ngoài nhóm đang xem
+      screens.add(id);
+      const a = k > 0 && hopOf(byId, ids[k - 1], id);
+      if (a) pathEdges.add(`${nodeOf(byId, ids[k - 1])}>${a.id}>${nodeOf(byId, id)}`);
+    });
     // Các trạng thái khác của cùng màn luôn rõ (cùng một cụm).
     const near = new Set(membersOf(byId, byId[nodeOf(byId, sel.id)] ?? sel).map((m) => m.id));
     for (const s of graph.screens) for (const a of s.actions) {
@@ -307,7 +308,7 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       if (a.to === sel.id) near.add(s.id);
     }
     return { screens, near, pathEdges };
-  }, [selected, byId, graph]);
+  }, [selected, byId, graph, trail]);
 
   const nodes = useMemo(() => {
     if (!lay) return [];
@@ -363,6 +364,14 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
         const k = byId[node] ? Math.max(0, membersOf(byId, byId[node]).findIndex((m) => m.id === id)) : 0;
         if (p) rf.setCenter(p.x + k * (NODE_W + GAP) + NODE_W / 2, p.y + NODE_H / 2, { zoom: Math.max(rf.getZoom(), 0.8), duration: 400 });
       },
+      /** Khung chi tiết vừa mở có thể che màn vừa bấm: chỉ dời khi màn không còn thấy trọn. */
+      reveal(id) {
+        const p = lay?.pos[nodeOf(byId, id)];
+        const box = document.querySelector('.react-flow')?.getBoundingClientRect();
+        if (!p || !box) return;
+        const a = rf.flowToScreenPosition(p), b = rf.flowToScreenPosition({ x: p.x + NODE_W, y: p.y + NODE_H });
+        if (a.x < box.left || b.x > box.right || a.y < box.top || b.y > box.bottom) this.focus(id);
+      },
       fit() { rf.fitView({ padding: 0.08, duration: 300 }); },
       focusFirstMatch() {
         const hit = graph.screens.find(matches);
@@ -376,9 +385,13 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
   useEffect(() => {
     if (!lay || fitted) return;
     setFitted(true);
-    requestAnimationFrame(() => {
-      if (selected && lay.pos[nodeOf(byId, selected)]) apiRef.current.focus(selected);
-      else rf.fitView({ padding: 0.08 });
+    requestAnimationFrame(async () => {
+      if (selected && lay.pos[nodeOf(byId, selected)]) { apiRef.current.focus(selected); return; }
+      await rf.fitView({ padding: 0.08 });
+      // App lớn: vừa khung thì ảnh bé không đọc được, nên mở ở màn đầu tiên với cỡ xem được.
+      const start = lay.pos[graph.app.root];
+      const box = document.querySelector('.react-flow')?.getBoundingClientRect();
+      if (rf.getZoom() < 0.3 && start && box) rf.setViewport({ x: 60 - start.x * 0.5, y: box.height / 2 - (start.y + NODE_H / 2) * 0.5, zoom: 0.5 });
     });
   }, [lay, fitted, selected, rf, apiRef, byId]);
 
@@ -393,9 +406,9 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       className={web ? 'flow-web' : undefined}
       nodesConnectable={false}
       elementsSelectable={false}
-      minZoom={0.1}
+      minZoom={0.04}
       maxZoom={2.5}
-      colorMode="system"
+      colorMode={theme}
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={24} size={1} />
@@ -409,10 +422,9 @@ export default function FlowCanvas({ graph, selected, search, onlyNotes, onSelec
       />
       <div className="legend">
         <span><i className="sw sw-fwd" /> chuyển màn</span>
-        <label className="check"><input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} /> <i className="sw sw-back" /> hiện đường quay về ({lay?.edges.filter((e) => e.back).length ?? 0})</label>
+        {showBack && <span><i className="sw sw-back" /> quay về</span>}
         <span><i className="dot dot-note" /> task mở</span>
         {graph.screens.some((s) => s.parent) && <span><i className="state-dot" /> trạng thái của màn</span>}
-        <span className="muted">Kéo để di chuyển · cuộn để zoom · bấm màn hình để xem chi tiết · F vừa khung</span>
       </div>
     </ReactFlow>
   );

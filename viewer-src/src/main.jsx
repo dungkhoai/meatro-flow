@@ -2,6 +2,8 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import '@xyflow/react/dist/style.css';
 import './style.css';
+import './shell.css';
+import './theme.js';
 import App from './App.jsx';
 import { ProjectsPage, currentProjectId } from './Projects.jsx';
 

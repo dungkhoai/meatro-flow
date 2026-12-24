@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Select from './Select.jsx';
 import { STATUS, TYPES, store } from './util.js';
 
 /**
@@ -46,10 +47,8 @@ export default function NoteEditor({ draft, screen, onChange, onSave, onCancel, 
         <select value={draft.type} onChange={set('type')} aria-label="Loại">
           {Object.entries(TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select value={draft.element ?? ''} onChange={set('element')} aria-label="Phần tử">
-          <option value="">Không gắn nút</option>
-          {screen.actions.map((a) => <option key={a.id} value={a.id}>{a.label} ({a.id})</option>)}
-        </select>
+        <Select value={draft.element ?? ''} label="Phần tử" placeholder="Tìm nút" onChange={(element) => onChange({ ...draft, element })}
+          options={[{ value: '', label: 'Không gắn nút' }, ...screen.actions.map((a) => ({ value: a.id, label: `${a.label} (${a.id})` }))]} />
       </div>
       <div className="row">
         {draft.mode === 'edit' ? (

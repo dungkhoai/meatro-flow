@@ -103,8 +103,8 @@ export function projectStatus(project, { limit = 15 } = {}) {
       failed: last.results.filter((r) => r.status === 'failed').map((r) => ({ screen: r.screen, error: r.error })),
       flaky: last.results.filter((r) => r.retried && r.status !== 'failed').map((r) => r.screen),
     },
-    review: notes.filter((n) => n.status === 'review').map((n) => ({ id: n.id, screen: n.screen, author: n.author ?? null, text: n.text })),
-    open: notes.filter((n) => n.status !== 'review').map((n) => ({ id: n.id, screen: n.screen, status: n.status, author: n.author ?? null, text: n.text })),
+    review: notes.filter((n) => n.status === 'review').map((n) => ({ id: n.id, screen: n.screen ?? n.image, author: n.author ?? null, text: n.text })),
+    open: notes.filter((n) => n.status !== 'review').map((n) => ({ id: n.id, screen: n.screen ?? n.image, status: n.status, author: n.author ?? null, text: n.text })),
     stale: Object.entries(stale).map(([screen, why]) => ({ screen, why })),
     errors: issues.filter((i) => i.level === 'error').map((i) => ({ screen: i.screen, message: i.message, file: i.file ?? null })),
     warnings: issues.filter((i) => i.level !== 'error').length,
@@ -136,4 +136,19 @@ export function statusToText(st) {
   for (const e of st.errors.slice(0, st.limit)) L.push(`  ✗ ${e.screen ? `[${e.screen}] ` : ''}${e.message}${e.file && !e.file.endsWith('screens.yaml') ? ` (${e.file})` : ''}`);
   L.push(...more(st.errors));
   return L.join('\n');
+}
+
+/** Kết quả một lượt chụp dạng chữ: mỗi màn một dòng. */
+export function runToText(r) {
+  return [
+    `${r.id}${r.label ? ` · ${r.label}` : ''} · ${new Date(r.startedAt).toLocaleString('vi-VN')}${r.git ? ` · ${r.git.branch}@${r.git.commit}${r.git.dirty ? '*' : ''}` : ''}${r.device ? ` · ${r.device}` : ''}`,
+    `  ${r.trigger ?? ''}`,
+    ...r.results.map((x) => {
+      const head = { new: '+ mới   ', changed: '~ đổi   ', same: '= giữ   ', failed: '✗ lỗi   ' }[x.status] + x.screen;
+      if (x.status === 'failed') return `${head}: ${x.error}${x.failure?.step ? `\n           step: ${x.failure.step}` : ''}${x.failure?.shot ? `\n           ảnh lúc dừng: .mflow/runs/${x.failure.shot}` : ''}`;
+      const flaky = x.retried ? ' (chập chờn: lần đầu lỗi, chạy lại thì qua)' : '';
+      if (x.status === 'changed') return `${head}: v${x.from} → v${x.v} (${((x.diff?.ratio ?? 0) * 100).toFixed(2)}% pixel khác)${flaky}`;
+      return `${head}: v${x.v}${flaky}`;
+    }),
+  ].join('\n');
 }

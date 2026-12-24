@@ -1,161 +1,155 @@
-// Chọn project: trang / (danh sách mọi app trên máy) và nút đổi project ở thanh bên.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { CopyButton } from './Bits.jsx';
-import { api, fmtTime, runName } from './util.js';
+// Trang đầu của app: mọi project trên máy và việc đang chờ người dùng ở từng project.
+import React, { useCallback, useEffect, useState } from 'react';
+import { ConnectAgent } from './Agent.jsx';
+import { Icon } from './Bits.jsx';
+import HelpPage from './Help.jsx';
+import StorageDialog from './Storage.jsx';
+import { Palette, StatusBar, TbButton, ThemeButton, TitleBar, themeCommands, useShortcuts } from './Shell.jsx';
+import { api, fmtTime, parseRoute, routeHash, runName } from './util.js';
 
 /** id project từ đường dẫn /p/<id>/ (null = trang chọn project). */
 export const currentProjectId = () => /^\/p\/([^/]+)\//.exec(location.pathname)?.[1] ?? null;
 export const projectUrl = (id) => `/p/${encodeURIComponent(id)}/`;
 const PLATFORM = { android: 'Android', ios: 'iOS', web: 'Web' };
-const hostOf = (url) => { try { return new URL(url).host; } catch { return url ?? ''; } };
 
-function useProjects() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const load = useCallback(() => api('/api/projects').then((d) => { setData(d); setError(null); }, (e) => setError(e.message)), []);
-  useEffect(() => { load(); }, [load]);
-  return { data, error, load };
+/** Việc đang chờ người dùng ở mọi project: câu hỏi của agent, xin chụp, task chờ kiểm tra, lượt chụp lỗi. */
+const inboxOf = (projects) => projects.flatMap((p) => [
+  ...(p.pending ?? []).map((m) => ({ key: `${p.id}-${m.id}`, p, page: 'agent', tag: m.kind === 'approval' ? 'Xin chụp' : 'Agent hỏi', cls: 'r-warn', text: m.kind === 'approval' ? `${m.agent} xin chụp ${m.count} màn${m.text ? `: ${m.text}` : ''}` : m.text })),
+  ...(p.review ? [{ key: `${p.id}-review`, p, page: 'tasks', tag: 'Chờ kiểm tra', cls: 'r-changed', text: `${p.review} task dev báo đã sửa` }] : []),
+  ...(p.lastRun?.counts?.failed ? [{ key: `${p.id}-run`, p, page: 'runs', tag: 'Chụp lỗi', cls: 'r-failed', text: `${p.lastRun.counts.failed} màn lỗi ở lượt ${runName(p.lastRun)}` }] : []),
+]);
+
+function ProjectRow({ p, canEdit, onRemove, onStorage }) {
+  const bad = p.missing || p.error;
+  const job = p.job;
+  const body = <>
+    <span className="proj-name"><b>{p.name}</b><span className="muted small">{PLATFORM[p.platform] ?? p.platform}</span></span>
+    <span className="proj-root" title={p.root}>{p.root}</span>
+    {bad
+      ? <span className="error-text">{p.missing ? 'Không còn thấy .mflow/screens.yaml ở đường dẫn này.' : p.error}</span>
+      : (
+        <span className="proj-stats">
+          <span>{p.screens} màn</span>
+          <span>{p.open} task mở</span>
+          {job && <span className="go"><span className="spin" /> {job.status === 'queued' ? 'chờ tới lượt chụp' : `đang chụp${job.progress ? ` ${job.progress.done + job.progress.failed}/${job.progress.total} màn` : ''}`}</span>}
+          {p.agents?.map((a) => <span key={a.name} className="ok-text">{a.name} {a.waiting ? 'đang chờ việc' : 'đang làm'}</span>)}
+          <span className="muted">{p.lastRun ? `chụp ${fmtTime(p.lastRun.startedAt)}` : 'chưa chụp lần nào'}</span>
+        </span>
+      )}
+  </>;
+  return (
+    <div className="proj">
+      {bad ? <div className="proj-body">{body}</div> : <a className="proj-body" href={projectUrl(p.id)}>{body}</a>}
+      {canEdit && !bad && <button type="button" className="btn small" aria-label={`Dọn dung lượng ${p.name}`} onClick={() => onStorage(p)}>Dọn dung lượng…</button>}
+      {canEdit && <button type="button" className="icon-btn" title="Bỏ khỏi danh sách" aria-label={`Bỏ ${p.name} khỏi danh sách`} onClick={() => onRemove(p)}>{Icon.close()}</button>}
+    </div>
+  );
 }
 
 export function ProjectsPage() {
-  const { data, error, load } = useProjects();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
   const [dir, setDir] = useState('');
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { document.title = 'Chọn project · Meatro Flow'; }, []);
+  const [palette, setPalette] = useState(null);
+  const [storage, setStorage] = useState(null);
+  const [route, setRoute] = useState(parseRoute);
+  useEffect(() => { const on = () => setRoute(parseRoute()); window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on); }, []);
+  const help = route.page === 'help';
+  const openHelp = (sub = null) => { location.hash = routeHash({ page: 'help', sub }); };
+  const load = useCallback(() => api('/api/projects').then((d) => { setData(d); setError(null); }, (e) => setError(e.message)), []);
+  useEffect(() => {
+    document.title = 'Meatro Flow';
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, 4000);
+    return () => clearInterval(t);
+  }, [load]);
+  useShortcuts({ palette: setPalette });
 
-  const add = async (e) => {
-    e.preventDefault();
-    if (!dir.trim()) return;
+  const add = async (e, root = dir.trim()) => {
+    e?.preventDefault();
+    if (!root) return;
     setBusy(true);
     try {
-      const p = await api('/api/projects', 'POST', { root: dir.trim() });
+      const p = await api('/api/projects', 'POST', { root });
       setDir('');
       setMsg({ ok: true, text: `Đã thêm ${p.name}.` });
       load();
-    } catch (err) {
-      setMsg({ ok: false, text: err.message });
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { setMsg({ ok: false, text: err.message }); } finally { setBusy(false); }
   };
+  // Trong app desktop: chọn thư mục bằng hộp thoại của hệ điều hành.
+  const pick = async () => { const d = await window.meatro.pickFolder(); if (d) add(null, d); };
   const remove = async (p) => {
     if (!confirm(`Bỏ "${p.name}" khỏi danh sách? Dữ liệu trong ${p.root}/.mflow vẫn giữ nguyên.`)) return;
     try { await api(`/api/projects/${encodeURIComponent(p.id)}`, 'DELETE'); load(); } catch (err) { setMsg({ ok: false, text: err.message }); }
   };
 
   const projects = [...(data?.projects ?? [])].sort((a, b) => (b.openedAt ?? '').localeCompare(a.openedAt ?? ''));
+  const inbox = inboxOf(projects);
+  const items = palette === null ? [] : [
+    ...projects.filter((p) => !p.missing && !p.error).map((p) => ({ id: p.id, kind: 'Project', icon: Icon.folder, label: p.name, detail: p.root, run: () => { location.href = projectUrl(p.id); } })),
+    ...(window.meatro?.pickFolder ? [{ id: 'add', kind: 'Lệnh', command: true, label: 'Thêm project từ thư mục…', run: pick }] : []),
+    { id: 'help', kind: 'Lệnh', command: true, label: 'Mở: Hướng dẫn', run: () => openHelp() },
+    ...themeCommands(),
+  ];
+
   return (
-    <div className="picker">
-      <header className="picker-head">
-        <div>
+    <div className="shell">
+      <TitleBar title="Meatro Flow" onPalette={setPalette}>
+        <TbButton icon={Icon.help} label="Hướng dẫn" on={help} onClick={() => (help ? (location.hash = '') : openHelp())} />
+      </TitleBar>
+      {help ? (
+        <main className="welcome help-home">
+          <button type="button" className="link help-back" onClick={() => { location.hash = ''; }}>← Tất cả project</button>
+          <HelpPage tab={route.sub} onTab={openHelp} />
+        </main>
+      ) : <main className="welcome">
+        <div className="welcome-in">
           <h1>Meatro Flow</h1>
-          <p className="muted">Chọn app để xem sơ đồ màn hình, task và lượt chụp.</p>
-        </div>
-      </header>
-
-      {error && <p className="error-text">{error}</p>}
-      {!data && !error && <p className="muted">Đang tải…</p>}
-      {data && !projects.length && (
-        <div className="picker-empty">
-          <p>Chưa có project nào trong danh sách.</p>
-          <p className="muted small">Chạy <code>mflow init</code> trong thư mục app, hoặc thêm đường dẫn tới app đã có <code>.mflow/</code> ở dưới.</p>
-        </div>
-      )}
-
-      <div className="picker-grid">
-        {projects.map((p) => {
-          const bad = p.missing || p.error;
-          const failed = p.lastRun?.counts?.failed;
-          const body = (
-            <>
-              <div className="pc-top">
-                <strong>{p.name}</strong>
-                {p.platform && <span className="pc-tag">{PLATFORM[p.platform] ?? p.platform}</span>}
+          <p className="welcome-sub">Mọi app trên máy này, ở một nơi</p>
+          {error && <p className="error-text">{error}</p>}
+          {!data && !error && <p className="muted">Đang tải…</p>}
+          {data && (
+            <div className="welcome-cols">
+              <div>
+                <section>
+                  <h2>Project</h2>
+                  {projects.map((p) => <ProjectRow key={p.id} p={p} canEdit={data.canEdit} onRemove={remove} onStorage={setStorage} />)}
+                  {!projects.length && <p className="muted">Chưa có project nào. Thêm thư mục app đã có <code>.mflow/</code> ở dưới. App chưa có thì nối agent rồi nhờ "tích hợp Meatro Flow vào app này".</p>}
+                </section>
+                {data.canEdit && (
+                  <section>
+                    <h2>Thêm project</h2>
+                    <form className="start-add" onSubmit={add}>
+                      <input type="text" placeholder="/home/ban/code/my-app" aria-label="Đường dẫn thư mục app" value={dir} onChange={(e) => setDir(e.target.value)} autoComplete="off" spellCheck="false" />
+                      {window.meatro?.pickFolder && !dir.trim()
+                        ? <button className="btn primary" type="button" disabled={busy} onClick={pick}>Chọn thư mục…</button>
+                        : <button className="btn primary" type="submit" disabled={busy || !dir.trim()}>Thêm</button>}
+                    </form>
+                    {msg && <p className={msg.ok ? 'ok-text small' : 'error-text'}>{msg.text}</p>}
+                  </section>
+                )}
               </div>
-              {p.appId && <div className="muted small mono pc-ellipsis">{p.appId}</div>}
-              <div className="muted small mono pc-root" title={p.root}>{p.root}</div>
-              {p.missing && <div className="error-text small">Không còn thấy .mflow/screens.yaml ở đường dẫn này.</div>}
-              {p.error && <div className="error-text small">{p.error}</div>}
-              {!bad && (
-                <div className="pc-stats">
-                  <span><b>{p.screens}</b> màn</span>
-                  <span><b>{p.open}</b> task mở</span>
-                  {p.review > 0 && <span className="pc-review"><b>{p.review}</b> chờ QC</span>}
-                </div>
-              )}
-              {!bad && (
-                <div className="small pc-run">
-                  {p.lastRun
-                    ? <>Chụp gần nhất: {runName(p.lastRun)} · <span className="muted">{fmtTime(p.lastRun.startedAt)}</span>{failed ? <span className="error-text"> · {failed} lỗi</span> : null}</>
-                    : <span className="muted">Chưa chụp lần nào</span>}
-                </div>
-              )}
-            </>
-          );
-          return (
-            <div key={p.id} className={`pc${bad ? ' bad' : ''}`}>
-              {bad ? <div className="pc-body">{body}</div> : <a className="pc-body" href={projectUrl(p.id)}>{body}</a>}
-              {data.canEdit && <button type="button" className="pc-remove" title="Bỏ khỏi danh sách" onClick={() => remove(p)}>×</button>}
+              <div>
+                <section>
+                  <h2>Đang chờ bạn</h2>
+                  {inbox.map((i) => (
+                    <a key={i.key} className="inbox-row" href={`${projectUrl(i.p.id)}#/${i.page}`}>
+                      <span className={`chip ${i.cls}`}>{i.tag}</span><span>{i.p.name}</span><span className="inbox-text">{i.text}</span>
+                    </a>
+                  ))}
+                  {!inbox.length && <p className="muted">Không có việc nào đang chờ.</p>}
+                </section>
+                {data.canEdit && <section><h2>Kết nối agent</h2><p className="muted">Qua MCP, app phải đang mở.</p><ConnectAgent /></section>}
+              </div>
             </div>
-          );
-        })}
-      </div>
-
-      {data?.canEdit && (
-        <form className="picker-add" onSubmit={add}>
-          <label htmlFor="add-dir"><strong>Thêm project</strong> <span className="muted small">đường dẫn tới thư mục app (có .mflow/)</span></label>
-          <div className="picker-add-row">
-            <input id="add-dir" type="text" placeholder="/home/ban/code/my-app" value={dir} onChange={(e) => setDir(e.target.value)} autoComplete="off" spellCheck="false" />
-            <button className="btn primary" type="submit" disabled={busy || !dir.trim()}>Thêm</button>
-          </div>
-          {msg && <p className={msg.ok ? 'ok-text small' : 'error-text small'}>{msg.text}</p>}
-          <p className="muted small">Hoặc trong terminal: <code>mflow projects add &lt;thư mục&gt;</code> <CopyButton text="mflow projects add ." label="Chép" /></p>
-        </form>
-      )}
-    </div>
-  );
-}
-
-/** Tên app ở thanh bên, bấm để đổi sang project khác. */
-export function ProjectSwitcher({ app }) {
-  const [open, setOpen] = useState(false);
-  const { data, load } = useProjects();
-  const ref = useRef(null);
-  const cur = currentProjectId();
-  useEffect(() => {
-    if (!open) return;
-    load();
-    const off = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('mousedown', off);
-    document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', off); document.removeEventListener('keydown', esc); };
-  }, [open, load]);
-
-  const others = (data?.projects ?? []).filter((p) => p.id !== cur);
-  return (
-    <div className="side-brand switcher" ref={ref}>
-      <button type="button" className="switch-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open} title="Đổi project">
-        <span className="switch-name">
-          <strong>{app.name}</strong>
-          <span className="muted small">{PLATFORM[app.platform] ?? app.platform} · {app.id ?? hostOf(app.url)}</span>
-        </span>
-        <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M6 8l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </button>
-      {open && (
-        <div className="switch-pop">
-          {!data && <div className="muted small switch-item">Đang tải…</div>}
-          {data && !others.length && <div className="muted small switch-item">Chưa có project khác.</div>}
-          {others.map((p) => (
-            <a key={p.id} className={`switch-item${p.missing || p.error ? ' bad' : ''}`} href={p.missing || p.error ? undefined : projectUrl(p.id)}>
-              <strong>{p.name}</strong>
-              <span className="muted small">{p.missing ? 'Không còn thư mục' : `${PLATFORM[p.platform] ?? p.platform ?? ''} · ${p.screens ?? 0} màn${p.open ? ` · ${p.open} task mở` : ''}`}</span>
-            </a>
-          ))}
-          <a className="switch-all" href="/">Tất cả project…</a>
+          )}
         </div>
-      )}
+      </main>}
+      <StatusBar left={<span className="sb-item">{Icon.folder()} {projects.length} project</span>}><ThemeButton /></StatusBar>
+      {storage && <StorageDialog base={projectUrl(storage.id)} name={storage.name} onClose={() => setStorage(null)} onDone={(text) => setMsg({ ok: true, text })} />}
+      {palette !== null && <Palette key={palette} items={items} initial={palette} onClose={() => setPalette(null)} />}
     </div>
   );
 }

@@ -56,6 +56,64 @@ từ màn gốc tới nó sáng lên, panel bên phải có ảnh lớn, task, c
 
 ![Job chụp lại đang chạy](https://github.com/dungkhoai/meatro-flow/raw/main/docs/images/jobs.png)
 
+## App desktop
+
+App Meatro Flow quản lý mọi project trên máy ở một nơi. Dữ liệu của từng project vẫn nằm trong `.mflow/` của repo đó;
+project chỉ làm việc với app qua **MCP** (agent) hoặc **CLI** `mflow` (terminal, CI), không phải chép skill vào repo.
+
+**Tải bản cài** ở [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest):
+
+| Máy | File | Lần mở đầu |
+|---|---|---|
+| Mac chip M (Apple Silicon) | `…-mac-arm64.dmg` | Kéo vào Applications, mở app, macOS chặn thì vào System Settings → Privacy & Security → **Open Anyway** |
+| Mac chip Intel | `…-mac-x64.dmg` | như trên |
+| Windows 10/11 | `…-win-x64.exe` | SmartScreen hiện ra thì bấm **More info → Run anyway** |
+| Linux | `…-linux-x86_64.AppImage` hoặc `…-linux-amd64.deb` | AppImage: `chmod +x` rồi chạy |
+
+macOS và Windows cảnh báo vì app chưa ký bằng chứng chỉ trả phí của Apple/Microsoft. Chụp màn hình cần cài thêm
+[Maestro](https://maestro.dev) (cần Java 17+) và `adb` cho Android, Xcode cho iOS. Xem màn, task, ảnh QC thì không cần.
+
+Chạy từ mã nguồn:
+
+```bash
+npm install && npm --prefix app install
+npm run app          # chạy thử từ mã nguồn
+npm run build:app    # đóng gói cho hệ điều hành đang dùng, ra app/dist/
+```
+
+Phát hành: tăng `version` trong `package.json`, ghi CHANGELOG, `npm run build && npm run build:kit`, commit, rồi đẩy tag `v<version>`.
+GitHub Actions (`.github/workflows/app.yml`) chạy test, đóng gói và mở thử app trên cả ba hệ điều hành rồi mới tạo Release.
+
+- **Trang đầu**: mọi project và việc đang chờ bạn (câu hỏi của agent, xin chụp, task chờ kiểm tra, lượt chụp lỗi).
+- **Trang Agent** của mỗi project: nhắn việc, giao task, trả lời câu hỏi, duyệt lượt chụp và chọn máy.
+- **Trong project**: thanh bên là cây màn hình (`↻` = cần chụp lại, `!` = lượt gần nhất lỗi), panel dưới có Vấn đề và Output.
+  `Ctrl+P` tìm màn/task/project, `Ctrl+Shift+P` chạy lệnh, `Ctrl+B` ẩn thanh bên, `Ctrl+J` ẩn panel. Đổi theme ở góc phải
+  thanh trạng thái.
+- Đóng cửa sổ thì app vẫn chạy ở khay hệ thống để agent nối được. Thoát hẳn bằng menu ở khay.
+- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này.
+
+### Nối agent qua MCP
+
+App phải đang mở. Chạy một lần cho mọi project:
+
+```bash
+claude mcp add --transport http --scope user meatro-flow http://127.0.0.1:4610/mcp   # Claude Code
+codex mcp add meatro-flow --url http://127.0.0.1:4610/mcp                             # Codex
+```
+
+Cursor và agent khác: xem mục "Kết nối agent" ở trang đầu của app. Rồi mở agent trong thư mục app và nhắn
+"Nhận việc từ app Meatro Flow". Agent không tự chạy khi bạn nhắn: nó phải đang mở và đang chờ việc.
+
+| Nhóm | Tool |
+|---|---|
+| Project | `list_projects`, `init_project`, `project_status`, `guide` |
+| Màn hình | `find_screens`, `show_screen`, `validate`, `diff_screen` |
+| Chụp | `capture` (Android/iOS: app hỏi bạn trước), `wait`, `get_run` |
+| Task | `list_tasks`, `get_task`, `create_task`, `resolve_task` |
+| Người dùng | `wait_for_user`, `ask_user`, `notify_user` |
+
+Agent chỉ có CLI: `mflow guide` in cùng nội dung hướng dẫn.
+
 ## Cài làm plugin Claude Code
 
 Repo này kiêm marketplace (`.claude-plugin/marketplace.json`), plugin nằm ở `plugins/meatro-flow/`:
@@ -184,6 +242,7 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 | `mflow task <N-id> [--json]` | Ngữ cảnh cho agent: nội dung, `file:dòng`, đường đi, ảnh khung đỏ + **ảnh cắt vùng cần sửa** |
 | `mflow next [--screen] [--type] [--json]` | Task tiếp theo cần làm, kèm ngữ cảnh như `task` |
 | `mflow resolve <N-id> "<đã sửa gì>"` | Ghi cách sửa, chuyển task sang review |
+| `mflow clean [--keep 3] [--runs 3] [--only <mục>] [--yes]` | Dọn dung lượng: ảnh trùng, ảnh cũ, log màn lỗi, tệp tạm. Không có `--yes` thì chỉ in ra sẽ xóa gì |
 | `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON (cho viewer/công cụ; agent dùng `status`/`show` cho gọn) |
 | `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
 | `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
@@ -341,9 +400,8 @@ cho biết kẹt ở nút nào trên màn nào.
 shots/
   index.json                         # mỗi màn: danh sách phiên bản (v, hash, file, giờ chụp, lượt, commit, % khác)
   cart.png                           # ảnh mới nhất, đường dẫn cố định
-  versions/cart/
+  versions/cart/                     # các bản trước đó
     cart_20261207-120301_v001.png    # <màn>_<giờ chụp UTC, giống id lượt chạy>_vNNN.png
-    cart_20261208-013715_v002.png
 ```
 
 Xếp theo tên file là theo thời gian. Task lưu hash ảnh lúc báo, nên *Trước / sau* và `mflow diff` tìm đúng phiên
@@ -358,6 +416,7 @@ app:
   shotIgnore: [{ x: 0, y: 0, w: 1, h: 0.045 }]   # vùng bỏ qua khi so ảnh (mặc định: thanh trạng thái)
   shotThreshold: 0.001                           # > 0.1% pixel khác thì là phiên bản mới
   keepVersions: 30                               # số phiên bản giữ lại mỗi màn
+  keepRunArtifacts: 10                           # giữ log màn lỗi của bao nhiêu lượt chụp
 ```
 
 ```yaml
@@ -365,24 +424,37 @@ app:
 shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # banner tự chạy, giờ đếm ngược…
 ```
 
+### Dọn dung lượng
+
+`mflow clean` in ra từng mục chiếm bao nhiêu và sẽ xóa gì; thêm `--yes` để xóa. Trên app: nút **Dọn dung lượng…** ở trang
+Lượt chụp hoặc cạnh project ở trang đầu. Ảnh mà task chưa xong còn cần để so trước/sau luôn được giữ. Ảnh QC đã xong và ảnh
+của màn đã xóa khỏi bản đồ chỉ bị dọn khi chọn riêng.
+
 ## Viewer
 
 Một server cho mọi app trên máy: mở http://localhost:4600/ để **chọn project** (thẻ mỗi app: số màn, task mở,
-chờ QC, lượt chụp gần nhất), hoặc bấm tên app ở góc trên thanh bên để đổi nhanh. Danh sách lưu ở
+chờ QC, lượt chụp gần nhất), hoặc bấm tên app ở góc trái thanh trạng thái (hay `Ctrl+P`) để đổi nhanh. Danh sách lưu ở
 `~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó, thêm tay
 bằng ô *Thêm project* hoặc `mflow projects add <thư mục>`. Đã có server chạy ở cổng 4600 thì `mflow serve`
 ở app khác chỉ thêm app vào server đó. Với `--jobs`, job của các project chụp lần lượt vì dùng chung thiết bị.
 
-Thanh bên trái có 5 trang:
+Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục App desktop):
 
-- **Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên, phần còn lại mờ đi.
+- **Màn hình, Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên, phần còn lại mờ đi, và
+  dải **Chuỗi màn** hiện ở dưới: các màn dẫn tới nó, các màn đi tiếp được kèm nút phải bấm, các màn khác cũng dẫn vào. Bấm
+  thẻ hoặc dùng ←/→ để đi dọc luồng, chuỗi nối dài theo.
   Màn có trạng thái là một cụm viền tím, các trạng thái xếp hàng ngang.
-- **Màn hình**: lưới theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
+- **Màn hình, Lưới**: danh sách theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
+- **Ảnh QC**: lưới ảnh/video QC thêm từ bản build đang test (chọn file, kéo thả, `Ctrl+V`), gom theo bản build, màn hình,
+  tình trạng, ngày hoặc người thêm. Bấm ảnh rồi kéo để khoanh lỗi, ←/→ để sang ảnh khác. Video: dừng đúng lúc lỗi, bấm
+  *Khoanh lỗi ở khung hình này*. Lỗi vào thẳng bảng Task.
 - **Task**: bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, ảnh cắt đúng vùng lỗi.
-  Cột Chờ kiểm tra cho QC: **Trước / sau** (ảnh lúc báo so với ảnh mới, khung vùng task), **Đạt**, **Chưa đạt**.
+  Cột Chờ kiểm tra cho QC: **Kiểm tra** mở ảnh lúc báo cạnh ảnh mới, chấm **Đạt** hoặc **Chưa đạt** kèm lý do;
+  **Kiểm tra lần lượt** đi hết cả cột bằng phím ←/→.
   Hệ thống tự cho biết vùng task có thay đổi hay không. Copy danh sách dạng Markdown để dán Jira/Slack.
-- **Lượt chạy**: từng lượt với màn đổi (ảnh trước → sau), màn lỗi (step lỗi, ảnh lúc dừng, nút **Tạo task**).
-- **Cảnh báo**: kết quả `validate --code` và lỗi đường đi gần nhất.
+- **Lượt chụp**: từng lượt với màn đổi (ảnh trước → sau), màn lỗi (step lỗi, ảnh lúc dừng, nút **Tạo task**).
+- **Hướng dẫn** (ⓘ): mọi lệnh `mflow` kèm ví dụ copy được, câu nhắn cho agent, phím tắt, cách làm từng việc. Có ô tìm.
+- **Vấn đề** (panel dưới, `Ctrl+J`): kết quả `validate --code` và lỗi đường đi gần nhất.
 
 Panel bên phải của mỗi màn có dải **phiên bản ảnh**; bấm một bản để mở màn so sánh: song song, trượt,
 hoặc ảnh khác biệt.
@@ -416,7 +488,8 @@ Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
   notes.yaml          # ghi chú và task (commit)
   subflows/           # flow Maestro dùng chung: login, seed dữ liệu (commit)
   shots/              # ảnh mới nhất + index.json (commit)
-    versions/<màn>/   # mọi phiên bản: <màn>_<YYYYMMDD-HHMMSS>_vNNN.png, giờ UTC (mặc định không commit, xem .gitignore)
+    versions/<màn>/   # các bản trước: <màn>_<YYYYMMDD-HHMMSS>_vNNN.png, giờ UTC (mặc định không commit, xem .gitignore)
+  qc/                 # ảnh/video QC thêm: images.yaml + files/ (commit nếu cả team cần xem, video có thể nặng)
   runs/               # R-*.json: kết quả từng lượt chạy (commit)
     R-*/<màn>/        # output Maestro của màn lỗi (không commit)
   generated/          # flow Maestro, ảnh task, ảnh diff sinh tự động (không commit)

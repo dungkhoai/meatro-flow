@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Cmd } from './Bits.jsx';
-import { fmtTime } from './util.js';
+import { Cmd, Icon } from './Bits.jsx';
+import { api, fmtTime } from './util.js';
 
 export const activeJob = (graph) => graph.jobs?.find((j) => j.status === 'running') ?? null;
 export const queuedJobs = (graph) => graph.jobs?.filter((j) => j.status === 'queued') ?? [];
@@ -17,110 +17,113 @@ export const CAPTURE_LABEL = { now: 'đang chụp…', pending: 'chờ chụp', 
 
 const MODE = { screens: 'Màn đã chọn', stale: 'Màn cần chụp lại', all: 'Tất cả màn' };
 
-export function useStartJob(mutate) {
-  const [msg, setMsg] = useState(null);
-  const start = async (body) => {
-    try {
-      const r = await mutate('api/jobs', 'POST', body);
-      setMsg(r.merged ? `Đã gộp vào ${r.job.id}${r.skipped?.length ? ` (${r.skipped.join(', ')} đang chờ chụp)` : ''}` : `Đã tạo ${r.job.id}`);
-    } catch (e) {
-      setMsg(e.message);
-    }
-    setTimeout(() => setMsg(null), 3000);
-  };
-  return [start, msg];
+/** Nút mở hộp thoại chụp. Nổi bật khi có màn cần chụp lại. */
+export function CaptureButton({ graph, onCapture, group = null }) {
+  const stale = graph.screens.filter((s) => s.stale).length;
+  return (
+    <button className={`btn small${stale ? ' primary' : ''}`} type="button" title={stale ? `${stale} màn cần chụp lại` : 'Chụp lại ảnh màn hình'} onClick={() => onCapture({ group })}>
+      Chụp lại{stale ? ` (${stale})` : ''}…
+    </button>
+  );
 }
 
-/** Nút "Chụp lại" trên thanh trên: màn cần chụp lại / tất cả, tuỳ chọn build trước. */
-export function CaptureMenu({ graph, mutate }) {
-  const [open, setOpen] = useState(false);
-  const [build, setBuild] = useState(Boolean(graph.app.build));
-  const [label, setLabel] = useState('');
-  const [start, msg] = useStartJob(mutate);
-  const ref = useRef(null);
+const deviceKey = (graph) => `mflow.device.${graph.project.id}`;
+const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* bỏ qua */ } } };
+
+/**
+ * Chọn chụp màn nào, trên máy nào. request: { screens?: [id], group?: tên nhóm đang lọc }.
+ * Chụp trên Android/iOS xóa dữ liệu app nên luôn ghi rõ máy; nhiều máy thì chỉ chọn sẵn máy đã chọn ở lần trước.
+ */
+export function CaptureDialog({ graph, request, mutate, onClose, onStarted }) {
+  const { screens: picked = null, group = null } = request;
+  const web = graph.app.platform === 'web';
+  const can = graph.screens.filter((s) => s.path);
   const stale = graph.screens.filter((s) => s.stale);
-  const capturable = graph.screens.filter((s) => s.path);
+  const inGroup = group ? can.filter((s) => (s.group ?? 'Khác') === group) : [];
+  const [scope, setScope] = useState(picked ? 'picked' : stale.length ? 'stale' : group ? 'group' : 'all');
+  const [build, setBuild] = useState(Boolean(graph.app.build) && !picked);
+  const [label, setLabel] = useState('');
+  const [list, setList] = useState(web ? [] : null);
+  const [device, setDevice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const boxRef = useRef(null);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const off = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    document.addEventListener('pointerdown', off);
-    return () => document.removeEventListener('pointerdown', off);
-  }, [open]);
+  const find = () => {
+    setList(null);
+    api('api/devices').then((d) => {
+      setList(d.devices);
+      const last = session.get(deviceKey(graph));
+      setDevice(d.devices.length === 1 ? d.devices[0].id : d.devices.some((x) => x.id === last) ? last : null);
+    }, (e) => { setList([]); setError(e.message); });
+  };
+  useEffect(() => { if (!web && graph.jobsEnabled) find(); boxRef.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = (mode) => { start({ mode, build, label: label.trim() || undefined }); setOpen(false); };
+  const counts = { picked: picked?.length, stale: stale.length, group: inGroup.length, all: can.length };
+  const start = async () => {
+    setBusy(true);
+    setError(null);
+    const what = scope === 'picked' ? { mode: 'screens', screens: picked } : scope === 'group' ? { mode: 'screens', screens: inGroup.map((s) => s.id) } : { mode: scope };
+    try {
+      const r = await mutate('api/jobs', 'POST', { ...what, build, label: label.trim() || undefined, devices: device ? [device] : undefined });
+      if (device) session.set(deviceKey(graph), device);
+      onStarted(r.merged ? `Đã gộp vào lượt đang chờ (${r.job.id})` : `Đã xếp lượt chụp ${r.job.id}`);
+      onClose();
+    } catch (e) { setError(e.message); setBusy(false); }
+  };
+  const option = (key, title, detail) => (
+    <label className={`pick${counts[key] ? '' : ' off'}`}>
+      <input type="radio" name="scope" checked={scope === key} disabled={!counts[key]} onChange={() => setScope(key)} />
+      <span><b>{title}</b><span className="muted small">{detail}</span></span>
+    </label>
+  );
+  const nameOf = (id) => graph.screens.find((s) => s.id === id)?.name ?? id;
 
   return (
-    <div className="cap-menu" ref={ref}>
-      <button className={`btn${stale.length ? ' primary' : ''}`} type="button" title={stale.length ? `${stale.length} màn cần chụp lại` : 'Chụp lại màn hình'} onClick={() => setOpen(!open)}>
-        Chụp lại{stale.length ? ` (${stale.length})` : ''} ▾
-      </button>
-      {msg && <span className="cap-msg">{msg}</span>}
-      {open && (
-        <div className="menu">
-          {!graph.jobsEnabled ? (
-            <div className="menu-off">
-              <p><b>Chụp từ viewer đang tắt.</b> Chụp sẽ điều khiển thiết bị và xóa dữ liệu app, nên cần bật khi chạy server:</p>
-              <Cmd cmd="mflow serve --jobs" />
-              <p className="muted small">Thêm <code>--watch</code> để tự chụp màn bị ảnh hưởng mỗi khi sửa code. Hoặc chạy trong terminal:</p>
-              <Cmd cmd="mflow capture --stale" />
-            </div>
-          ) : (
-            <>
-              <button type="button" className="menu-item" disabled={!stale.length} onClick={() => go('stale')}>
-                <b>Màn cần chụp lại ({stale.length})</b>
-                <span className="muted small">{stale.length ? stale.slice(0, 4).map((s) => `${s.name}: ${s.stale[0]}`).join(' · ') + (stale.length > 4 ? ' …' : '') : 'Mọi màn đã có ảnh mới nhất.'}</span>
-              </button>
-              <button type="button" className="menu-item" onClick={() => go('all')}>
-                <b>Chụp lại tất cả ({capturable.length} màn)</b>
-                <span className="muted small">Bỏ qua kiểm tra, chụp lại toàn bộ. Màn dọc đường được chụp chung một flow.</span>
-              </button>
-              <div className="menu-opts">
-                <input type="text" placeholder="Tên lượt (vd Build 1.4.2), không bắt buộc" value={label} onChange={(e) => setLabel(e.target.value)} />
-                {graph.app.build
-                  ? <label className="check"><input type="checkbox" checked={build} onChange={(e) => setBuild(e.target.checked)} /> Build & cài app trước <code>{graph.app.build}</code></label>
-                  : <p className="muted small">Khai báo <code>app.build</code> (vd <code>./gradlew installDebug</code>) để job tự build trước khi chụp.</p>}
-                {graph.watch && <p className="muted small">Đang bật tự chụp khi sửa code.</p>}
-              </div>
-            </>
+    <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal dialog" role="dialog" aria-label="Chụp lại ảnh" tabIndex={-1} ref={boxRef} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+        <div className="cmp-head"><h2>Chụp lại ảnh</h2><button className="close" type="button" aria-label="Đóng" onClick={onClose}>×</button></div>
+        {!graph.jobsEnabled ? (
+          <div className="menu-off">
+            <p>Server này đang tắt chụp ảnh. Mở app Meatro Flow, hoặc chạy lại server với:</p>
+            <Cmd cmd="mflow serve --jobs" />
+          </div>
+        ) : <>
+          {picked
+            ? <p className="dialog-what">{picked.length === 1 ? <>Màn <b>{nameOf(picked[0])}</b></> : <><b>{picked.length} màn</b> <span className="muted">{picked.slice(0, 3).map(nameOf).join(', ')}{picked.length > 3 ? '…' : ''}</span></>}</p>
+            : <fieldset className="picks"><legend>Màn nào</legend>
+              {option('stale', `Màn cần chụp lại (${stale.length})`, stale.length ? `${stale.slice(0, 3).map((s) => s.name).join(', ')}${stale.length > 3 ? '…' : ''}` : 'Mọi màn đã có ảnh mới nhất.')}
+              {group && option('group', `Nhóm ${group} (${inGroup.length})`, 'Nhóm đang lọc trên sơ đồ.')}
+              {option('all', `Tất cả (${can.length})`, 'Mọi màn có đường vào.')}
+            </fieldset>}
+          {!web && (
+            <fieldset className="picks"><legend>Máy</legend>
+              {!list && <p className="muted small">Đang tìm máy…</p>}
+              {list?.map((d) => (
+                <label key={d.id} className="pick"><input type="radio" name="device" checked={device === d.id} onChange={() => setDevice(d.id)} /><span><b>{d.name}</b><span className="muted small mono">{d.id}</span></span></label>
+              ))}
+              {list?.length === 0 && <p className="small">Không thấy máy {graph.app.platform === 'ios' ? 'iOS' : 'Android'} nào. Mở máy ảo hoặc cắm máy, rồi <button type="button" className="link" onClick={find}>tìm lại</button>.</p>}
+            </fieldset>
           )}
-        </div>
-      )}
+          {graph.app.build && <label className="check" title={graph.app.build}><input type="checkbox" checked={build} onChange={(e) => setBuild(e.target.checked)} /> Build và cài app mới trước khi chụp</label>}
+          {!picked && <input type="text" className="dialog-label" placeholder="Tên lượt, ví dụ Build 1.4.2 (không bắt buộc)" aria-label="Tên lượt chụp" value={label} onChange={(e) => setLabel(e.target.value)} />}
+          {!web && <p className="dialog-warn small">{Icon.issues()} <span>Dữ liệu của {graph.app.name} trên máy được chọn sẽ bị xóa, gồm cả đăng nhập.</span></p>}
+          {error && <p className="error-text">{error}</p>}
+          <div className="dialog-foot">
+            <button type="button" className="btn" onClick={onClose}>Hủy</button>
+            <button type="button" className="btn primary" disabled={busy || !counts[scope] || (!web && !device)} title={!web && !device ? 'Chọn máy trước' : undefined} onClick={start}>Chụp {counts[scope]} màn</button>
+          </div>
+        </>}
+      </div>
     </div>
   );
 }
 
-/** Job đang chạy ở thanh bên trái. */
-export function JobWidget({ graph, mutate, onOpen }) {
-  const run = activeJob(graph);
-  const queued = queuedJobs(graph);
-  if (!run && !queued.length) return null;
-  const p = run?.progress;
-  const pct = p?.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 0;
-  const byId = Object.fromEntries(graph.screens.map((s) => [s.id, s.name]));
-  return (
-    <div className="job-widget" onClick={onOpen}>
-      {run && <>
-        <div className="job-top"><span className="spin" /> <b>{run.label || MODE[run.mode]}</b></div>
-        <div className="bar"><i style={{ width: `${pct}%` }} /></div>
-        <div className="small">
-          {p ? `${p.done + p.failed}/${p.total} màn${p.flows ? ` · ${p.flows} flow` : ''}${p.failed ? ` · ${p.failed} lỗi` : ''}` : 'Đang chuẩn bị…'}
-        </div>
-        {p?.current?.length > 0 && <div className="muted small ellipsis">{p.current.includes('build') ? 'Đang build app…' : `Đang chạy: ${p.current.map((x) => byId[x] ?? x).join(', ')}`}</div>}
-        <button className="btn small" type="button" onClick={(e) => { e.stopPropagation(); mutate(`api/jobs/${run.id}`, 'DELETE'); }}>Hủy</button>
-      </>}
-      {queued.length > 0 && <div className="muted small">{queued.length} job đang chờ: {queued.map((j) => j.mode === 'screens' ? j.screens.join(', ') : MODE[j.mode]).join(' · ')}</div>}
-    </div>
-  );
-}
-
-/** Thẻ job (trang Lượt chạy): tiến độ + log Maestro. */
-export function JobCard({ job: j, graph, mutate }) {
+/** Thẻ job (trang Lượt chụp): tiến độ; log nằm ở panel dưới. */
+export function JobCard({ job: j, graph, mutate, onLog }) {
   const p = j.progress;
   const byId = Object.fromEntries(graph.screens.map((s) => [s.id, s.name]));
   const pct = p?.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 0;
-  const logRef = useRef(null);
-  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [j.log.length]);
   return (
     <div className={`job-card j-${j.status}`}>
       <div className="job-top">
@@ -130,6 +133,7 @@ export function JobCard({ job: j, graph, mutate }) {
         {j.source === 'watch' && <span className="chip r-changed">tự chụp khi sửa code</span>}
         {j.build && <span className="chip r-same">build trước</span>}
         <span className="spacer" />
+        <button className="btn small" type="button" onClick={onLog}>Xem log</button>
         {(j.status === 'running' || j.status === 'queued') && <button className="btn small danger" type="button" onClick={() => mutate(`api/jobs/${j.id}`, 'DELETE')}>Hủy</button>}
       </div>
       {j.screens && <div className="muted small">Màn: {j.screens.map((x) => byId[x] ?? x).join(', ')}</div>}
@@ -137,7 +141,6 @@ export function JobCard({ job: j, graph, mutate }) {
         <div className="bar"><i style={{ width: `${pct}%` }} /></div>
         <div className="small">{p.done + p.failed}/{p.total} màn · {p.flows} flow{p.failed ? ` · ${p.failed} lỗi` : ''}{p.current?.length ? ` · đang chạy: ${p.current.map((x) => (x === 'build' ? 'build app' : byId[x] ?? x)).join(', ')}` : ''}</div>
       </>}
-      {j.log.length > 0 && <pre className="job-log" ref={logRef}>{j.log.join('\n')}</pre>}
     </div>
   );
 }

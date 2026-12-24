@@ -3,16 +3,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { IS_PLUGIN, SDK_DIR, SKILL_DIR, TEMPLATES_DIR } from './lib/kit.mjs';
+import { VERSION } from './lib/kit.mjs';
+import { initProject } from './lib/init.mjs';
+import { GUIDE_TOPICS, readGuide } from './lib/guide.mjs';
 import { NOTE_STATUSES, findProjectRoot, requireProject, setNoteStatus, addNote } from './lib/project.mjs';
 import { addProject, configDir, listProjects, removeProject } from './lib/registry.mjs';
 import { buildFlow, findPath, pathToText, planFlows } from './lib/path.mjs';
-import { validate } from './lib/validate.mjs';
+import { validateScreens } from './lib/validate.mjs';
 import { capture, detectDevices, openScreen } from './lib/maestro.mjs';
 import { listMocks, mockHost, startMockServer } from './lib/mock.mjs';
-import { describeScreen, projectStatus, screenToText, splitScreens, statusToText } from './lib/screens.mjs';
+import { describeScreen, projectStatus, runToText, screenToText, splitScreens, statusToText } from './lib/screens.mjs';
 import { buildGraph, changedScreens, staleScreens } from './lib/graph.mjs';
 import { serve } from './lib/serve.mjs';
+import { ITEM_LABEL, clean, fmtBytes, plan, summarize } from './lib/storage.mjs';
 import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
 import { nextTask, resolveTask, taskContext, taskToMarkdown } from './lib/task.mjs';
 
@@ -21,9 +24,10 @@ const HELP = `mflow: bản đồ màn hình cho app Android, iOS và web, dùng 
 
 Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
 
-  init --platform android|ios --app-id <id> [--name <tên>] [--no-skill]
+  init --platform android|ios --app-id <id> [--name <tên>]
   init --platform web --url <http://localhost:5173> [--name <tên>]
-                               Tạo .mflow/ và cài Claude Code skill vào .claude/skills/
+                               Tạo .mflow/ trong thư mục app
+  guide [<mục>]                Hướng dẫn cho agent dùng CLI (agent dùng MCP thì gọi tool guide)
   validate [<màn...>] [--code] Kiểm tra bản đồ màn hình; --code đối chiếu id trong source code.
                                Có <màn>: mọi lỗi + cảnh báo của riêng các màn đó (gọn cho app lớn)
   status                       Tóm tắt: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ
@@ -62,10 +66,13 @@ Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
 
   graph [--out <file>]         Xuất JSON đầy đủ (màn, chuyển màn, ảnh, ghi chú, cảnh báo)
   serve [--port 4600] [--host 127.0.0.1] [--jobs] [--watch] [--devices auto|id,...] [--workers N]
-                               Mở web viewer cho mọi project trên máy (trang / để chọn project).
+                               Chạy lõi của app: web viewer cho mọi project trên máy (trang / để chọn project)
+                               và cổng MCP cho agent ở /mcp. App Meatro Flow tự chạy lệnh này.
                                Chạy trong thư mục app thì app đó được thêm vào danh sách và mở sẵn.
                                --jobs: cho phép bấm "Chụp lại" trên viewer (hàng đợi job; các project chụp lần lượt);
                                --watch: tự chụp màn bị ảnh hưởng mỗi khi sửa code (build trước nếu có app.build)
+  clean [--keep 3] [--runs 3] [--only twins,versions,logs,temp,qc,unused] [--yes]
+                               Giảm dung lượng .mflow: giữ N bản ảnh mỗi màn, log lỗi của N lượt. Không có --yes thì chỉ xem
   projects [add <thư mục> | remove <id|thư mục>]
                                Danh sách project mà viewer cho chọn (lưu ở ~/.config/meatro-flow/projects.json)
 `;
@@ -79,6 +86,10 @@ async function main(argv) {
     allowPositionals: true,
     options: {
       dir: { type: 'string' },
+      keep: { type: 'string' },
+      runs: { type: 'string' },
+      only: { type: 'string' },
+      yes: { type: 'boolean' },
       platform: { type: 'string' },
       'app-id': { type: 'string' },
       url: { type: 'string' },
@@ -124,20 +135,16 @@ async function main(argv) {
   switch (cmd) {
     case 'init': return init(o);
 
+    case 'version': return console.log(VERSION);
+
+    case 'guide': {
+      if (args[0]) return console.log(readGuide(args[0], { cli: true }));
+      return console.log(`Các mục:\n${Object.entries(GUIDE_TOPICS).map(([k, t]) => `  mflow guide ${k.padEnd(13)} ${t.about}`).join('\n')}`);
+    }
+
     case 'validate': {
       const p = project();
-      let issues = validate(p, { code: o.code });
-      let hidden = 0;
-      if (args.length) {
-        // Chỉ kiểm màn vừa sửa: vẫn báo mọi LỖI (xóa/đổi tên màn làm hỏng màn khác), cảnh báo chỉ của các màn này
-        // (gồm trạng thái của chúng), để app lớn không in lại hàng trăm cảnh báo cũ mỗi lần.
-        for (const a of args) if (!p.screens[a]) throw new Error(`Không có màn "${a}".`);
-        const base = (id) => p.screens[id]?.parent ?? id;
-        const want = new Set(args.map(base));
-        const keep = issues.filter((i) => i.level === 'error' || (i.screen && want.has(base(i.screen))));
-        hidden = issues.length - keep.length;
-        issues = keep;
-      }
+      const { issues, hidden } = validateScreens(p, args, { code: o.code });
       if (o.json) console.log(JSON.stringify({ ok: !issues.some((i) => i.level === 'error'), issues, hiddenWarnings: hidden }, null, 2));
       else {
         printIssues(issues);
@@ -234,16 +241,7 @@ async function main(argv) {
       const p = project();
       if (args[0]) {
         const r = readRun(p, args[0]);
-        return out(r, () => [
-          `${r.id}${r.label ? ` · ${r.label}` : ''} · ${new Date(r.startedAt).toLocaleString('vi-VN')}${r.git ? ` · ${r.git.branch}@${r.git.commit}${r.git.dirty ? '*' : ''}` : ''}${r.device ? ` · ${r.device}` : ''}`,
-          `  ${r.trigger ?? ''}`,
-          ...r.results.map((x) => {
-            const head = { new: '+ mới   ', changed: '~ đổi   ', same: '= giữ   ', failed: '✗ lỗi   ' }[x.status] + x.screen;
-            if (x.status === 'failed') return `${head}: ${x.error}${x.failure?.step ? `\n           step: ${x.failure.step}` : ''}`;
-            if (x.status === 'changed') return `${head}: v${x.from} → v${x.v} (${((x.diff?.ratio ?? 0) * 100).toFixed(2)}% pixel khác)  mflow diff ${x.screen} v${x.from} v${x.v}`;
-            return `${head}: v${x.v}`;
-          }),
-        ].join('\n'));
+        return out(r, () => runToText(r));
       }
       const list = listRuns(p, 30);
       return out(list.map(({ results, ...r }) => r), () => (list.length ? list.map((r) => {
@@ -290,7 +288,7 @@ async function main(argv) {
       if (!list.length) return console.log('Không có ghi chú nào.');
       for (const n of list) {
         const found = p.screens[n.screen] && findPath(p, n.screen);
-        console.log(`${n.id} [${n.status}] ${n.type} · ${n.screen}${n.element ? ` › ${n.element}` : ''} · ${n.author}`);
+        console.log(`${n.id} [${n.status}] ${n.type} · ${n.screen ?? `ảnh QC ${n.image}`}${n.element ? ` › ${n.element}` : ''} · ${n.author}`);
         console.log(`   ${n.text}`);
         if (found) console.log(`   Cách tới: ${pathToText(p, found)}  (mflow open ${n.screen})`);
       }
@@ -326,6 +324,20 @@ async function main(argv) {
       if (o.out) fs.writeFileSync(o.out, json + '\n');
       else console.log(json);
       return;
+    }
+
+    case 'clean': {
+      const p = project();
+      const opts = { keep: o.keep, runs: o.runs };
+      const items = o.only ? String(o.only).split(',') : ['twins', 'versions', 'logs', 'temp'];
+      if (!o.yes) {
+        const pl = plan(p, opts);
+        return out(summarize(pl), () => [`.mflow đang chiếm ${fmtBytes(pl.total)}. Sẽ dọn mục có dấu ✓:`,
+          ...Object.entries(pl.items).map(([k, x]) => `  ${items.includes(k) ? '✓' : ' '} ${k.padEnd(9)}${ITEM_LABEL[k]}: ${x.count} · ${fmtBytes(x.bytes)}`),
+          `Giữ ${pl.keep} bản ảnh mỗi màn, log lỗi của ${pl.runs} lượt gần nhất. Chưa xóa gì, chạy lại với --yes để dọn.`].join('\n'));
+      }
+      const r = clean(p, { ...opts, items });
+      return out(r, () => `✓ Đã giảm ${fmtBytes(r.freed)}, còn ${fmtBytes(r.total)}.`);
     }
 
     case 'projects': {
@@ -369,52 +381,9 @@ function printIssues(issues) {
 }
 
 function init(o) {
-  const root = path.resolve(o.dir ?? process.cwd());
-  const mflowDir = path.join(root, '.mflow');
-  const platform = o.platform ?? 'android';
-  if (!['android', 'ios', 'web'].includes(platform)) throw new Error('--platform phải là android, ios hoặc web.');
-  const web = platform === 'web';
-  if (web && !o.url) throw new Error('App web cần --url (trang mở đầu tiên, vd http://localhost:5173).');
-  const appId = o['app-id'] ?? 'com.example.app';
-  // Web: flow Maestro dùng `url:` thay cho `appId:`.
-  const fill = (s) => (web
-    ? s.replace(/^( *)id: __APP_ID__.*$/m, `$1url: ${o.url}   # trang mở đầu tiên (dev server hoặc staging)\n$1# screenSize: 1280x800   # cỡ trình duyệt khi chụp (mặc định 1024x768)`)
-      .replace(/^appId: __APP_ID__$/m, `url: ${o.url}`)
-    : s)
-    .replaceAll('__APP_ID__', appId).replaceAll('__PLATFORM__', platform).replaceAll('__APP_NAME__', o.name ?? path.basename(root));
-
-  const tpl = TEMPLATES_DIR;
-  const files = [
-    ['screens.yaml', 'screens.yaml'],
-    ['screens/home.yaml', 'screens/home.yaml'],
-    ['notes.yaml', 'notes.yaml'],
-    ['subflows/login.yaml', 'subflows/login.yaml'],
-    ['gitignore', '.gitignore'],
-  ];
-  for (const [src, dst] of files) {
-    const target = path.join(mflowDir, dst);
-    if (fs.existsSync(target)) { console.log(`- giữ nguyên ${path.relative(root, target)}`); continue; }
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, fill(fs.readFileSync(path.join(tpl, src), 'utf8')));
-    console.log(`+ ${path.relative(root, target)}`);
-  }
-
-  if (IS_PLUGIN) {
-    console.log('- skill meatro-flow đã có qua plugin Claude Code, không chép vào .claude/skills/');
-  } else if (!o['no-skill']) {
-    const dst = path.join(root, '.claude', 'skills', 'meatro-flow');
-    fs.cpSync(SKILL_DIR, dst, { recursive: true });
-    console.log(`+ ${path.relative(root, dst)}/ (Claude Code skill)`);
-  }
-  try { addProject(root); } catch { /* không ghi được cấu hình thì thôi */ }
-  console.log(`\nTiếp theo:
-  1. Thêm SDK: ${{
-    android: `copy ${path.join(SDK_DIR, 'android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt')} vào app`,
-    ios: `thêm Swift package ${path.join(SDK_DIR, 'ios')}`,
-    web: `copy ${path.join(SDK_DIR, 'web/meatroflow.js')} (và meatroflow.d.ts nếu dùng TypeScript) vào src/`,
-  }[platform]}.
-  2. Gắn mflowScreen("home") vào màn gốc, khai báo mỗi màn một file .mflow/screens/<id>.yaml.
-  3. mflow validate --code, rồi mflow capture home.`);
+  const r = initProject(path.resolve(o.dir ?? process.cwd()), { platform: o.platform, appId: o['app-id'], url: o.url, name: o.name });
+  for (const f of r.files) console.log(f.created ? `+ ${f.path}` : `- giữ nguyên ${f.path}`);
+  console.log(`\nTiếp theo:\n${r.next.map((x, k) => `  ${k + 1}. ${x}`).join('\n')}`);
 }
 
 async function mockCmd(p, args, o) {

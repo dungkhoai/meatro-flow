@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { RunChip } from '../Bits.jsx';
-import { CAPTURE_LABEL, captureState, useStartJob } from '../JobsUI.jsx';
-import { OPEN, fmtTime } from '../util.js';
+import { CAPTURE_LABEL, captureState } from '../JobsUI.jsx';
+import { OPEN, fmtTime, plain } from '../util.js';
 
 const FILTERS = {
   all: { label: 'Tất cả', test: () => true },
@@ -13,17 +13,17 @@ const FILTERS = {
   orphan: { label: 'Không có đường vào', test: (s) => !s.path },
 };
 
-export default function ScreensPage({ graph, search, selected, onSelect, mutate }) {
-  const [filter, setFilter] = useState('all');
-  const [startJob, jobMsg] = useStartJob(mutate);
+export default function ScreensPage({ initial, graph, search, selected, onSelect, onCapture }) {
+  const [filter, setFilter] = useState(FILTERS[initial] ? initial : 'all');
   const open = useMemo(() => {
     const c = {};
     for (const n of graph.notes) if (OPEN.has(n.status)) c[n.screen] = (c[n.screen] ?? 0) + 1;
     return c;
   }, [graph]);
-  const q = search.trim().toLowerCase();
+  const q = plain(search.trim());
   const list = graph.screens.filter((s) => FILTERS[filter].test(s, open)
-    && (!q || [s.id, s.name, s.group, s.stateName, ...s.actions.map((a) => a.label)].some((v) => String(v ?? '').toLowerCase().includes(q))));
+    && (!q || [s.id, s.name, s.group, s.stateName, ...s.actions.map((a) => a.label)].some((v) => plain(v).includes(q))));
+  const can = list.filter((s) => s.path);
   const groups = [...new Set(list.map((s) => s.group ?? 'Khác'))];
 
   return (
@@ -31,17 +31,12 @@ export default function ScreensPage({ graph, search, selected, onSelect, mutate 
       <div className="chips">
         {Object.entries(FILTERS).map(([k, f]) => {
           const n = graph.screens.filter((s) => f.test(s, open)).length;
-          return <button key={k} type="button" className={`fchip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)} disabled={!n && k !== 'all'}>{f.label} <b>{n}</b></button>;
+          if (!n && k !== 'all' && k !== filter) return null; // không có màn nào thì khỏi hiện bộ lọc
+          return <button key={k} type="button" className={`fchip${filter === k ? ' on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>{f.label} <b>{n}</b></button>;
         })}
+        <span className="spacer" />
+        {(filter !== 'all' || q) && can.length > 0 && <button className="btn small" type="button" onClick={() => onCapture({ screens: can.map((s) => s.id) })}>Chụp lại {can.length} màn này…</button>}
       </div>
-      {graph.jobsEnabled && list.some((s) => s.path) && (
-        <div className="chips">
-          <button className="btn" type="button" onClick={() => startJob({ mode: 'screens', screens: list.filter((s) => s.path).map((s) => s.id) })}>
-            Chụp lại {list.filter((s) => s.path).length} màn đang hiện
-          </button>
-          {jobMsg && <span className="muted small">{jobMsg}</span>}
-        </div>
-      )}
       {!list.length && <p className="muted">Không có màn nào khớp.</p>}
       {groups.map((g) => (
         <section key={g}>
@@ -62,12 +57,12 @@ export default function ScreensPage({ graph, search, selected, onSelect, mutate 
                       {s.parent && <span className="chip state-chip">trạng thái</span>}
                       {s.states?.length > 0 && <span className="chip state-chip">{s.states.length + 1} trạng thái</span>}
                       {s.shot && <span className="vtag">v{s.shot.v}</span>}
-                      {r && <RunChip status={r.status}>{r.status === 'changed' ? `v${r.from}→v${r.v}` : undefined}</RunChip>}
+                      {r && r.status !== 'same' && <RunChip status={r.status}>{r.status === 'changed' ? `v${r.from}→v${r.v}` : undefined}</RunChip>}
                       {!s.path && <span className="chip r-warn">không có đường vào</span>}
                       {captureState(graph, s.id) ? <span className="chip r-changed">{CAPTURE_LABEL[captureState(graph, s.id)]}</span>
                         : s.stale && <span className="chip r-warn" title={s.stale.join('\n')}>cần chụp lại</span>}
                     </div>
-                    <div className="muted small">{s.shot ? `Chụp ${fmtTime(s.shot.capturedAt)}` : 'Chạy mflow capture ' + s.id}</div>
+                    <div className="muted small">{s.shot ? `Chụp ${fmtTime(s.shot.capturedAt)}` : 'Chưa chụp lần nào'}</div>
                   </div>
                 </button>
               );

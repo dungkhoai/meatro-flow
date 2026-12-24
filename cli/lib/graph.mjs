@@ -4,6 +4,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { describePath, findPath } from './path.mjs';
 import { listRuns, readShots } from './versions.mjs';
+import { listImages } from './qc.mjs';
 import { validate } from './validate.mjs';
 import { declHash } from './project.mjs';
 
@@ -69,6 +70,7 @@ export function buildGraph(project) {
     subflows: project.subflows,
     screens,
     notes: project.notes,
+    qc: listImages(project),
     issues,
     runs: runs.map(({ results, ...r }) => r),
   };
@@ -78,8 +80,8 @@ export function buildGraph(project) {
 export function changedScreens(project, base = 'HEAD') {
   let out;
   try {
-    out = execFileSync('git', ['-C', project.root, 'diff', '--name-only', '--relative', base], { encoding: 'utf8' });
-    out += execFileSync('git', ['-C', project.root, 'ls-files', '--others', '--exclude-standard'], { encoding: 'utf8' });
+    out = execFileSync('git', ['-C', project.root, 'diff', '--name-only', '--relative', base], { windowsHide: true, encoding: 'utf8' });
+    out += execFileSync('git', ['-C', project.root, 'ls-files', '--others', '--exclude-standard'], { windowsHide: true, encoding: 'utf8' });
   } catch {
     throw new Error('Không đọc được git diff. --changed chỉ dùng được trong git repo.');
   }

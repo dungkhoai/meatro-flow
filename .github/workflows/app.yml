@@ -1,0 +1,92 @@
+# Test, đóng gói và mở thử app desktop trên từng hệ điều hành. Đẩy tag v* thì tạo thêm GitHub Release kèm bản cài.
+name: App desktop
+
+on:
+  push:
+    branches: [main, app]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-latest }
+          - { name: mac-arm64, os: macos-latest }
+          - { name: mac-x64, os: macos-15-intel }
+          - { name: windows, os: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag phải khớp version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm ci --prefix app
+      - run: npm run build:app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Mở thử app
+        if: runner.os != 'Linux'
+        run: npm run smoke:app
+      - name: Mở thử app
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke:app
+      - name: Kiểm tra chữ ký
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 app/dist/mac*/*.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            app/dist/*.dmg
+            app/dist/*.exe
+            app/dist/*.AppImage
+            app/dist/*.deb
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Tạo Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release-notes.mjs > notes.md
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Meatro Flow $GITHUB_REF_NAME" --notes-file notes.md

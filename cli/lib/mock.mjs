@@ -214,14 +214,14 @@ export function mockHost(project, port, devices = [null]) {
   const done = [];
   for (const d of devices) {
     try {
-      execFileSync('adb', [...(d ? ['-s', d] : []), 'reverse', `tcp:${port}`, `tcp:${port}`], { stdio: 'ignore' });
+      execFileSync('adb', [...(d ? ['-s', d] : []), 'reverse', `tcp:${port}`, `tcp:${port}`], { windowsHide: true, stdio: 'ignore' });
       done.push(d);
     } catch { /* không có adb hoặc máy không hỗ trợ */ }
   }
   if (done.length !== devices.length) return { host: '10.0.2.2', cleanup: () => {} };
   return {
     host: 'localhost',
-    cleanup: () => { for (const d of done) { try { execFileSync('adb', [...(d ? ['-s', d] : []), 'reverse', '--remove', `tcp:${port}`], { stdio: 'ignore' }); } catch { /* bỏ qua */ } } },
+    cleanup: () => { for (const d of done) { try { execFileSync('adb', [...(d ? ['-s', d] : []), 'reverse', '--remove', `tcp:${port}`], { windowsHide: true, stdio: 'ignore' }); } catch { /* bỏ qua */ } } },
   };
 }
 

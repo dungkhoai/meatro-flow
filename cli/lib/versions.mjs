@@ -32,7 +32,7 @@ export const DEFAULT_THRESHOLD = 0.001; // > 0.1% số pixel khác thì coi là 
 
 // ---------- git ----------
 export function gitInfo(root) {
-  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   try {
     return { commit: git('rev-parse', '--short', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), dirty: git('status', '--porcelain', '--', '.') !== '' };
   } catch {
@@ -114,7 +114,7 @@ export function recordShot(project, shots, id, srcFile, { run = null, commit = n
   }
 
   const versions = prev?.versions ?? [];
-  // Bản hiện tại đang nằm ở <màn>.png (dữ liệu cũ): chép sang versions/ trước khi ghi đè.
+  // Bản hiện tại đang nằm ở <màn>.png : chép sang versions/ trước khi ghi đè.
   for (const ver of versions) {
     if (ver.file === `${id}.png` && fs.existsSync(current)) {
       const keep = versionFile(project, id, ver.capturedAt ?? at, ver.v);
@@ -124,9 +124,8 @@ export function recordShot(project, shots, id, srcFile, { run = null, commit = n
     }
   }
   const v = (versions[0]?.v ?? 0) + 1;
-  const file = versionFile(project, id, at, v);
-  fs.mkdirSync(path.join(project.shotsDir, 'versions', id), { recursive: true });
-  fs.copyFileSync(srcFile, path.join(project.shotsDir, file));
+  // Bản mới nhất chỉ nằm ở <màn>.png; tới lần chụp sau mới chép sang versions/ (vòng lặp trên), khỏi lưu hai lần.
+  const file = `${id}.png`;
   fs.copyFileSync(srcFile, current);
   if (path.resolve(srcFile) !== path.resolve(current)) fs.rmSync(srcFile, { force: true });
 

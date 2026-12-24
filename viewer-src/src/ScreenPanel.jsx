@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import ShotEditor from './ShotEditor.jsx';
 import NoteEditor from './NoteEditor.jsx';
-import { CopyButton, Cmd, RunChip } from './Bits.jsx';
-import { CAPTURE_LABEL, captureState, useStartJob } from './JobsUI.jsx';
-import { ACTIVE, OPEN, STATUS, TYPES, agentPrompt, fmtPct, fmtTime, isStale, noteNum, reportedVersion } from './util.js';
+import { AssignButton } from './Agent.jsx';
+import { CopyIcon, Cmd, RunChip } from './Bits.jsx';
+import { CAPTURE_LABEL, captureState } from './JobsUI.jsx';
+import { ACTIVE, OPEN, STATUS, TYPES, agentPrompt, fmtPct, fmtTime, isStale, noteNum, reportedVersion, store } from './util.js';
 
 function Crumbs({ path, onSelect }) {
   if (!path) return <p className="error-text">Không có đường vào màn này. Thêm action trỏ tới nó hoặc khai báo deepLink.</p>;
@@ -54,10 +55,9 @@ function StateStrip({ graph, screen: s, byId, onSelect }) {
   );
 }
 
-function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, mutate, onCompareNote }) {
+export function NoteCard({ note: n, screen: s, graph, editing, onEdit, onHover, children, mutate, onCompareNote, onReview, onImage }) {
   const before = reportedVersion(n, s);
-  const canCompare = before && s.shot && before.v !== s.shot.v;
-  const setStatus = (status) => mutate(`api/notes/${encodeURIComponent(n.id)}`, 'PATCH', { status });
+  const canCompare = onCompareNote && before && s.shot && before.v !== s.shot.v;
   const el = n.element ? (s.actions.find((a) => a.id === n.element)?.label ?? n.element) : null;
   return (
     <div className={`note s-${n.status}${editing ? ' editing' : ''}`} onMouseEnter={() => onHover(n.id)} onMouseLeave={() => onHover(null)}>
@@ -74,6 +74,7 @@ function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, muta
       <div className="note-text">{n.text}</div>
       {n.resolution && <div className="note-res">Đã sửa: {n.resolution}{n.resolvedBy ? ` · ${n.resolvedBy}` : ''}</div>}
       {el && <div className="muted">Tại: {el} <code>{n.element}</code></div>}
+      {onImage && n.image && <div><button type="button" className="link small" onClick={() => onImage(n.image)}>Khoanh trên ảnh QC {n.image}{n.build ? ` · bản ${n.build}` : ''}</button></div>}
       {isStale(n, s) && <div className="muted">Vùng này khoanh trên ảnh v{before?.v ?? 'cũ'}, màn hình đã được chụp lại sau đó.</div>}
       {n.status === 'review' && n.review && (
         <div className={`review-hint${n.review.regionChanged === false ? ' warn' : ''}`}>
@@ -85,20 +86,22 @@ function NoteCard({ note: n, screen: s, editing, onEdit, onHover, children, muta
       {children}
       {!editing && (
         <div className="note-actions">
+          {n.status === 'review' && <button className="btn small primary" type="button" onClick={() => onReview(n.id)}>Kiểm tra</button>}
+          {ACTIVE.has(n.status) && <AssignButton n={n} graph={graph} mutate={mutate} />}
+          {n.status !== 'review' && canCompare && <button className="btn small" type="button" onClick={() => onCompareNote(n)}>Trước / sau</button>}
           <button className="btn small" type="button" onClick={onEdit}>Sửa</button>
-          {canCompare && <button className="btn small" type="button" onClick={() => onCompareNote(n)}>Trước / sau</button>}
-          {n.status === 'review' && <>
-            <button className="btn small ok" type="button" onClick={() => setStatus('done')}>Đạt</button>
-            <button className="btn small danger" type="button" onClick={() => setStatus('open')}>Chưa đạt</button>
-          </>}
-          {ACTIVE.has(n.status) && <CopyButton text={agentPrompt(n, s)} label="Copy cho agent" />}
+          {ACTIVE.has(n.status) && <CopyIcon text={agentPrompt(n, s)} label="Copy lời nhắn để dán vào agent" />}
         </div>
       )}
     </div>
   );
 }
 
-export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, onCompare, onCompareNote, onRun }) {
+const PANEL_TABS = { task: 'Ảnh và task', path: 'Đường đi', dev: 'Kỹ thuật' };
+
+export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, onCompare, onCompareNote, onReview, onCapture, onRun, onImage }) {
+  const [tab, setTabState] = useState(() => (PANEL_TABS[store.get('mflow.ptab')] ? store.get('mflow.ptab') : 'task'));
+  const setTab = (t) => { setTabState(t); store.set('mflow.ptab', t); };
   const [draft, setDraft] = useState(null);
   const [hoverId, setHoverId] = useState(null);
 
@@ -109,8 +112,10 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
     if (from) incoming.unshift({ from, a: { label: s.steps?.length ? `${s.steps.length} bước thao tác` : `dữ liệu: ${s.requires.join(', ') || 'như màn cha'}` } });
   }
   const issues = graph.issues.filter((i) => i.screen === s.id);
+  const openNotes = notes.filter((n) => OPEN.has(n.status)).length;
 
   const startEdit = (n) => {
+    if (n.image) { onImage(n.image); return; } // vùng nằm trên ảnh QC, sửa ở đó
     setDraft({ mode: 'edit', noteId: n.id, region: n.region ?? null, text: n.text, type: n.type, element: n.element ?? '', status: n.status });
     if (n.region) document.querySelector('.panel')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -132,122 +137,122 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
 
   // Popover nằm trên ảnh khi task có vùng; không có vùng thì form nằm trong thẻ task / cuối danh sách.
   const inlineEdit = draft && !draft.region;
-  const [startJob, jobMsg] = useStartJob(mutate);
   const cap = captureState(graph, s.id);
   const editorProps = { draft, screen: s, onChange: setDraft, onSave: save, onCancel: () => setDraft(null), onDelete: remove };
 
   return (
     <>
       <div className="panel-head">
-        <div><h2>{s.name}</h2><div className="mono muted">{s.tag ?? `screen_${s.id}`}{s.parent && <span className="state-tag"> · trạng thái @{s.state}</span>}</div></div>
+        <div><h2>{s.name}</h2>{s.description && <p className="muted small">{s.description}</p>}</div>
         <button className="close" type="button" aria-label="Đóng" onClick={() => onSelect(null)}>×</button>
       </div>
-      <div className="tags">
-        {s.group && <span className="tag">{s.group}</span>}
-        {s.deepLink && <span className="tag mono">{s.deepLink}</span>}
-        {!s.path && <span className="tag" style={{ color: 'var(--warn)' }}>không có đường vào</span>}
-        {s.parent && s.requires.map((r) => <span key={r} className="tag mono" title="Dữ liệu riêng của trạng thái">{r}</span>)}
-        {s.ready && <span className="tag mono" title="Phần tử chờ hiện trước khi chụp">ready: {s.ready}</span>}
+      <div className="ptabs" role="tablist">
+        {Object.entries(PANEL_TABS).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}
+            {k === 'task' && openNotes > 0 && <span className="count">{openNotes}</span>}
+            {k === 'dev' && issues.length > 0 && <span className="count" title="Cảnh báo">{issues.length}</span>}
+          </button>
+        ))}
       </div>
-      {s.description && <p className="muted small">{s.description}</p>}
-      <StateStrip graph={graph} screen={s} byId={byId} onSelect={onSelect} />
 
-      <ShotEditor screen={s} notes={notes} draft={draft} setDraft={setDraft} onSave={save} onDelete={remove} hoverId={hoverId} />
-      {s.shot && (
-        <div className="shot-meta">
-          <b>v{s.shot.v}</b> · chụp {fmtTime(s.shot.capturedAt)}{s.shot.checkedAt && s.shot.checkedAt !== s.shot.capturedAt ? ` · kiểm tra lại ${fmtTime(s.shot.checkedAt)}, không đổi` : ''}
-        </div>
-      )}
-      <div className="cap-row">
-        {s.stale && !cap && <span className="stale-chip" title={s.stale.join('\n')}>Cần chụp lại: {s.stale.join(' · ')}</span>}
-        {cap && <span className={`stale-chip cap-${cap}`}>{cap === 'now' && <span className="spin" />} {CAPTURE_LABEL[cap]}</span>}
-        <span className="spacer" />
-        {s.path && (graph.jobsEnabled
-          ? <button className="btn small primary" type="button" disabled={Boolean(cap)} onClick={() => startJob({ mode: 'screens', screens: [s.id], build: false })}>Chụp lại màn này</button>
-          : <span className="muted small" title="Chạy mflow serve --jobs để chụp từ viewer">Chụp: <code>mflow capture {s.id}</code></span>)}
-      </div>
-      {jobMsg && <div className="muted small">{jobMsg}</div>}
-      {s.lastResult && (
-        <div className={`last-run r-${s.lastResult.status}`}>
-          <div>
-            <RunChip status={s.lastResult.status} />{' '}
-            Lượt gần nhất: <span className="go" onClick={() => onRun(s.lastResult.run)}>{graph.runs.find((r) => r.id === s.lastResult.run)?.label || s.lastResult.run}</span>
-            <span className="muted"> · {fmtTime(s.lastResult.at)}</span>
+      {tab === 'task' && <>
+        {s.lastResult?.status === 'failed' && (
+          <div className="last-run r-failed">
+            <div><RunChip status="failed" /> Lượt chụp gần nhất không tới được màn này. <button type="button" className="link" onClick={() => onRun(s.lastResult.run)}>Xem lượt chụp</button></div>
+            <div className="error-text">{s.lastResult.error}{s.lastResult.failure?.step ? ` (${s.lastResult.failure.step})` : ''}</div>
           </div>
-          {s.lastResult.status === 'failed' && <div className="error-text">{s.lastResult.error}{s.lastResult.failure?.step ? ` (${s.lastResult.failure.step})` : ''}</div>}
+        )}
+        <StateStrip graph={graph} screen={s} byId={byId} onSelect={onSelect} />
+        <ShotEditor screen={s} notes={notes.filter((n) => !n.image)} draft={draft} setDraft={setDraft} onSave={save} onDelete={remove} hoverId={hoverId} />
+        <div className="cap-row">
+          {s.shot && <span className="muted small" title={s.shot.checkedAt && s.shot.checkedAt !== s.shot.capturedAt ? `Kiểm tra lại ${fmtTime(s.shot.checkedAt)}, không đổi` : undefined}>Bản {s.shot.v} · chụp {fmtTime(s.shot.capturedAt)}</span>}
+          {s.stale && !cap && <span className="stale-chip" title={s.stale.join('\n')}>Cần chụp lại</span>}
+          {cap && <span className={`stale-chip cap-${cap}`}>{cap === 'now' && <span className="spin" />} {CAPTURE_LABEL[cap]}</span>}
+          <span className="spacer" />
+          {s.path && <button className={`btn small${s.stale || !s.shot ? ' primary' : ''}`} type="button" disabled={Boolean(cap)} onClick={() => onCapture({ screens: [s.id] })}>Chụp lại…</button>}
         </div>
-      )}
 
-      <h3>Ghi chú & task ({notes.length})</h3>
-      {notes.map((n) => (
-        <NoteCard key={n.id} note={n} screen={s} mutate={mutate} onHover={setHoverId} onCompareNote={onCompareNote}
-          editing={draft?.mode === 'edit' && draft.noteId === n.id} onEdit={() => startEdit(n)}>
-          {inlineEdit && draft.mode === 'edit' && draft.noteId === n.id && <NoteEditor {...editorProps} />}
-        </NoteCard>
-      ))}
-      {inlineEdit && draft.mode === 'new' ? (
-        <div className="note editing"><NoteEditor {...editorProps} /></div>
-      ) : (
-        <button className="btn add-note" type="button"
-          onClick={() => setDraft({ mode: 'new', region: null, text: '', type: 'bug', element: '', status: 'open' })}>
-          + Task cho cả màn hình
-        </button>
-      )}
-      {s.shot && <p className="muted small">Muốn ghi đúng vị trí: kéo hoặc bấm lên ảnh ở trên.</p>}
+        <h3>Task ({notes.length})</h3>
+        {notes.map((n) => (
+          <NoteCard key={n.id} note={n} screen={s} graph={graph} mutate={mutate} onHover={setHoverId} onCompareNote={onCompareNote} onReview={onReview} onImage={onImage}
+            editing={draft?.mode === 'edit' && draft.noteId === n.id} onEdit={() => startEdit(n)}>
+            {inlineEdit && draft.mode === 'edit' && draft.noteId === n.id && <NoteEditor {...editorProps} />}
+          </NoteCard>
+        ))}
+        {inlineEdit && draft.mode === 'new' ? (
+          <div className="note editing"><NoteEditor {...editorProps} /></div>
+        ) : (
+          <button className="btn add-note" type="button"
+            onClick={() => setDraft({ mode: 'new', region: null, text: '', type: 'bug', element: '', status: 'open' })}>
+            + Task cho cả màn hình
+          </button>
+        )}
 
-      {s.shot && (
-        <>
-          <h3>Phiên bản ảnh ({s.shot.versions.length})</h3>
-          <div className="vstrip">
-            {s.shot.versions.map((x, i) => {
-              const prev = s.shot.versions[i + 1];
-              return (
-                <button key={x.v} type="button" className={`vthumb${i === 0 ? ' cur' : ''}`} disabled={!prev && i === 0}
-                  title={prev ? `So v${prev.v} với v${x.v}` : i ? `So v${x.v} với bản hiện tại` : 'Bản đầu tiên'}
-                  onClick={() => (prev ? onCompare(s.id, prev.v, x.v) : onCompare(s.id, x.v, s.shot.v))}>
-                  <img src={x.url} alt={`v${x.v}`} loading="lazy" draggable="false" />
-                  <b>v{x.v}{i === 0 ? ' · hiện tại' : ''}</b>
-                  <span className="muted">{fmtTime(x.capturedAt)}</span>
-                  <span className="muted">{x.diff ? `khác ${fmtPct(x.diff.ratio)}` : 'bản đầu'}</span>
-                </button>
-              );
-            })}
-          </div>
-          {s.shot.versions.length > 1 && <Cmd cmd={`mflow diff ${s.id} v${s.shot.versions[1].v} v${s.shot.v}`} />}
-        </>
-      )}
+        {s.shot?.versions.length > 1 && (
+          <>
+            <h3>Các bản ảnh ({s.shot.versions.length})</h3>
+            <div className="vstrip">
+              {s.shot.versions.map((x, i) => {
+                const prev = s.shot.versions[i + 1];
+                return (
+                  <button key={x.v} type="button" className={`vthumb${i === 0 ? ' cur' : ''}`}
+                    title={prev ? `So bản ${prev.v} với bản ${x.v}` : `So bản ${x.v} với bản hiện tại`}
+                    onClick={() => (prev ? onCompare(s.id, prev.v, x.v) : onCompare(s.id, x.v, s.shot.v))}>
+                    <img src={x.url} alt={`v${x.v}`} loading="lazy" draggable="false" />
+                    <b>Bản {x.v}{i === 0 ? ' · mới nhất' : ''}</b>
+                    <span className="muted">{fmtTime(x.capturedAt)}</span>
+                    <span className="muted">{x.diff ? `khác ${fmtPct(x.diff.ratio)}` : 'bản đầu'}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </>}
 
-      <h3>Cách tới màn này</h3>
-      <Crumbs path={s.path} onSelect={onSelect} />
-      <Cmd cmd={`mflow open ${s.id}`} />
-      <Cmd cmd={`mflow capture ${s.id}`} />
+      {tab === 'path' && <>
+        <h3>Cách tới màn này</h3>
+        <Crumbs path={s.path} onSelect={onSelect} />
+        <h3>Nút trên màn này ({s.actions.length})</h3>
+        {s.actions.length ? (
+          <ul className="rows">
+            {s.actions.map((a, i) => (
+              <li key={`${a.id}-${i}`}>
+                <span>{a.label}</span>
+                {a.to ? <button type="button" className="link" onClick={() => onSelect(a.to, { center: true })}>→ {byId[a.to]?.name ?? a.to}</button> : <span className="muted">không chuyển màn</span>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">Chưa khai báo nút nào.</p>}
+        <h3>Đi vào từ ({incoming.length})</h3>
+        {incoming.length ? (
+          <ul className="rows">
+            {incoming.map(({ from, a }, i) => (
+              <li key={i}><button type="button" className="link" onClick={() => onSelect(from.id, { center: true })}>{from.name}</button><span className="muted">bấm “{a.label}”</span></li>
+            ))}
+          </ul>
+        ) : <p className="muted">Không có.</p>}
+      </>}
 
-      <h3>Nút trên màn này ({s.actions.length})</h3>
-      {s.actions.length ? (
-        <ul className="rows">
-          {s.actions.map((a, i) => (
-            <li key={`${a.id}-${i}`}>
-              <span>{a.label} <code className="muted">{a.id}</code></span>
-              {a.to ? <span className="go" onClick={() => onSelect(a.to, { center: true })}>→ {byId[a.to]?.name ?? a.to}</span> : <span className="muted">không chuyển màn</span>}
-            </li>
-          ))}
+      {tab === 'dev' && <>
+        {issues.length > 0 && <><h3>Cảnh báo</h3>{issues.map((i, k) => <div key={k} className={`issue ${i.level}`}>{i.message}</div>)}</>}
+        <h3>Định danh</h3>
+        <ul className="rows facts">
+          <li><span className="muted">id</span><code>{s.id}</code></li>
+          <li><span className="muted">tag trong code</span><code>{s.tag ?? `screen_${s.id}`}</code></li>
+          {s.deepLink && <li><span className="muted">deep link</span><code>{s.deepLink}</code></li>}
+          {s.ready && <li><span className="muted">chờ hiện trước khi chụp</span><code>{s.ready}</code></li>}
+          {s.requires?.length > 0 && <li><span className="muted">chạy trước</span><code>{s.requires.join(', ')}</code></li>}
+          {s.source && <li><span className="muted">khai báo</span><code>{s.source}</code></li>}
         </ul>
-      ) : <p className="muted">Chưa khai báo nút nào.</p>}
-
-      <h3>Đi vào từ ({incoming.length})</h3>
-      {incoming.length ? (
-        <ul className="rows">
-          {incoming.map(({ from, a }, i) => (
-            <li key={i}><span className="go" onClick={() => onSelect(from.id, { center: true })}>{from.name}</span><span className="muted">bấm “{a.label}”</span></li>
-          ))}
-        </ul>
-      ) : <p className="muted">Không có.</p>}
-
-      {issues.length > 0 && <><h3>Cảnh báo</h3>{issues.map((i, k) => <div key={k} className={`issue ${i.level}`}>{i.message}</div>)}</>}
-
-      <h3>File code</h3>
-      {s.files.length ? <ul className="rows">{s.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : <p className="muted">Chưa khai báo.</p>}
-      {s.source && <><h3>Khai báo màn</h3><ul className="rows"><li><code>{s.source}</code></li></ul></>}
+        <h3>File code</h3>
+        {s.files.length ? <ul className="rows">{s.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : <p className="muted">Chưa khai báo.</p>}
+        {s.actions.length > 0 && <><h3>Id của nút</h3><ul className="rows facts">{s.actions.map((a, i) => <li key={i}><span>{a.label}</span><code>{a.id}</code></li>)}</ul></>}
+        <h3>Dòng lệnh</h3>
+        <Cmd cmd={`mflow show ${s.id}`} />
+        <Cmd cmd={`mflow open ${s.id}`} />
+        <Cmd cmd={`mflow capture ${s.id}`} />
+      </>}
     </>
   );
 }

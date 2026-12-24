@@ -71,7 +71,7 @@ export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onD
 
   if (!screen.shot) {
     return (
-      <div className="shot-big"><div className="ph"><b>{screen.name}</b>Chưa có ảnh. Chạy <code>mflow capture {screen.id}</code> để chụp, rồi khoanh vùng được.</div></div>
+      <div className="shot-big"><div className="ph"><b>{screen.name}</b>Chưa có ảnh. Chụp màn này rồi khoanh vùng được.</div></div>
     );
   }
 
@@ -106,8 +106,8 @@ export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onD
             <NoteEditor draft={draft} screen={screen} onChange={setDraft} onSave={onSave} onCancel={() => setDraft(null)} onDelete={onDelete} compact />
           </div>
         )}
-        {!draft && !notes.some((n) => n.region) && <div className="shot-hint">Kéo hoặc bấm lên ảnh để khoanh vùng cần sửa</div>}
       </div>
+      {!draft && <p className="shot-tip muted small">Kéo trên ảnh để khoanh chỗ cần sửa</p>}
     </div>
   );
 }

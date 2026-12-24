@@ -12,10 +12,10 @@ export const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } },
 };
 
-/** Câu dán vào Claude Code: agent tự chạy mflow task để lấy ngữ cảnh và ảnh cắt. */
+/** Câu dán vào agent: agent tự lấy ngữ cảnh và ảnh cắt qua MCP hoặc CLI. */
 export const agentPrompt = (n, s) =>
-  `Sửa task ${n.id} trên màn "${s.name}" (${s.id}): ${n.text}\n` +
-  `Chạy \`mflow task ${n.id}\` để lấy vị trí trong code và ảnh vùng cần sửa, sửa xong thì \`mflow resolve ${n.id} "<đã sửa gì>"\`.`;
+  `Sửa task ${n.id} ${s?.id ? `trên màn "${s.name}" (${s.id})` : 'QC khoanh trên ảnh (chưa gắn màn)'}: ${n.text}\n` +
+  `Lấy vị trí trong code và ảnh vùng cần sửa bằng tool get_task của MCP meatro-flow (hoặc \`mflow task ${n.id}\`), sửa xong thì resolve_task (hoặc \`mflow resolve ${n.id} "<đã sửa gì>"\`).`;
 
 /** Clipboard API chỉ có trên https/localhost; mở qua IP LAN thì dùng cách cũ. */
 export async function copyText(text) {
@@ -45,7 +45,12 @@ export async function api(url, method = 'GET', body) {
 
 export const RUN_STATUS = { new: 'Mới', changed: 'Đổi', same: 'Giữ nguyên', failed: 'Lỗi' };
 
-export const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+/** Giờ + ngày; chỉ ghi năm khi khác năm nay. */
+export const fmtTime = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return d.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+};
 export const fmtPct = (r) => `${(r * 100).toFixed(r > 0 && r < 0.001 ? 3 : r < 0.1 ? 2 : 1)}%`;
 export const runName = (r) => r?.label || r?.id || '';
 
@@ -56,7 +61,7 @@ export function reportedVersion(note, screen) {
 }
 
 // ---------- định tuyến bằng hash: #/trang/phụ?s=màn ----------
-export const PAGES = ['flow', 'screens', 'tasks', 'runs', 'issues'];
+export const PAGES = ['flow', 'screens', 'tasks', 'runs', 'agent', 'qc', 'help', 'issues'];
 export function parseRoute(hash = location.hash) {
   const h = decodeURIComponent(hash.replace(/^#/, ''));
   if (!h) return { page: 'flow', sub: null, screen: null };
@@ -67,3 +72,6 @@ export function parseRoute(hash = location.hash) {
   return { page: PAGES.includes(page) ? page : 'flow', sub, screen };
 }
 export const routeHash = ({ page, sub, screen }) => `#/${page}${sub ? `/${encodeURIComponent(sub)}` : ''}${screen ? `?s=${encodeURIComponent(screen)}` : ''}`;
+
+/** Bỏ dấu và chữ hoa để tìm kiếm: "Giỏ hàng" → "gio hang". */
+export const plain = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');

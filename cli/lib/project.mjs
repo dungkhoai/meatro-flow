@@ -49,7 +49,7 @@ export const screensDirOf = (mflowDir) => path.join(mflowDir, 'screens');
 
 function readScreenDefs(root, mflowDir, raw) {
   const defs = {}, issues = [];
-  const rel = (f) => path.relative(root, f);
+  const rel = (f) => path.relative(root, f).split(path.sep).join('/');
   for (const [id, def] of Object.entries(raw.screens ?? {})) defs[id] = { def: def ?? {}, source: rel(path.join(mflowDir, 'screens.yaml')), folder: null };
   const dir = screensDirOf(mflowDir);
   const walk = (d, folder) => {
@@ -249,8 +249,9 @@ export function parseRegion(input) {
   return { x: r(x), y: r(y), w: r(w), h: r(h) };
 }
 
-export function addNote(project, { screen, text, element, type, author, region }) {
-  if (!project.screens[screen]) throw new Error(`Không có màn hình "${screen}" trong screens.yaml.`);
+/** image: ảnh QC mà vùng được khoanh trên đó (xem qc.mjs); khi đó `screen` có thể bỏ trống nếu QC chưa biết là màn nào. */
+export function addNote(project, { screen, text, element, type, author, region, image, build }) {
+  if (!(image && !screen) && !project.screens[screen]) throw new Error(`Không có màn hình "${screen}" trong screens.yaml.`);
   if (!text || !String(text).trim()) throw new Error('Ghi chú cần có nội dung.');
   const t = type ?? 'bug';
   if (!NOTE_TYPES.includes(t)) throw new Error(`type phải là một trong: ${NOTE_TYPES.join(', ')}`);
@@ -258,9 +259,11 @@ export function addNote(project, { screen, text, element, type, author, region }
   const snapshot = readSnapshots(project)[screen];
   const note = {
     id: nextNoteId(project.notes),
-    screen,
+    ...(screen ? { screen } : {}),
+    ...(image ? { image } : {}),
+    ...(build ? { build: String(build) } : {}),
     ...(element ? { element } : {}),
-    ...(reg ? { region: reg, ...(snapshot ? { shot: snapshot.hash.slice(0, 8) } : {}) } : {}),
+    ...(reg ? { region: reg, ...(snapshot && !image ? { shot: snapshot.hash.slice(0, 8) } : {}) } : {}),
     type: t,
     status: 'open',
     text: String(text).trim(),
@@ -287,6 +290,11 @@ export function updateNote(project, id, patch = {}) {
     if (!NOTE_STATUSES.includes(patch.status)) throw new Error(`status phải là một trong: ${NOTE_STATUSES.join(', ')}`);
     note.status = patch.status;
   }
+  if ('screen' in patch) {
+    if (patch.screen ? !project.screens[patch.screen] : !note.image) throw new Error(`Không có màn hình "${patch.screen ?? ''}".`);
+    if (patch.screen) note.screen = patch.screen;
+    else delete note.screen;
+  }
   if ('element' in patch) {
     if (patch.element) note.element = patch.element;
     else delete note.element;
@@ -296,7 +304,7 @@ export function updateNote(project, id, patch = {}) {
     if (reg) {
       note.region = reg;
       const snap = readSnapshots(project)[note.screen];
-      if (snap) note.shot = snap.hash.slice(0, 8);
+      if (snap && !note.image) note.shot = snap.hash.slice(0, 8);
       else delete note.shot;
     } else {
       delete note.region;

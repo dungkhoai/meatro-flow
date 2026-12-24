@@ -1,7 +1,7 @@
 {
   "name": "meatro-flow",
-  "version": "0.4.1",
-  "description": "Bản đồ màn hình cho app native: đường đi Maestro tới từng màn, chụp lại bằng một lệnh, ghi chú theo màn hình.",
+  "version": "0.5.0",
+  "description": "Bản đồ màn hình cho app Android, iOS và web: app desktop quản lý mọi project, agent làm việc qua MCP hoặc CLI.",
   "type": "module",
   "bin": {
     "mflow": "cli/mflow.mjs"
@@ -10,17 +10,24 @@
     "cli",
     "viewer",
     "skill",
+    "plugin-src",
+    "sdk",
     "templates"
   ],
   "scripts": {
     "demo": "node cli/mflow.mjs serve --dir examples/shop",
     "build:viewer": "vite build --config viewer-src/vite.config.js",
     "dev:viewer": "vite --config viewer-src/vite.config.js",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "build:plugin": "node scripts/build-plugin.mjs",
-    "build": "npm run build:viewer && npm run build:plugin"
+    "build": "npm run build:viewer && npm run build:plugin",
+    "build:kit": "node scripts/build-kit.mjs",
+    "app": "npm run build:kit && npm --prefix app start",
+    "smoke:app": "node scripts/smoke-app.mjs",
+    "build:app": "npm run build:viewer && npm run build:kit && npm --prefix app run dist"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "pngjs": "^7.0.0",
     "yaml": "^2.6.0"
   },

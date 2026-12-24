@@ -81,7 +81,7 @@ export function validate(project, { code = false } = {}) {
   }
 
   for (const n of project.notes) {
-    if (!screens[n.screen]) err(`Ghi chú ${n.id} gắn với màn "${n.screen}" không tồn tại.`);
+    if (!screens[n.screen] && !(n.image && !n.screen)) err(`Ghi chú ${n.id} gắn với màn "${n.screen}" không tồn tại.`);
     if (n.status && !NOTE_STATUSES.includes(n.status)) err(`Ghi chú ${n.id}: status "${n.status}" không hợp lệ.`, n.screen);
     if (n.type && !NOTE_TYPES.includes(n.type)) err(`Ghi chú ${n.id}: type "${n.type}" không hợp lệ.`, n.screen);
     if (n.region) { try { parseRegion(n.region); } catch (e) { err(`Ghi chú ${n.id}: ${e.message}`, n.screen); } }
@@ -118,4 +118,18 @@ function checkCode(project, err, warn) {
       }
     }
   }
+}
+
+/**
+ * Kiểm tra gọn cho app lớn: có `ids` thì vẫn báo mọi LỖI (xóa/đổi tên màn làm hỏng màn khác), còn cảnh báo chỉ của
+ * các màn này và trạng thái của chúng. Trả về { issues, hidden: số cảnh báo không in }.
+ */
+export function validateScreens(project, ids = [], { code = false } = {}) {
+  const all = validate(project, { code });
+  if (!ids.length) return { issues: all, hidden: 0 };
+  for (const id of ids) if (!project.screens[id]) throw new Error(`Không có màn "${id}".`);
+  const base = (id) => project.screens[id]?.parent ?? id;
+  const want = new Set(ids.map(base));
+  const issues = all.filter((i) => i.level === 'error' || (i.screen && want.has(base(i.screen))));
+  return { issues, hidden: all.length - issues.length };
 }

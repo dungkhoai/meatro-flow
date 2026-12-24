@@ -42,7 +42,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
   const pub = (j) => ({
     id: j.id, mode: j.mode, label: j.label, source: j.source, build: j.build, status: j.status, screens: j.screens,
     createdAt: j.createdAt, startedAt: j.startedAt, finishedAt: j.finishedAt, error: j.error, runId: j.runId,
-    progress: j.progress, pending: j.pending ?? null, waitingFor: j.waitingFor ?? null, log: j.log.slice(-60),
+    devices: j.devices ?? null, progress: j.progress, pending: j.pending ?? null, waitingFor: j.waitingFor ?? null, log: j.log.slice(-60),
   });
 
   const resolveScreens = (project, j) => {
@@ -76,7 +76,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
         j.log.push('Không có màn nào cần chụp.');
         return;
       }
-      const devs = devices === 'auto' ? detectDevices(project.app.platform) : devices;
+      const devs = j.devices ?? (devices === 'auto' ? detectDevices(project.app.platform) : devices);
       j.progress = { total: ids.length, done: 0, failed: 0, current: [], flows: 0 };
       const names = ids.slice(0, 3).map((id) => project.screens[id].name).join(', ') + (ids.length > 3 ? ` +${ids.length - 3}` : '');
       const run = await capture(project, ids, {
@@ -113,7 +113,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
   }
 
   /**
-   * req: { mode: 'screens'|'stale'|'all', screens?: [id], label?, build?, source? }
+   * req: { mode: 'screens'|'stale'|'all', screens?: [id], label?, build?, source?, devices?: [id máy] }
    * Trả về { job, merged: bool, skipped: [id] }.
    */
   function enqueue(req) {
@@ -126,15 +126,17 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
       if (!screens.length) throw new Error('Cần ít nhất một màn.');
     }
     const build = Boolean(req.build && project.app.build);
+    const devs = Array.isArray(req.devices) && req.devices.length ? req.devices.map(String) : null;
+    const sameDevs = (j) => (j.devices ?? []).join() === (devs ?? []).join();
     // Màn còn chờ chụp trong job đang chạy (cùng bản build) thì không cần thêm lần nữa.
     let skipped = [];
-    if (mode === 'screens' && running && !build && !running.build) {
+    if (mode === 'screens' && running && !build && !running.build && sameDevs(running)) {
       const pending = new Set(running.pending ?? []);
       skipped = screens.filter((id) => pending.has(id));
       screens = screens.filter((id) => !pending.has(id));
       if (!screens.length) return { job: pub(running), merged: true, skipped };
     }
-    const queued = jobs.find((j) => j.status === 'queued' && j.build === build);
+    const queued = jobs.find((j) => j.status === 'queued' && j.build === build && sameDevs(j));
     if (queued) {
       if (queued.mode === 'all' || mode === 'all') { queued.mode = 'all'; queued.screens = null; }
       else if (queued.mode === 'stale' || mode === 'stale') {
@@ -147,7 +149,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
       return { job: pub(queued), merged: true, skipped };
     }
     const job = {
-      id: `J-${++seq}`, mode, screens, label: req.label || null, build, source: req.source ?? 'viewer',
+      id: `J-${++seq}`, mode, screens, label: req.label || null, build, devices: devs, source: req.source ?? 'viewer',
       status: 'queued', priority: priorityOf(mode, screens), createdAt: new Date().toISOString(), log: [], progress: null,
     };
     jobs.push(job);
@@ -191,6 +193,7 @@ export function createJobQueue(root, { devices = null, workers = null, watch = f
     enqueue,
     cancel,
     list: () => jobs.slice().reverse().map(pub),
+    get: (id) => { const j = jobs.find((x) => x.id === id); return j ? pub(j) : null; },
     close: () => watchers.forEach((w) => w.close()),
   };
 }

@@ -130,8 +130,9 @@ test('capture: lưu phiên bản theo lượt chạy, bỏ qua thanh trạng th�
     const shots = readShots(p);
     assert.deepEqual(shots.home.versions.map((x) => x.v), [2, 1]);
     assert.equal(shots.home.versions[0].run, r3.id);
-    // Tên file phiên bản: <màn>_<giờ chụp UTC>_vNNN.png
-    assert.match(shots.home.versions[0].file, /^versions\/home\/home_\d{8}-\d{6}_v002\.png$/);
+    // Bản mới nhất chỉ nằm ở <màn>.png; bản cũ: <màn>_<giờ chụp UTC>_vNNN.png
+    assert.equal(shots.home.versions[0].file, 'home.png');
+    assert.match(shots.home.versions[1].file, /^versions\/home\/home_\d{8}-\d{6}_v001\.png$/);
     assert.ok(fs.existsSync(path.join(p.shotsDir, shots.home.versions[1].file)));
     assert.equal(listRuns(p).length, 3);
     const d = diffVersions(p, 'home', 'v1', 'v2');
@@ -664,4 +665,22 @@ test('plugin đã đóng gói chạy được và khớp mã nguồn skill', asy
     assert.equal(fs.readFileSync(path.join(plugin, 'skills/meatro-flow', f), 'utf8'),
       fs.readFileSync(path.resolve(root, '../../skill/meatro-flow', f), 'utf8'), `${f} cũ, chạy npm run build:plugin`);
   }
+});
+
+test('trang Hướng dẫn: đủ mọi lệnh và tham số của mflow', async () => {
+  const { COMMAND_GROUPS, COMMON_OPTS } = await import('../cli/lib/commands.mjs');
+  const src = fsSync.readFileSync(new URL('../cli/mflow.mjs', import.meta.url), 'utf8');
+  const items = COMMAND_GROUPS.flatMap((g) => g.items);
+  const cases = [...src.slice(src.indexOf('switch (cmd)'), src.indexOf('default:\n      throw new Error(`Lệnh không hợp lệ')).matchAll(/^    case '([\w-]+)'/gm)].map((m) => m[1]);
+  assert.ok(cases.length > 15);
+  assert.deepEqual([...new Set(items.map((c) => c.cmd.split(' ')[0]))].sort(), [...cases].sort());
+
+  const block = src.slice(src.indexOf('options: {'), src.indexOf('const [cmd, ...args]'));
+  const flags = new Set([...block.matchAll(/^      '?([\w-]+)'?: \{ type/gm)].map((m) => `--${m[1]}`));
+  const hidden = new Set(['--no-skill']); // còn nhận cho script cũ, không làm gì
+  const documented = new Set([...COMMON_OPTS, ...items.flatMap((c) => c.opts ?? [])].map(([k]) => k));
+  assert.deepEqual([...flags].filter((f) => !documented.has(f) && !hidden.has(f)), []);
+  assert.deepEqual([...documented].filter((f) => !flags.has(f)), []);
+  // Ví dụ chỉ dùng tham số có thật.
+  for (const c of items) for (const [ex] of c.ex) for (const f of ex.match(/--[\w-]+/g) ?? []) assert.ok(flags.has(f), `${ex}: ${f}`);
 });
