@@ -152,17 +152,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    function visit_(key, node2, visitor, path21) {
-      const ctrl = callVisitor(key, node2, visitor, path21);
+    function visit_(key, node2, visitor, path22) {
+      const ctrl = callVisitor(key, node2, visitor, path22);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path21, ctrl);
-        return visit_(key, ctrl, visitor, path21);
+        replaceNode(key, path22, ctrl);
+        return visit_(key, ctrl, visitor, path22);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path21 = Object.freeze(path21.concat(node2));
+          path22 = Object.freeze(path22.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = visit_(i, node2.items[i], visitor, path21);
+            const ci = visit_(i, node2.items[i], visitor, path22);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -173,13 +173,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path21 = Object.freeze(path21.concat(node2));
-          const ck = visit_("key", node2.key, visitor, path21);
+          path22 = Object.freeze(path22.concat(node2));
+          const ck = visit_("key", node2.key, visitor, path22);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = visit_("value", node2.value, visitor, path21);
+          const cv = visit_("value", node2.value, visitor, path22);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -200,17 +200,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node2, visitor, path21) {
-      const ctrl = await callVisitor(key, node2, visitor, path21);
+    async function visitAsync_(key, node2, visitor, path22) {
+      const ctrl = await callVisitor(key, node2, visitor, path22);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path21, ctrl);
-        return visitAsync_(key, ctrl, visitor, path21);
+        replaceNode(key, path22, ctrl);
+        return visitAsync_(key, ctrl, visitor, path22);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path21 = Object.freeze(path21.concat(node2));
+          path22 = Object.freeze(path22.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
-            const ci = await visitAsync_(i, node2.items[i], visitor, path21);
+            const ci = await visitAsync_(i, node2.items[i], visitor, path22);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -221,13 +221,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path21 = Object.freeze(path21.concat(node2));
-          const ck = await visitAsync_("key", node2.key, visitor, path21);
+          path22 = Object.freeze(path22.concat(node2));
+          const ck = await visitAsync_("key", node2.key, visitor, path22);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node2.key = null;
-          const cv = await visitAsync_("value", node2.value, visitor, path21);
+          const cv = await visitAsync_("value", node2.value, visitor, path22);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -254,23 +254,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node2, visitor, path21) {
+    function callVisitor(key, node2, visitor, path22) {
       if (typeof visitor === "function")
-        return visitor(key, node2, path21);
+        return visitor(key, node2, path22);
       if (identity.isMap(node2))
-        return visitor.Map?.(key, node2, path21);
+        return visitor.Map?.(key, node2, path22);
       if (identity.isSeq(node2))
-        return visitor.Seq?.(key, node2, path21);
+        return visitor.Seq?.(key, node2, path22);
       if (identity.isPair(node2))
-        return visitor.Pair?.(key, node2, path21);
+        return visitor.Pair?.(key, node2, path22);
       if (identity.isScalar(node2))
-        return visitor.Scalar?.(key, node2, path21);
+        return visitor.Scalar?.(key, node2, path22);
       if (identity.isAlias(node2))
-        return visitor.Alias?.(key, node2, path21);
+        return visitor.Alias?.(key, node2, path22);
       return void 0;
     }
-    function replaceNode(key, path21, node2) {
-      const parent = path21[path21.length - 1];
+    function replaceNode(key, path22, node2) {
+      const parent = path22[path22.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node2;
       } else if (identity.isPair(parent)) {
@@ -882,10 +882,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path21, value) {
+    function collectionFromPath(schema, path22, value) {
       let v = value;
-      for (let i = path21.length - 1; i >= 0; --i) {
-        const k = path21[i];
+      for (let i = path22.length - 1; i >= 0; --i) {
+        const k = path22[i];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -904,7 +904,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path21) => path21 == null || typeof path21 === "object" && !!path21[Symbol.iterator]().next().done;
+    var isEmptyPath = (path22) => path22 == null || typeof path22 === "object" && !!path22[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -934,11 +934,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path21, value) {
-        if (isEmptyPath(path21))
+      addIn(path22, value) {
+        if (isEmptyPath(path22))
           this.add(value);
         else {
-          const [key, ...rest] = path21;
+          const [key, ...rest] = path22;
           const node2 = this.get(key, true);
           if (identity.isCollection(node2))
             node2.addIn(rest, value);
@@ -952,8 +952,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path21) {
-        const [key, ...rest] = path21;
+      deleteIn(path22) {
+        const [key, ...rest] = path22;
         if (rest.length === 0)
           return this.delete(key);
         const node2 = this.get(key, true);
@@ -967,8 +967,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path21, keepScalar) {
-        const [key, ...rest] = path21;
+      getIn(path22, keepScalar) {
+        const [key, ...rest] = path22;
         const node2 = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node2) ? node2.value : node2;
@@ -986,8 +986,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path21) {
-        const [key, ...rest] = path21;
+      hasIn(path22) {
+        const [key, ...rest] = path22;
         if (rest.length === 0)
           return this.has(key);
         const node2 = this.get(key, true);
@@ -997,8 +997,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path21, value) {
-        const [key, ...rest] = path21;
+      setIn(path22, value) {
+        const [key, ...rest] = path22;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3513,9 +3513,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path21, value) {
+      addIn(path22, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path21, value);
+          this.contents.addIn(path22, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3590,14 +3590,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path21) {
-        if (Collection.isEmptyPath(path21)) {
+      deleteIn(path22) {
+        if (Collection.isEmptyPath(path22)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path21) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path22) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3612,10 +3612,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path21, keepScalar) {
-        if (Collection.isEmptyPath(path21))
+      getIn(path22, keepScalar) {
+        if (Collection.isEmptyPath(path22))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path21, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path22, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3626,10 +3626,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path21) {
-        if (Collection.isEmptyPath(path21))
+      hasIn(path22) {
+        if (Collection.isEmptyPath(path22))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path21) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path22) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3646,13 +3646,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path21, value) {
-        if (Collection.isEmptyPath(path21)) {
+      setIn(path22, value) {
+        if (Collection.isEmptyPath(path22)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path21), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path22), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path21, value);
+          this.contents.setIn(path22, value);
         }
       }
       /**
@@ -5613,9 +5613,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path21) => {
+    visit.itemAtPath = (cst, path22) => {
       let item = cst;
-      for (const [field, index] of path21) {
+      for (const [field, index] of path22) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5624,23 +5624,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path21) => {
-      const parent = visit.itemAtPath(cst, path21.slice(0, -1));
-      const field = path21[path21.length - 1][0];
+    visit.parentCollection = (cst, path22) => {
+      const parent = visit.itemAtPath(cst, path22.slice(0, -1));
+      const field = path22[path22.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path21, item, visitor) {
-      let ctrl = visitor(item, path21);
+    function _visit(path22, item, visitor) {
+      let ctrl = visitor(item, path22);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path21.concat([[field, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path22.concat([[field, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5651,10 +5651,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path21);
+            ctrl = ctrl(item, path22);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path21) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path22) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7405,9 +7405,18 @@ var require_dist = __commonJS({
   }
 });
 
+// cli/lib/rel.mjs
+import path2 from "node:path";
+var relPath;
+var init_rel = __esm({
+  "cli/lib/rel.mjs"() {
+    relPath = (from, file2) => path2.relative(from, file2).split(path2.sep).join("/");
+  }
+});
+
 // cli/lib/project.mjs
 import fs2 from "node:fs";
-import path2 from "node:path";
+import path3 from "node:path";
 import crypto2 from "node:crypto";
 function declHash(s) {
   const pick2 = {
@@ -7423,10 +7432,10 @@ function declHash(s) {
   return crypto2.createHash("sha1").update(JSON.stringify(pick2)).digest("hex").slice(0, 12);
 }
 function findProjectRoot(start = process.cwd()) {
-  let dir = path2.resolve(start);
+  let dir = path3.resolve(start);
   for (; ; ) {
-    if (fs2.existsSync(path2.join(dir, ".mflow", "screens.yaml"))) return dir;
-    const parent = path2.dirname(dir);
+    if (fs2.existsSync(path3.join(dir, ".mflow", "screens.yaml"))) return dir;
+    const parent = path3.dirname(dir);
     if (parent === dir) return null;
     dir = parent;
   }
@@ -7440,8 +7449,8 @@ function requireProject(dirOpt) {
 }
 function readScreenDefs(root, mflowDir, raw) {
   const defs = {}, issues = [];
-  const rel = (f) => path2.relative(root, f).split(path2.sep).join("/");
-  for (const [id, def] of Object.entries(raw.screens ?? {})) defs[id] = { def: def ?? {}, source: rel(path2.join(mflowDir, "screens.yaml")), folder: null };
+  const rel = (f) => relPath(root, f);
+  for (const [id, def] of Object.entries(raw.screens ?? {})) defs[id] = { def: def ?? {}, source: rel(path3.join(mflowDir, "screens.yaml")), folder: null };
   const dir = screensDirOf(mflowDir);
   const walk2 = (d, folder) => {
     let entries = [];
@@ -7451,7 +7460,7 @@ function readScreenDefs(root, mflowDir, raw) {
       return;
     }
     for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      const full = path2.join(d, e.name);
+      const full = path3.join(d, e.name);
       if (e.isDirectory()) {
         walk2(full, folder ? `${folder}/${e.name}` : e.name);
         continue;
@@ -7492,9 +7501,9 @@ function mockConfig(m) {
   };
 }
 function loadProject(root) {
-  const mflowDir = path2.join(root, ".mflow");
-  const screensFile = path2.join(mflowDir, "screens.yaml");
-  const notesFile = path2.join(mflowDir, "notes.yaml");
+  const mflowDir = path3.join(root, ".mflow");
+  const screensFile = path3.join(mflowDir, "screens.yaml");
+  const notesFile = path3.join(mflowDir, "notes.yaml");
   const raw = readYaml(screensFile);
   const app = raw.app ?? {};
   const subflows = {};
@@ -7588,11 +7597,11 @@ function loadProject(root) {
     screensDir: screensDirOf(mflowDir),
     loadIssues,
     notesFile,
-    shotsDir: path2.join(mflowDir, "shots"),
-    generatedDir: path2.join(mflowDir, "generated"),
+    shotsDir: path3.join(mflowDir, "shots"),
+    generatedDir: path3.join(mflowDir, "generated"),
     app: {
       id: app.id ?? null,
-      name: app.name ?? app.id ?? path2.basename(root),
+      name: app.name ?? app.id ?? path3.basename(root),
       platform: app.platform ?? "android",
       root: app.root ?? null,
       clearState: app.clearState ?? true,
@@ -7723,32 +7732,33 @@ function setNoteStatus(project2, id, status) {
   return note;
 }
 function readSnapshots(project2) {
-  const file2 = path2.join(project2.shotsDir, "index.json");
+  const file2 = path3.join(project2.shotsDir, "index.json");
   if (!fs2.existsSync(file2)) return {};
   return JSON.parse(fs2.readFileSync(file2, "utf8"));
 }
 function writeSnapshots(project2, data) {
   fs2.mkdirSync(project2.shotsDir, { recursive: true });
-  fs2.writeFileSync(path2.join(project2.shotsDir, "index.json"), JSON.stringify(data, null, 2) + "\n");
+  fs2.writeFileSync(path3.join(project2.shotsDir, "index.json"), JSON.stringify(data, null, 2) + "\n");
 }
 var import_yaml, ID_RE, NOTE_STATUSES, NOTE_TYPES, screenTag, STATE_SEP, stateId, screensDirOf;
 var init_project = __esm({
   "cli/lib/project.mjs"() {
     import_yaml = __toESM(require_dist(), 1);
+    init_rel();
     ID_RE = /^[a-z][a-z0-9_]*$/;
     NOTE_STATUSES = ["open", "in_progress", "review", "done"];
     NOTE_TYPES = ["bug", "design", "copy", "question"];
     screenTag = (id) => `screen_${id}`;
     STATE_SEP = "@";
     stateId = (screen, state) => `${screen}${STATE_SEP}${state}`;
-    screensDirOf = (mflowDir) => path2.join(mflowDir, "screens");
+    screensDirOf = (mflowDir) => path3.join(mflowDir, "screens");
   }
 });
 
 // cli/lib/registry.mjs
 import fs3 from "node:fs";
 import os from "node:os";
-import path3 from "node:path";
+import path4 from "node:path";
 import crypto3 from "node:crypto";
 function read() {
   try {
@@ -7763,16 +7773,16 @@ function write(projects) {
   fs3.writeFileSync(file(), JSON.stringify({ projects }, null, 2) + "\n");
 }
 function listProjects() {
-  return read().map((p) => ({ ...p, missing: !fs3.existsSync(path3.join(p.root, ".mflow", "screens.yaml")) }));
+  return read().map((p) => ({ ...p, missing: !fs3.existsSync(path4.join(p.root, ".mflow", "screens.yaml")) }));
 }
 function addProject(dir) {
-  const root = findProjectRoot(path3.resolve(dir));
-  if (!root) throw new Error(`Kh\xF4ng th\u1EA5y .mflow/screens.yaml trong ${path3.resolve(dir)} hay th\u01B0 m\u1EE5c cha. Ch\u1EA1y "mflow init" \u1EDF app \u0111\xF3 tr\u01B0\u1EDBc.`);
+  const root = findProjectRoot(path4.resolve(dir));
+  if (!root) throw new Error(`Kh\xF4ng th\u1EA5y .mflow/screens.yaml trong ${path4.resolve(dir)} hay th\u01B0 m\u1EE5c cha. Ch\u1EA1y "mflow init" \u1EDF app \u0111\xF3 tr\u01B0\u1EDBc.`);
   const name = (() => {
     try {
       return loadProject(root).app.name;
     } catch {
-      return path3.basename(root);
+      return path4.basename(root);
     }
   })();
   const list2 = read();
@@ -7785,7 +7795,7 @@ function addProject(dir) {
 }
 function removeProject(idOrDir) {
   const list2 = read();
-  const abs = path3.resolve(idOrDir);
+  const abs = path4.resolve(idOrDir);
   const p = list2.find((x) => x.id === idOrDir || x.root === abs);
   if (!p) throw new Error(`Kh\xF4ng c\xF3 project ${idOrDir} trong danh s\xE1ch.`);
   write(list2.filter((x) => x !== p));
@@ -7795,25 +7805,25 @@ var configDir, file, slug, idFor, getProject;
 var init_registry = __esm({
   "cli/lib/registry.mjs"() {
     init_project();
-    configDir = () => process.env.MFLOW_CONFIG_DIR || path3.join(process.env.XDG_CONFIG_HOME || path3.join(os.homedir(), ".config"), "meatro-flow");
-    file = () => path3.join(configDir(), "projects.json");
+    configDir = () => process.env.MFLOW_CONFIG_DIR || path4.join(process.env.XDG_CONFIG_HOME || path4.join(os.homedir(), ".config"), "meatro-flow");
+    file = () => path4.join(configDir(), "projects.json");
     slug = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "app";
-    idFor = (root) => `${slug(path3.basename(root))}-${crypto3.createHash("sha1").update(root).digest("hex").slice(0, 4)}`;
+    idFor = (root) => `${slug(path4.basename(root))}-${crypto3.createHash("sha1").update(root).digest("hex").slice(0, 4)}`;
     getProject = (id) => read().find((p) => p.id === id) ?? null;
   }
 });
 
 // cli/lib/init.mjs
 import fs4 from "node:fs";
-import path4 from "node:path";
+import path5 from "node:path";
 function initProject(root, { platform = "android", appId = "com.example.app", url = null, name = null } = {}) {
   if (!["android", "ios", "web"].includes(platform)) throw new Error("platform ph\u1EA3i l\xE0 android, ios ho\u1EB7c web.");
   if (!fs4.existsSync(root) || !fs4.statSync(root).isDirectory()) throw new Error(`Kh\xF4ng c\xF3 th\u01B0 m\u1EE5c ${root}.`);
   const web = platform === "web";
   if (web && !url) throw new Error("App web c\u1EA7n url (trang m\u1EDF \u0111\u1EA7u ti\xEAn, vd http://localhost:5173).");
-  const mflowDir = path4.join(root, ".mflow");
+  const mflowDir = path5.join(root, ".mflow");
   const fill = (s) => (web ? s.replace(/^( *)id: __APP_ID__.*$/m, `$1url: ${url}   # trang m\u1EDF \u0111\u1EA7u ti\xEAn (dev server ho\u1EB7c staging)
-$1# screenSize: 1280x800   # c\u1EE1 tr\xECnh duy\u1EC7t khi ch\u1EE5p (m\u1EB7c \u0111\u1ECBnh 1024x768)`).replace(/^appId: __APP_ID__$/m, `url: ${url}`) : s).replaceAll("__APP_ID__", appId).replaceAll("__PLATFORM__", platform).replaceAll("__APP_NAME__", name ?? path4.basename(root));
+$1# screenSize: 1280x800   # c\u1EE1 tr\xECnh duy\u1EC7t khi ch\u1EE5p (m\u1EB7c \u0111\u1ECBnh 1024x768)`).replace(/^appId: __APP_ID__$/m, `url: ${url}`) : s).replaceAll("__APP_ID__", appId).replaceAll("__PLATFORM__", platform).replaceAll("__APP_NAME__", name ?? path5.basename(root));
   const files2 = [];
   for (const [src, dst] of [
     ["screens.yaml", "screens.yaml"],
@@ -7822,13 +7832,13 @@ $1# screenSize: 1280x800   # c\u1EE1 tr\xECnh duy\u1EC7t khi ch\u1EE5p (m\u1EB7c
     ["subflows/login.yaml", "subflows/login.yaml"],
     ["gitignore", ".gitignore"]
   ]) {
-    const target = path4.join(mflowDir, dst);
+    const target = path5.join(mflowDir, dst);
     const created = !fs4.existsSync(target);
     if (created) {
-      fs4.mkdirSync(path4.dirname(target), { recursive: true });
-      fs4.writeFileSync(target, fill(fs4.readFileSync(path4.join(TEMPLATES_DIR, src), "utf8")));
+      fs4.mkdirSync(path5.dirname(target), { recursive: true });
+      fs4.writeFileSync(target, fill(fs4.readFileSync(path5.join(TEMPLATES_DIR, src), "utf8")));
     }
-    files2.push({ path: path4.relative(root, target), created });
+    files2.push({ path: relPath(root, target), created });
   }
   let project2 = null;
   try {
@@ -7841,9 +7851,9 @@ $1# screenSize: 1280x800   # c\u1EE1 tr\xECnh duy\u1EC7t khi ch\u1EE5p (m\u1EB7c
     files: files2,
     next: [
       `Th\xEAm SDK: ${{
-        android: `copy ${path4.join(SDK_DIR, "android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt")} v\xE0o app`,
-        ios: `th\xEAm Swift package ${path4.join(SDK_DIR, "ios")}`,
-        web: `copy ${path4.join(SDK_DIR, "web/meatroflow.js")} (v\xE0 meatroflow.d.ts n\u1EBFu d\xF9ng TypeScript) v\xE0o src/`
+        android: `copy ${path5.join(SDK_DIR, "android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt")} v\xE0o app`,
+        ios: `th\xEAm Swift package ${path5.join(SDK_DIR, "ios")}`,
+        web: `copy ${path5.join(SDK_DIR, "web/meatroflow.js")} (v\xE0 meatroflow.d.ts n\u1EBFu d\xF9ng TypeScript) v\xE0o src/`
       }[platform]}.`,
       'G\u1EAFn mflowScreen("home") v\xE0o m\xE0n g\u1ED1c, khai b\xE1o m\u1ED7i m\xE0n m\u1ED9t file .mflow/screens/<id>.yaml.',
       "mflow validate --code, r\u1ED3i mflow capture home.",
@@ -7855,12 +7865,13 @@ var init_init = __esm({
   "cli/lib/init.mjs"() {
     init_kit();
     init_registry();
+    init_rel();
   }
 });
 
 // cli/lib/guide.mjs
 import fs5 from "node:fs";
-import path5 from "node:path";
+import path6 from "node:path";
 function readGuide(topic = "overview", { cli = false } = {}) {
   const t = GUIDE_TOPICS[topic];
   if (!t) throw new Error(`Kh\xF4ng c\xF3 m\u1EE5c "${topic}". C\xF3: ${Object.keys(GUIDE_TOPICS).join(", ")}.`);
@@ -7872,10 +7883,10 @@ var ref, GUIDE_TOPICS, TABLE;
 var init_guide = __esm({
   "cli/lib/guide.mjs"() {
     init_kit();
-    ref = (name) => () => path5.join(SKILL_DIR, "references", `${name}.md`);
+    ref = (name) => () => path6.join(SKILL_DIR, "references", `${name}.md`);
     GUIDE_TOPICS = {
-      overview: { file: () => path5.join(SKILL_DIR, "SKILL.md"), about: "quy t\u1EAFc ch\xEDnh khi th\xEAm/s\u1EEDa m\xE0n, n\xFAt, tr\u1EA1ng th\xE1i, mock; \u0111\u1ECDc tr\u01B0\u1EDBc ti\xEAn" },
-      setup: { file: () => path5.join(COMMANDS_DIR, "setup", "SKILL.md"), about: "t\xEDch h\u1EE3p v\xE0o app ch\u01B0a c\xF3 .mflow/" },
+      overview: { file: () => path6.join(SKILL_DIR, "SKILL.md"), about: "quy t\u1EAFc ch\xEDnh khi th\xEAm/s\u1EEDa m\xE0n, n\xFAt, tr\u1EA1ng th\xE1i, mock; \u0111\u1ECDc tr\u01B0\u1EDBc ti\xEAn" },
+      setup: { file: () => path6.join(COMMANDS_DIR, "setup", "SKILL.md"), about: "t\xEDch h\u1EE3p v\xE0o app ch\u01B0a c\xF3 .mflow/" },
       "screens-yaml": { file: ref("screens-yaml"), about: "c\xFA ph\xE1p \u0111\u1EA7y \u0111\u1EE7 c\u1EE7a b\u1EA3n \u0111\u1ED3 m\xE0n h\xECnh" },
       mocks: { file: ref("mocks"), about: "vi\u1EBFt mock API" },
       android: { file: ref("android"), about: "m\u1EABu code Android" },
@@ -7909,7 +7920,7 @@ var init_guide = __esm({
 // cli/lib/mock.mjs
 import fs6 from "node:fs";
 import http from "node:http";
-import path6 from "node:path";
+import path7 from "node:path";
 import crypto4 from "node:crypto";
 import { execFileSync } from "node:child_process";
 function mockSets(project2, reqs) {
@@ -7933,15 +7944,15 @@ function loadSet(project2, name) {
   if (!fs6.existsSync(dir)) return [];
   const out = [];
   for (const f of fs6.readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
-    const file2 = path6.join(dir, f);
+    const file2 = path7.join(dir, f);
     let fx;
     try {
       fx = JSON.parse(fs6.readFileSync(file2, "utf8"));
     } catch (e) {
-      throw new Error(`Mock l\u1ED7i JSON: ${path6.relative(project2.root, file2)}: ${e.message}`);
+      throw new Error(`Mock l\u1ED7i JSON: ${relPath(project2.root, file2)}: ${e.message}`);
     }
     if (!fx.path) continue;
-    out.push({ ...fx, method: String(fx.method ?? "GET").toUpperCase(), set: name, file: path6.relative(project2.root, file2), re: pathRe(fx.path) });
+    out.push({ ...fx, method: String(fx.method ?? "GET").toUpperCase(), set: name, file: relPath(project2.root, file2), re: pathRe(fx.path) });
   }
   return out;
 }
@@ -8029,11 +8040,11 @@ function startMockServer(project2, { port = 4010, target = null, passthrough = f
         if (!target) throw new Error("Ghi mock c\u1EA7n app.mock.target (\u0111\u1ECBa ch\u1EC9 API th\u1EADt) ho\u1EB7c --target.");
         const r = await forward(req, apiPath, url.search, body);
         const fx2 = toFixture(method, apiPath, query, r.status, r.headers, r.buf);
-        const file2 = path6.join(setDir(project2, set), fixtureFile(method, apiPath, query));
-        fs6.mkdirSync(path6.dirname(file2), { recursive: true });
+        const file2 = path7.join(setDir(project2, set), fixtureFile(method, apiPath, query));
+        fs6.mkdirSync(path7.dirname(file2), { recursive: true });
         fs6.writeFileSync(file2, JSON.stringify(fx2, null, 2) + "\n");
-        recorded.push({ set, method, path: apiPath, file: path6.relative(project2.root, file2) });
-        log(`\u25CF ghi ${method} ${apiPath}${url.search} \u2192 ${path6.relative(project2.root, file2)}`);
+        recorded.push({ set, method, path: apiPath, file: relPath(project2.root, file2) });
+        log(`\u25CF ghi ${method} ${apiPath}${url.search} \u2192 ${relPath(project2.root, file2)}`);
         res.writeHead(r.status, { ...cors, "content-type": r.headers["content-type"] ?? "application/octet-stream" });
         return res.end(r.buf);
       }
@@ -8052,7 +8063,7 @@ function startMockServer(project2, { port = 4010, target = null, passthrough = f
         res.writeHead(r.status, { ...cors, "content-type": r.headers["content-type"] ?? "application/octet-stream" });
         return res.end(r.buf);
       }
-      const miss = { key, tag, method, path: apiPath, query, suggest: path6.join(".mflow", "mocks", sets.at(-1) ?? project2.app.mock?.base ?? "base", fixtureFile(method, apiPath, query)) };
+      const miss = { key, tag, method, path: apiPath, query, suggest: path7.posix.join(".mflow", "mocks", sets.at(-1) ?? project2.app.mock?.base ?? "base", fixtureFile(method, apiPath, query)) };
       if (!misses.some((m) => m.key === key && m.method === method && m.path === apiPath)) {
         misses.push(miss);
         log(`\u26A0 Thi\u1EBFu mock ${method} ${apiPath} (b\u1ED9 ${sets.join("+") || "kh\xF4ng c\xF3"}) \u2192 th\xEAm ${miss.suggest}`);
@@ -8126,9 +8137,10 @@ function listMocks(project2) {
 var MOCK_PREFIX, mocksDir, setDir, mockKey, cors;
 var init_mock = __esm({
   "cli/lib/mock.mjs"() {
+    init_rel();
     MOCK_PREFIX = "/_mflow/";
-    mocksDir = (project2) => path6.join(project2.mflowDir, "mocks");
-    setDir = (project2, name) => path6.join(mocksDir(project2), name);
+    mocksDir = (project2) => path7.join(project2.mflowDir, "mocks");
+    setDir = (project2, name) => path7.join(mocksDir(project2), name);
     mockKey = (sets) => sets.length ? sets.join("+") : "_";
     cors = {
       "access-control-allow-origin": "*",
@@ -8140,7 +8152,7 @@ var init_mock = __esm({
 });
 
 // cli/lib/path.mjs
-import path7 from "node:path";
+import path8 from "node:path";
 function stateEdges(project2, id) {
   const s = project2.screens[id];
   if (!s) return [];
@@ -8246,7 +8258,7 @@ function buildFlow(project2, p, { screenshot = null, shots = {}, name = null, co
     const sf = subflows[sub];
     if (subflowKind(sf) !== "ui" || continueSession && sf.keep) continue;
     if (!sf.file) throw new Error(`subflows.${sub} c\u1EA7n file, seed ho\u1EB7c shell.`);
-    steps.push({ runFlow: path7.resolve(project2.mflowDir, sf.file) });
+    steps.push({ runFlow: path8.resolve(project2.mflowDir, sf.file) });
   }
   const arrive = (id, next, via = null) => {
     const s = screens[id], t = s.timeout ?? app.timeout;
@@ -8313,7 +8325,7 @@ var init_path = __esm({
 
 // cli/lib/validate.mjs
 import fs7 from "node:fs";
-import path8 from "node:path";
+import path9 from "node:path";
 function validate(project2, { code = false } = {}) {
   const issues = [];
   const err = (message, screen = null) => issues.push({ level: "error", screen, message });
@@ -8334,7 +8346,7 @@ function validate(project2, { code = false } = {}) {
   if (!app.root) err("Thi\u1EBFu app.root (m\xE0n h\xECnh hi\u1EC7n ra \u0111\u1EA7u ti\xEAn sau khi m\u1EDF app).");
   else if (!screens[app.root]) err(`app.root = "${app.root}" kh\xF4ng c\xF3 trong screens.`);
   for (const [name, sf] of Object.entries(subflows)) {
-    if (sf.file && !fs7.existsSync(path8.resolve(project2.mflowDir, sf.file))) err(`subflows.${name}: kh\xF4ng th\u1EA5y file ${sf.file}.`);
+    if (sf.file && !fs7.existsSync(path9.resolve(project2.mflowDir, sf.file))) err(`subflows.${name}: kh\xF4ng th\u1EA5y file ${sf.file}.`);
     if (!sf.file && !sf.seed && !sf.shell && !sf.mock) err(`subflows.${name} c\u1EA7n file (flow Maestro), seed (app t\u1EF1 n\u1EA1p qua SDK), mock (b\u1ED9 mock API) ho\u1EB7c shell (l\u1EC7nh ch\u1EA1y m\u1ED9t l\u1EA7n).`);
     if (sf.mock) {
       if (!app.mock) err(`subflows.${name}: mock c\u1EA7n b\u1EADt app.mock trong screens.yaml.`);
@@ -8344,7 +8356,7 @@ function validate(project2, { code = false } = {}) {
     if (sf.seed && sf.shell) warn(`subflows.${name}: c\xF3 c\u1EA3 seed v\xE0 shell, ch\u1EC9 d\xF9ng shell.`);
   }
   if (app.mock) {
-    const dir = path8.join(project2.mflowDir, "mocks");
+    const dir = path9.join(project2.mflowDir, "mocks");
     for (const set of fs7.existsSync(dir) ? fs7.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : []) {
       try {
         for (const fx of loadSet(project2, set)) {
@@ -8353,7 +8365,7 @@ function validate(project2, { code = false } = {}) {
         }
         const bad = fs7.readdirSync(setDir(project2, set)).filter((f) => f.endsWith(".json")).filter((f) => {
           try {
-            return !JSON.parse(fs7.readFileSync(path8.join(setDir(project2, set), f), "utf8")).path;
+            return !JSON.parse(fs7.readFileSync(path9.join(setDir(project2, set), f), "utf8")).path;
           } catch {
             return false;
           }
@@ -8416,7 +8428,7 @@ function checkCode(project2, err, warn) {
     if (!s.files.length) continue;
     let source = "";
     for (const f of s.files) {
-      const abs = path8.resolve(project2.root, f);
+      const abs = path9.resolve(project2.root, f);
       if (!fs7.existsSync(abs)) {
         err(`File ${f} kh\xF4ng t\u1ED3n t\u1EA1i.`, s.id);
         continue;
@@ -10546,13 +10558,13 @@ var require_png = __commonJS({
 
 // cli/lib/versions.mjs
 import fs8 from "node:fs";
-import path9 from "node:path";
+import path10 from "node:path";
 import crypto5 from "node:crypto";
 import { execFileSync as execFileSync2 } from "node:child_process";
 function versionFile(project2, id, at, v) {
   const base = `versions/${id}/${id}_${stamp(at)}_v${pad(v)}`;
   let file2 = `${base}.png`;
-  for (let k = 2; fs8.existsSync(path9.join(project2.shotsDir, file2)); k++) file2 = `${base}-${k}.png`;
+  for (let k = 2; fs8.existsSync(path10.join(project2.shotsDir, file2)); k++) file2 = `${base}-${k}.png`;
   return file2;
 }
 function gitInfo(root) {
@@ -10578,10 +10590,10 @@ function migrateVersionNames(project2, shots) {
   for (const [id, e] of Object.entries(shots)) {
     for (const ver of e.versions ?? []) {
       if (!/^versions\/.+\/v\d+-[0-9a-f]+\.png$/.test(ver.file ?? "")) continue;
-      const from = path9.join(project2.shotsDir, ver.file);
+      const from = path10.join(project2.shotsDir, ver.file);
       if (!fs8.existsSync(from)) continue;
       const file2 = versionFile(project2, id, ver.capturedAt ?? /* @__PURE__ */ new Date(), ver.v);
-      fs8.renameSync(from, path9.join(project2.shotsDir, file2));
+      fs8.renameSync(from, path10.join(project2.shotsDir, file2));
       ver.file = file2;
       n++;
     }
@@ -10594,7 +10606,7 @@ function ignoreRegions(project2, screenId) {
 }
 function recordShot(project2, shots, id, srcFile, { run = null, commit = null, at = (/* @__PURE__ */ new Date()).toISOString() } = {}) {
   const prev = shots[id];
-  const current = path9.join(project2.shotsDir, `${id}.png`);
+  const current = path10.join(project2.shotsDir, `${id}.png`);
   const hash = sha1(srcFile);
   const threshold = project2.app.shotThreshold ?? DEFAULT_THRESHOLD;
   let diff = null;
@@ -10610,19 +10622,19 @@ function recordShot(project2, shots, id, srcFile, { run = null, commit = null, a
   for (const ver of versions) {
     if (ver.file === `${id}.png` && fs8.existsSync(current)) {
       const keep2 = versionFile(project2, id, ver.capturedAt ?? at, ver.v);
-      fs8.mkdirSync(path9.dirname(path9.join(project2.shotsDir, keep2)), { recursive: true });
-      fs8.copyFileSync(current, path9.join(project2.shotsDir, keep2));
+      fs8.mkdirSync(path10.dirname(path10.join(project2.shotsDir, keep2)), { recursive: true });
+      fs8.copyFileSync(current, path10.join(project2.shotsDir, keep2));
       ver.file = keep2;
     }
   }
   const v = (versions[0]?.v ?? 0) + 1;
   const file2 = `${id}.png`;
   fs8.copyFileSync(srcFile, current);
-  if (path9.resolve(srcFile) !== path9.resolve(current)) fs8.rmSync(srcFile, { force: true });
+  if (path10.resolve(srcFile) !== path10.resolve(current)) fs8.rmSync(srcFile, { force: true });
   const diffInfo = diff ? { ratio: round(diff.ratio), box: diff.box, sizeChanged: diff.sizeChanged || void 0 } : null;
   versions.unshift({ v, hash, file: file2, capturedAt: at, run, commit, diff: diffInfo });
   const keep = project2.app.keepVersions ?? 30;
-  for (const old of versions.splice(keep)) fs8.rmSync(path9.join(project2.shotsDir, old.file), { force: true });
+  for (const old of versions.splice(keep)) fs8.rmSync(path10.join(project2.shotsDir, old.file), { force: true });
   shots[id] = { file: `${id}.png`, hash, capturedAt: at, checkedAt: at, changed: Boolean(prev), v, run, versions };
   return { status: prev ? "changed" : "new", v, from: prev?.v ?? null, diff: diffInfo };
 }
@@ -10674,7 +10686,7 @@ function diffPng(aFile, bFile, { ignore = [], regions = [], out = null, toleranc
     }
   }
   if (img) {
-    fs8.mkdirSync(path9.dirname(out), { recursive: true });
+    fs8.mkdirSync(path10.dirname(out), { recursive: true });
     fs8.writeFileSync(out, import_pngjs.PNG.sync.write(img));
   }
   const box = maxX < 0 ? null : { x: round(minX / W), y: round(minY / H), w: round((maxX - minX + 1) / W), h: round((maxY - minY + 1) / H) };
@@ -10694,28 +10706,28 @@ function diffVersions(project2, screenId, refA, refB, { image: image2 = true, re
   const a = refA ? findVersion(entry, refA) : entry.versions[entry.versions.indexOf(b) + 1];
   if (!a || !b) throw new Error(`Kh\xF4ng t\xECm th\u1EA5y phi\xEAn b\u1EA3n \u0111\u1EC3 so. M\xE0n "${screenId}" c\xF3: ${entry.versions.map((x) => `v${x.v}`).join(", ")}`);
   for (const ver of [a, b]) if (!fs8.existsSync(versionPath(project2, ver))) throw new Error(`Thi\u1EBFu file \u1EA3nh ${ver.file} tr\xEAn m\xE1y n\xE0y.`);
-  const out = image2 ? path9.join(project2.generatedDir, "diffs", `${screenId}-v${a.v}-v${b.v}.png`) : null;
+  const out = image2 ? path10.join(project2.generatedDir, "diffs", `${screenId}-v${a.v}-v${b.v}.png`) : null;
   const res = diffPng(versionPath(project2, a), versionPath(project2, b), { ignore: ignoreRegions(project2, screenId), regions, out });
   return { screen: screenId, from: a, to: b, image: out, ...res, ratio: round(res.ratio) };
 }
 function startRun(project2, { trigger = null, label = null, device = null } = {}) {
   const now2 = /* @__PURE__ */ new Date();
   let id = `R-${runStamp(now2)}`;
-  for (let k = 2; fs8.existsSync(path9.join(runsDir(project2), `${id}.json`)); k++) id = `R-${runStamp(now2)}-${k}`;
+  for (let k = 2; fs8.existsSync(path10.join(runsDir(project2), `${id}.json`)); k++) id = `R-${runStamp(now2)}-${k}`;
   return { id, label, trigger, device, git: gitInfo(project2.root), startedAt: now2.toISOString(), finishedAt: null, results: [] };
 }
 function pruneRunArtifacts(project2, keep = 10) {
   const dir = runsDir(project2);
   if (!fs8.existsSync(dir)) return 0;
   const old = fs8.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() && /^R-/.test(e.name)).map((e) => e.name).sort().reverse().slice(keep);
-  for (const d of old) fs8.rmSync(path9.join(dir, d), { recursive: true, force: true });
+  for (const d of old) fs8.rmSync(path10.join(dir, d), { recursive: true, force: true });
   return old.length;
 }
 function pruneRuns(project2, keep = 50) {
   const dir = runsDir(project2);
   if (!fs8.existsSync(dir)) return 0;
   const old = fs8.readdirSync(dir).filter((f) => /^R-.*\.json$/.test(f)).sort().reverse().slice(keep);
-  for (const f of old) fs8.rmSync(path9.join(dir, f), { force: true });
+  for (const f of old) fs8.rmSync(path10.join(dir, f), { force: true });
   return old.length;
 }
 function saveRun(project2, run) {
@@ -10728,7 +10740,7 @@ function saveRun(project2, run) {
     same: r.filter((x) => x.status === "same").length
   };
   fs8.mkdirSync(runsDir(project2), { recursive: true });
-  fs8.writeFileSync(path9.join(runsDir(project2), `${run.id}.json`), JSON.stringify(run, null, 2) + "\n");
+  fs8.writeFileSync(path10.join(runsDir(project2), `${run.id}.json`), JSON.stringify(run, null, 2) + "\n");
   return run;
 }
 function listRuns(project2, limit = 50) {
@@ -10736,20 +10748,20 @@ function listRuns(project2, limit = 50) {
   if (!fs8.existsSync(dir)) return [];
   return fs8.readdirSync(dir).filter((f) => /^R-.*\.json$/.test(f)).map((f) => {
     try {
-      return JSON.parse(fs8.readFileSync(path9.join(dir, f), "utf8"));
+      return JSON.parse(fs8.readFileSync(path10.join(dir, f), "utf8"));
     } catch {
       return null;
     }
   }).filter(Boolean).sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? "") || b.id.localeCompare(a.id)).slice(0, limit);
 }
 function readRun(project2, id) {
-  const file2 = path9.join(runsDir(project2), `${id}.json`);
+  const file2 = path10.join(runsDir(project2), `${id}.json`);
   if (!/^R-[\w-]+$/.test(id) || !fs8.existsSync(file2)) throw new Error(`Kh\xF4ng c\xF3 l\u01B0\u1EE3t ch\u1EA1y ${id}.`);
   return JSON.parse(fs8.readFileSync(file2, "utf8"));
 }
 function walk(dir) {
   if (!fs8.existsSync(dir)) return [];
-  return fs8.readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? walk(path9.join(dir, d.name)) : [path9.join(dir, d.name)]);
+  return fs8.readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? walk(path10.join(dir, d.name)) : [path10.join(dir, d.name)]);
 }
 function describeCommand(cmd) {
   if (!cmd || typeof cmd !== "object") return null;
@@ -10761,10 +10773,10 @@ function describeCommand(cmd) {
 }
 function readFailure(project2, dir, pathInfo, { match = null } = {}) {
   const all = walk(dir);
-  const mine = match ? all.filter((x) => path9.basename(x).includes(match) || path9.dirname(x).includes(match)) : [];
+  const mine = match ? all.filter((x) => path10.basename(x).includes(match) || path10.dirname(x).includes(match)) : [];
   const files2 = mine.length ? mine : all;
   let step = null, error2 = null, raw = "";
-  for (const f of files2.filter((x) => /commands.*\.json$/i.test(path9.basename(x)))) {
+  for (const f of files2.filter((x) => /commands.*\.json$/i.test(path10.basename(x)))) {
     try {
       const data = JSON.parse(fs8.readFileSync(f, "utf8"));
       const list2 = Array.isArray(data) ? data : data.commands ?? [];
@@ -10811,7 +10823,7 @@ function readFailure(project2, dir, pathInfo, { match = null } = {}) {
     if (!stuckAt && raw.includes(tagOf(project2, pathInfo.start.screen))) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: "start" };
   }
   const log = files2.find((x) => /maestro\.log$/.test(x));
-  const rel = (f) => f ? path9.relative(runsDir(project2), f).split(path9.sep).join("/") : null;
+  const rel = (f) => f ? relPath(runsDir(project2), f) : null;
   return { step, error: error2, stuckAt, shot: rel(shot), log: rel(log) };
 }
 var import_pngjs, sha1, pad, stamp, runsDir, DEFAULT_IGNORE, DEFAULT_THRESHOLD, findVersion, versionPath, round, inRegions, runStamp, runArtifactsDir, tagOf, stringsIn;
@@ -10819,10 +10831,11 @@ var init_versions = __esm({
   "cli/lib/versions.mjs"() {
     import_pngjs = __toESM(require_png(), 1);
     init_project();
+    init_rel();
     sha1 = (file2) => crypto5.createHash("sha1").update(fs8.readFileSync(file2)).digest("hex");
     pad = (n) => String(n).padStart(3, "0");
     stamp = (at) => new Date(at).toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-    runsDir = (project2) => path9.join(project2.mflowDir, "runs");
+    runsDir = (project2) => path10.join(project2.mflowDir, "runs");
     DEFAULT_IGNORE = [{ x: 0, y: 0, w: 1, h: 0.045 }];
     DEFAULT_THRESHOLD = 1e-3;
     findVersion = (entry, ref2) => {
@@ -10831,11 +10844,11 @@ var init_versions = __esm({
       const s = String(ref2).replace(/^v/i, "");
       return entry.versions.find((x) => String(x.v) === s) ?? entry.versions.find((x) => x.hash.startsWith(s)) ?? null;
     };
-    versionPath = (project2, ver) => path9.join(project2.shotsDir, ver.file);
+    versionPath = (project2, ver) => path10.join(project2.shotsDir, ver.file);
     round = (x) => Math.round(x * 1e5) / 1e5;
     inRegions = (x, y, w, h, regions) => regions.some((r) => x >= r.x * w && x < (r.x + r.w) * w && y >= r.y * h && y < (r.y + r.h) * h);
     runStamp = (d) => d.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-    runArtifactsDir = (project2, run, screenId) => path9.join(runsDir(project2), run.id, screenId);
+    runArtifactsDir = (project2, run, screenId) => path10.join(runsDir(project2), run.id, screenId);
     tagOf = (project2, id) => project2.screens[id]?.tag ?? `screen_${id}`;
     stringsIn = (v) => typeof v === "string" ? v.length > 1 ? [v] : [] : v && typeof v === "object" ? Object.values(v).flatMap(stringsIn) : [];
   }
@@ -10843,7 +10856,7 @@ var init_versions = __esm({
 
 // cli/lib/maestro.mjs
 import fs9 from "node:fs";
-import path10 from "node:path";
+import path11 from "node:path";
 import { spawn, spawnSync, execFileSync as execFileSync3 } from "node:child_process";
 function spawnMaestro(args, opts) {
   if (!WIN) return spawn("maestro", args, opts);
@@ -10856,9 +10869,9 @@ function stopTree(child) {
   else child.kill("SIGTERM");
 }
 function writeFlow(project2, id, suffix, content) {
-  const dir = path10.join(project2.generatedDir, "paths");
+  const dir = path11.join(project2.generatedDir, "paths");
   fs9.mkdirSync(dir, { recursive: true });
-  const file2 = path10.join(dir, `${id}.${suffix}.yaml`);
+  const file2 = path11.join(dir, `${id}.${suffix}.yaml`);
   fs9.writeFileSync(file2, content);
   return file2;
 }
@@ -11058,7 +11071,7 @@ async function capture(project2, ids, opts = {}) {
       if (mock.server.misses.length) log(`\u26A0 ${mock.server.misses.length} API ch\u01B0a c\xF3 mock: ${mock.server.misses.map((m) => `${m.method} ${m.path}`).join(", ")}`);
     }
     try {
-      fs9.rmdirSync(path10.dirname(runArtifactsDir(project2, run, "_")));
+      fs9.rmdirSync(path11.dirname(runArtifactsDir(project2, run, "_")));
     } catch {
     }
     saveRun(project2, run);
@@ -11154,7 +11167,7 @@ async function capture(project2, ids, opts = {}) {
     if (!lane.flows.length) return;
     const device = web ? null : laneDevices[k];
     const tag = device ?? (web ? `web-${k + 1}` : "m\xE1y");
-    const out = path10.join(path10.dirname(runArtifactsDir(project2, run, "_")), `lane-${k + 1}`);
+    const out = path11.join(path11.dirname(runArtifactsDir(project2, run, "_")), `lane-${k + 1}`);
     fs9.mkdirSync(out, { recursive: true });
     const shotName = (f, s) => `mflow-shot-${f.target}-${s}`;
     let curOut = out;
@@ -11168,7 +11181,7 @@ async function capture(project2, ids, opts = {}) {
           return;
         }
         for (const e of entries) {
-          const full = path10.join(dir, e.name);
+          const full = path11.join(dir, e.name);
           if (e.isDirectory()) {
             if (depth < 6) walk2(full, depth + 1);
             continue;
@@ -11181,12 +11194,12 @@ async function capture(project2, ids, opts = {}) {
       walk2(flowDir, 5);
       return found;
     };
-    const flowDir = path10.join(project2.generatedDir, "paths", `lane-${k + 1}`);
+    const flowDir = path11.join(project2.generatedDir, "paths", `lane-${k + 1}`);
     fs9.rmSync(flowDir, { recursive: true, force: true });
     fs9.mkdirSync(flowDir, { recursive: true });
     const files2 = lane.flows.map((f, i) => {
       const shotsAt = Object.fromEntries(f.screens.map((s) => [s, shotName(f, s)]));
-      const file2 = path10.join(flowDir, `${String(i + 1).padStart(2, "0")}-${f.target}.yaml`);
+      const file2 = path11.join(flowDir, `${String(i + 1).padStart(2, "0")}-${f.target}.yaml`);
       fs9.writeFileSync(file2, buildFlow(project2, f.path, { shots: shotsAt, name: `mflow-${f.target}`, continueSession: f.continueSession, mockBase, mockTag: tagFlow(f) }));
       return file2;
     });
@@ -11237,7 +11250,7 @@ async function capture(project2, ids, opts = {}) {
     const runner = opts.runner ?? maestroRunner;
     const attempt = async (runFiles, runFlows, outputDir) => {
       try {
-        return await runner(runFiles, { device, headless: web, screenSize: web ? project2.app.screenSize : null, outputDir, onLog: laneLog, signal: opts.signal }, { flows: runFlows, shotsAt: (f, s) => path10.join(outputDir, shotName(f, s)) });
+        return await runner(runFiles, { device, headless: web, screenSize: web ? project2.app.screenSize : null, outputDir, onLog: laneLog, signal: opts.signal }, { flows: runFlows, shotsAt: (f, s) => path11.join(outputDir, shotName(f, s)) });
       } catch (e) {
         log(`\u2717 ${tag}: ${e.message}`);
         return false;
@@ -11255,7 +11268,7 @@ async function capture(project2, ids, opts = {}) {
       const retryFiles = again.map((f, j) => {
         const missing = pendingOf(f);
         f.retrying = true;
-        const file2 = path10.join(flowDir, `retry${i}-${String(j + 1).padStart(2, "0")}-${f.target}.yaml`);
+        const file2 = path11.join(flowDir, `retry${i}-${String(j + 1).padStart(2, "0")}-${f.target}.yaml`);
         fs9.writeFileSync(file2, buildFlow(project2, f.path, { shots: Object.fromEntries(missing.map((s) => [s, shotName(f, s)])), name: `mflow-${f.target}`, mockBase, mockTag: tagFlow(f) }));
         return file2;
       });
@@ -11284,8 +11297,8 @@ async function capture(project2, ids, opts = {}) {
     lane.current = [];
     run.current = lanes.flatMap((l) => l.current ?? []);
     if (ok || !lane.flows.some((f) => f.screens.some((s) => !done.has(`${f.target}/${s}`)))) {
-      for (const d of fs9.readdirSync(path10.dirname(out)).filter((x) => x === path10.basename(out) || x.startsWith(`${path10.basename(out)}-retry`))) {
-        fs9.rmSync(path10.join(path10.dirname(out), d), { recursive: true, force: true });
+      for (const d of fs9.readdirSync(path11.dirname(out)).filter((x) => x === path11.basename(out) || x.startsWith(`${path11.basename(out)}-retry`))) {
+        fs9.rmSync(path11.join(path11.dirname(out), d), { recursive: true, force: true });
       }
     } else if (failOut !== out) fs9.rmSync(out, { recursive: true, force: true });
     progress();
@@ -11308,7 +11321,7 @@ var init_maestro = __esm({
 
 // cli/lib/qc.mjs
 import fs10 from "node:fs";
-import path11 from "node:path";
+import path12 from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 function listImages(project2) {
@@ -11317,8 +11330,8 @@ function listImages(project2) {
 }
 function save(project2, images) {
   const f = listFile(project2);
-  fs10.mkdirSync(path11.join(qcDir(project2), "files"), { recursive: true });
-  const ignore = path11.join(qcDir(project2), ".gitignore");
+  fs10.mkdirSync(path12.join(qcDir(project2), "files"), { recursive: true });
+  const ignore = path12.join(qcDir(project2), ".gitignore");
   if (!fs10.existsSync(ignore)) fs10.writeFileSync(ignore, "# Video th\u01B0\u1EDDng n\u1EB7ng n\xEAn kh\xF4ng commit. B\u1ECF c\xE1c d\xF2ng n\xE0y n\u1EBFu mu\u1ED1n chia s\u1EBB video qua git.\n*.mp4\n*.m4v\n*.mov\n*.webm\n*.part\n");
   fs10.writeFileSync(`${f}.tmp`, `# \u1EA2nh QC th\xEAm. L\u1ED7i khoanh tr\xEAn \u1EA3nh n\u1EB1m \u1EDF .mflow/notes.yaml (image: E-\u2026).
 ${import_yaml3.default.stringify({ images }, { lineWidth: 0 })}`);
@@ -11371,25 +11384,25 @@ function headOf(file2) {
   }
 }
 async function addImage(project2, stream, { name, version: version2, screen, author, from = null }) {
-  const ext = path11.extname(String(name ?? "")).toLowerCase();
+  const ext = path12.extname(String(name ?? "")).toLowerCase();
   const [type, mime] = MEDIA[ext] ?? [];
   if (!type) throw new Error(`Kh\xF4ng nh\u1EADn file ${ext || "kh\xF4ng c\xF3 \u0111u\xF4i"}. D\xF9ng: ${Object.keys(MEDIA).join(" ")}`);
   const meta2 = clean(project2, { version: version2, screen, author });
-  const dir = path11.join(qcDir(project2), "files");
+  const dir = path12.join(qcDir(project2), "files");
   fs10.mkdirSync(dir, { recursive: true });
-  const { part, size } = await saveStream(stream, path11.join(dir, "upload"), LIMIT[type]);
+  const { part, size } = await saveStream(stream, path12.join(dir, "upload"), LIMIT[type]);
   try {
     if (!sniff(headOf(part), mime)) throw new Error(`"${name}" kh\xF4ng ph\u1EA3i file ${ext.slice(1)} h\u1EE3p l\u1EC7.`);
     const images = listImages(project2);
     const src = from && images.find((e) => e.id === from.image && e.type === "video");
     if (from && !src) throw new Error("Kh\xF4ng th\u1EA5y video c\u1EE7a khung h\xECnh n\xE0y.");
     const id = `E-${Math.max(0, ...images.map((e) => num(e.id)), ...fs10.readdirSync(dir).map(num)) + 1}`;
-    const base = slug2(path11.basename(String(name), path11.extname(String(name))));
+    const base = slug2(path12.basename(String(name), path12.extname(String(name))));
     const item = JSON.parse(JSON.stringify({
       id,
       type,
       file: `${id}${base ? `-${base}` : ""}${ext}`,
-      name: path11.basename(String(name)),
+      name: path12.basename(String(name)),
       size,
       added: now(),
       ...src ? { version: src.version, screen: src.screen } : {},
@@ -11397,7 +11410,7 @@ async function addImage(project2, stream, { name, version: version2, screen, aut
       author: meta2.author ?? process.env.USER ?? "qc",
       ...src ? { version: src.version, screen: src.screen, from: { image: src.id, t: Math.round(Number(from.t) * 100) / 100 || 0 } } : {}
     }));
-    fs10.renameSync(part, path11.join(dir, item.file));
+    fs10.renameSync(part, path12.join(dir, item.file));
     save(project2, [...images, item]);
     return item;
   } catch (e) {
@@ -11440,9 +11453,9 @@ var init_qc = __esm({
     };
     QC_TYPES = Object.fromEntries(Object.entries(MEDIA).map(([k, v]) => [k, v[1]]));
     LIMIT = { image: 30 * 1024 * 1024, video: 500 * 1024 * 1024 };
-    qcDir = (project2) => path11.join(project2.mflowDir, "qc");
-    listFile = (project2) => path11.join(qcDir(project2), "images.yaml");
-    imageFile = (project2, e) => path11.join(qcDir(project2), "files", path11.basename(e.file));
+    qcDir = (project2) => path12.join(project2.mflowDir, "qc");
+    listFile = (project2) => path12.join(qcDir(project2), "images.yaml");
+    imageFile = (project2, e) => path12.join(qcDir(project2), "files", path12.basename(e.file));
     now = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 19) + "Z";
     num = (id) => Number(/^E-(\d+)/.exec(id)?.[1] ?? 0);
     findImage = (project2, id) => listImages(project2).find((e) => e.id === id) ?? null;
@@ -11452,7 +11465,7 @@ var init_qc = __esm({
 
 // cli/lib/graph.mjs
 import fs11 from "node:fs";
-import path12 from "node:path";
+import path13 from "node:path";
 import { execFileSync as execFileSync4 } from "node:child_process";
 function staleScreens(project2, shots = readShots(project2), runs = listRuns(project2, 20)) {
   const last = {};
@@ -11468,12 +11481,12 @@ function staleScreens(project2, shots = readShots(project2), runs = listRuns(pro
       const since = new Date(e.checkedAt ?? e.capturedAt).getTime();
       const edited = s.files.filter((f) => {
         try {
-          return fs11.statSync(path12.resolve(project2.root, f)).mtimeMs > since;
+          return fs11.statSync(path13.resolve(project2.root, f)).mtimeMs > since;
         } catch {
           return false;
         }
       });
-      if (edited.length) reasons.push(`s\u1EEDa code: ${edited.map((f) => path12.basename(f)).join(", ")}`);
+      if (edited.length) reasons.push(`s\u1EEDa code: ${edited.map((f) => path13.basename(f)).join(", ")}`);
       if (e.decl && e.decl !== declHash(s)) reasons.push(`s\u1EEDa khai b\xE1o${s.source ? `: ${s.source}` : ""}`);
       const fixed = project2.notes.filter((n) => n.screen === s.id && n.resolution && n.status === "review" && new Date(n.updated ?? 0).getTime() > since);
       if (fixed.length) reasons.push(`dev b\xE1o \u0111\xE3 s\u1EEDa ${fixed.map((n) => n.id).join(", ")}`);
@@ -11543,7 +11556,7 @@ var init_graph = __esm({
 
 // cli/lib/screens.mjs
 import fs12 from "node:fs";
-import path13 from "node:path";
+import path14 from "node:path";
 function splitScreens(project2, { byGroup = false } = {}) {
   const text2 = fs12.readFileSync(project2.screensFile, "utf8");
   const doc = import_yaml4.default.parseDocument(text2);
@@ -11553,23 +11566,23 @@ function splitScreens(project2, { byGroup = false } = {}) {
   const plan2 = node2.items.map((pair, i) => {
     const id = String(pair.key.value ?? pair.key);
     const group = import_yaml4.default.isMap(pair.value) ? pair.value.get("group") : null;
-    const dir = byGroup && group ? path13.join(project2.screensDir, slug3(group)) : project2.screensDir;
+    const dir = byGroup && group ? path14.join(project2.screensDir, slug3(group)) : project2.screensDir;
     const comment = pair.key?.commentBefore ?? (i === 0 ? node2.commentBefore : null) ?? null;
-    return { id, pair, comment, file: path13.join(dir, `${id}.yaml`) };
+    return { id, pair, comment, file: path14.join(dir, `${id}.yaml`) };
   });
   const exists = plan2.filter((x) => fs12.existsSync(x.file));
-  if (exists.length) throw new Error(`\u0110\xE3 c\xF3 file: ${exists.map((x) => path13.relative(project2.root, x.file)).join(", ")}. X\xF3a ho\u1EB7c g\u1ED9p tay tr\u01B0\u1EDBc.`);
+  if (exists.length) throw new Error(`\u0110\xE3 c\xF3 file: ${exists.map((x) => relPath(project2.root, x.file)).join(", ")}. X\xF3a ho\u1EB7c g\u1ED9p tay tr\u01B0\u1EDBc.`);
   for (const { id, pair, comment: before, file: file2 } of plan2) {
     const d = new import_yaml4.default.Document(pair.value ?? {});
     d.commentBefore = ` M\xE0n "${id}" (id = t\xEAn file). Code g\u1EAFn screen_${id} v\xE0o view g\u1ED1c. C\xFA ph\xE1p: references/screens-yaml.md${before ? `
 ${before}` : ""}`;
-    fs12.mkdirSync(path13.dirname(file2), { recursive: true });
+    fs12.mkdirSync(path14.dirname(file2), { recursive: true });
     fs12.writeFileSync(file2, d.toString({ lineWidth: 0, flowCollectionPadding: false }));
   }
   doc.delete("screens");
   const out = doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trimEnd() + "\n\n# M\xE0n h\xECnh: m\u1ED7i m\xE0n m\u1ED9t file .mflow/screens/<id>.yaml (c\xF9ng c\xE1c tr\u1EA1ng th\xE1i c\u1EE7a n\xF3).\n";
   fs12.writeFileSync(project2.screensFile, out);
-  return plan2.map((x) => path13.relative(project2.root, x.file));
+  return plan2.map((x) => relPath(project2.root, x.file));
 }
 function describeScreen(project2, id) {
   const s = project2.screens[id];
@@ -11697,6 +11710,7 @@ var init_screens = __esm({
     init_versions();
     init_graph();
     init_validate();
+    init_rel();
   }
 });
 
@@ -11922,10 +11936,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path21) {
-  if (!path21)
+function getElementAtPath(obj, path22) {
+  if (!path22)
     return obj;
-  return path21.reduce((acc, key) => acc?.[key], obj);
+  return path22.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -12184,11 +12198,11 @@ function explicitlyAborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path21, issues) {
+function prefixIssues(path22, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path21);
+    iss.path.unshift(path22);
     return iss;
   });
 }
@@ -12717,16 +12731,16 @@ function flattenError(error2, mapper = (issue2) => issue2.message) {
 }
 function formatError(error2, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error3, path21 = []) => {
+  const processError = (error3, path22 = []) => {
     for (const issue2 of error3.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path21, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path22, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path21, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path22, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path21, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path22, ...issue2.path]);
       } else {
-        const fullpath = [...path21, ...issue2.path];
+        const fullpath = [...path22, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -24620,8 +24634,8 @@ var require_utils = __commonJS({
       }
       return ind;
     }
-    function removeDotSegments(path21) {
-      let input = path21;
+    function removeDotSegments(path22) {
+      let input = path22;
       const output = [];
       let nextSlash = -1;
       let len = 0;
@@ -24695,11 +24709,11 @@ var require_utils = __commonJS({
       }
       return output.join("");
     }
-    function removeDotSegmentsRelative(path21) {
-      if (path21 === "" || path21[0] === "/") {
-        return removeDotSegments(path21);
+    function removeDotSegmentsRelative(path22) {
+      if (path22 === "" || path22[0] === "/") {
+        return removeDotSegments(path22);
       }
-      const segments = path21.split("/");
+      const segments = path22.split("/");
       const last = segments.length - 1;
       const output = [];
       let trailingDirectory = false;
@@ -25062,8 +25076,8 @@ var require_schemes = __commonJS({
       }
       if (wsComponent.resourceName) {
         const queryIndex = wsComponent.resourceName.indexOf("?");
-        const path21 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
-        wsComponent.path = path21 && path21 !== "/" ? path21 : void 0;
+        const path22 = queryIndex === -1 ? wsComponent.resourceName : wsComponent.resourceName.slice(0, queryIndex);
+        wsComponent.path = path22 && path22 !== "/" ? path22 : void 0;
         wsComponent.query = queryIndex === -1 ? void 0 : wsComponent.resourceName.slice(queryIndex + 1);
         wsComponent.resourceName = void 0;
       }
@@ -29567,8 +29581,8 @@ var init_dist = __esm({
       const query = target.indexOf("?");
       const backslash = target.indexOf("\\");
       if (backslash !== -1 && (query === -1 || backslash < query)) throw new RequestError("Backslash in request path");
-      const path21 = query === -1 ? target : target.slice(0, query);
-      if (path21.includes("%") && reEncodedDotSegment.test(path21)) throw new RequestError("Encoded dot segment in request path");
+      const path22 = query === -1 ? target : target.slice(0, query);
+      if (path22.includes("%") && reEncodedDotSegment.test(path22)) throw new RequestError("Encoded dot segment in request path");
     };
     buildUrl = (scheme, host, incomingUrl) => {
       const url = `${scheme}://${host}${incomingUrl}`;
@@ -31703,13 +31717,13 @@ var init_streamableHttp = __esm({
 
 // cli/lib/task.mjs
 import fs16 from "node:fs";
-import path17 from "node:path";
+import path18 from "node:path";
 import { execFileSync as execFileSync5 } from "node:child_process";
 function grepFiles(root, files2, term, limit = 10) {
   const re = new RegExp(`\\b${escapeRe2(term)}\\b`);
   const hits = [];
   for (const f of files2) {
-    const abs = path17.resolve(root, f);
+    const abs = path18.resolve(root, f);
     if (!fs16.existsSync(abs)) continue;
     fs16.readFileSync(abs, "utf8").split("\n").forEach((text2, i) => {
       if (hits.length < limit && re.test(text2)) hits.push({ file: f, line: i + 1, text: text2.trim() });
@@ -31763,7 +31777,7 @@ function renderImages(shotFile, region, outBase) {
   };
   stroke(src, px.x, px.y, px.w, px.h);
   stroke(crop, px.x - cx, px.y - cy, px.w, px.h, 2);
-  fs16.mkdirSync(path17.dirname(outBase), { recursive: true });
+  fs16.mkdirSync(path18.dirname(outBase), { recursive: true });
   fs16.writeFileSync(`${outBase}.png`, import_pngjs2.PNG.sync.write(src));
   fs16.writeFileSync(`${outBase}.crop.png`, import_pngjs2.PNG.sync.write(crop));
   return { annotated: `${outBase}.png`, crop: `${outBase}.crop.png`, pixels: px, size: { width, height } };
@@ -31775,7 +31789,7 @@ function qcContext(project2, note) {
   const out = { id: e.id, file: file2, version: e.version ?? null, note: e.note ?? null, from: e.from ?? null, region: note.region ?? null };
   if (note.region && /\.png$/i.test(file2)) {
     try {
-      Object.assign(out, renderImages(file2, note.region, path17.join(project2.generatedDir, "tasks", note.id)));
+      Object.assign(out, renderImages(file2, note.region, path18.join(project2.generatedDir, "tasks", note.id)));
     } catch {
     }
   }
@@ -31801,7 +31815,7 @@ function taskContext(project2, id) {
   const markerHits = screenHits.length ? screenHits : grepFiles(project2.root, screen.files, base).filter((h) => /mflowScreen/.test(h.text));
   code.push(...markerHits.map((h) => ({ ...h, match: `mflowScreen("${base}")` })));
   const snap = readShots(project2)[screen.id];
-  const shotFile = snap ? path17.join(project2.shotsDir, snap.file) : null;
+  const shotFile = snap ? path18.join(project2.shotsDir, snap.file) : null;
   let images = null;
   if (shotFile && fs16.existsSync(shotFile)) {
     images = { screenshot: shotFile, capturedAt: snap.capturedAt, version: snap.v };
@@ -31810,7 +31824,7 @@ function taskContext(project2, id) {
       images.reported = { version: reported.v, file: versionPath(project2, reported), compare: `mflow diff ${screen.id} v${reported.v} v${snap.v}` };
     }
     if (note.region && !qc) {
-      Object.assign(images, renderImages(shotFile, note.region, path17.join(project2.generatedDir, "tasks", note.id)));
+      Object.assign(images, renderImages(shotFile, note.region, path18.join(project2.generatedDir, "tasks", note.id)));
       images.regionOnOldShot = Boolean(note.shot && snap.hash && !snap.hash.startsWith(note.shot));
     }
   }
@@ -31853,7 +31867,7 @@ function resolveTask(project2, id, resolution, author) {
 }
 function taskToMarkdown(ctx, root, { mcp = false } = {}) {
   const { task: t, screen: s, element: e, images } = ctx;
-  const rel = (f) => path17.relative(root, f).split(path17.sep).join("/");
+  const rel = (f) => relPath(root, f);
   const q = ctx.qc;
   const cmd = !s ? { resolve: mcp ? `resolve_task { id: "${t.id}", resolution: "<\u0111\xE3 s\u1EEDa g\xEC>" }` : ctx.commands.resolve } : mcp ? {
     capture: `capture { screens: ["${s.id}"], build: true }`,
@@ -31929,6 +31943,7 @@ var init_task = __esm({
     init_versions();
     init_path();
     init_qc();
+    init_rel();
     OPEN = ["open", "in_progress"];
     escapeRe2 = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     TYPE_VI = { bug: "L\u1ED7i", design: "Thi\u1EBFt k\u1EBF", copy: "N\u1ED9i dung ch\u1EEF", question: "C\xE2u h\u1ECFi" };
@@ -31943,7 +31958,7 @@ __export(mcp_exports, {
   resolveProject: () => resolveProject
 });
 import fs17 from "node:fs";
-import path18 from "node:path";
+import path19 from "node:path";
 function pngForAgent(file2, max = 1200) {
   const src = import_pngjs3.PNG.sync.read(fs17.readFileSync(file2));
   const k = Math.max(src.width, src.height) / max;
@@ -31969,10 +31984,10 @@ function resolveProject(ref2) {
   }
   const byId = getProject(ref2);
   if (byId) return byId;
-  if (!path18.isAbsolute(ref2)) throw new Error(`Kh\xF4ng c\xF3 project "${ref2}". Truy\u1EC1n \u0111\u01B0\u1EDDng d\u1EABn tuy\u1EC7t \u0111\u1ED1i t\u1EDBi th\u01B0 m\u1EE5c app, ho\u1EB7c id t\u1EEB list_projects.`);
+  if (!path19.isAbsolute(ref2)) throw new Error(`Kh\xF4ng c\xF3 project "${ref2}". Truy\u1EC1n \u0111\u01B0\u1EDDng d\u1EABn tuy\u1EC7t \u0111\u1ED1i t\u1EDBi th\u01B0 m\u1EE5c app, ho\u1EB7c id t\u1EEB list_projects.`);
   const root = findProjectRoot(ref2);
   if (root) return all.find((p) => p.root === root) ?? addProject(root);
-  const inside = all.filter((p) => p.root.startsWith(path18.resolve(ref2) + path18.sep));
+  const inside = all.filter((p) => p.root.startsWith(path19.resolve(ref2) + path19.sep));
   if (inside.length === 1) return inside[0];
   if (inside.length) throw new Error(`Trong ${ref2} c\xF3 nhi\u1EC1u project, ch\u1ECDn m\u1ED9t: ${inside.map((p) => p.root).join(", ")}`);
   throw new Error(`${ref2} ch\u01B0a c\xF3 .mflow/. Ng\u01B0\u1EDDi d\xF9ng mu\u1ED1n t\xEDch h\u1EE3p Meatro Flow th\xEC \u0111\u1ECDc guide topic "setup" r\u1ED3i g\u1ECDi init_project.`);
@@ -32052,7 +32067,7 @@ ${runWithImages(load(), j.runId)}`;
       },
       required: ["root", "platform"],
       run: ({ root, ...o }) => {
-        if (!path18.isAbsolute(root)) throw new Error("root ph\u1EA3i l\xE0 \u0111\u01B0\u1EDDng d\u1EABn tuy\u1EC7t \u0111\u1ED1i.");
+        if (!path19.isAbsolute(root)) throw new Error("root ph\u1EA3i l\xE0 \u0111\u01B0\u1EDDng d\u1EABn tuy\u1EC7t \u0111\u1ED1i.");
         if (o.platform !== "web" && !o.appId) throw new Error("C\u1EA7n appId (applicationId ho\u1EB7c bundle id).");
         const r = initProject(root, o);
         return `${r.files.map((f) => `${f.created ? "+" : "= gi\u1EEF nguy\xEAn"} ${f.path}`).join("\n")}
@@ -32092,7 +32107,7 @@ R\u1ED3i khai b\xE1o c\xE1c m\xE0n theo guide "setup", ki\u1EC3m tra b\u1EB1ng v
           const e = readShots(p)[screen];
           const v = e && (version2 ? findVersion(e, version2) : null);
           if (version2 && !v) throw new Error(`M\xE0n "${screen}" kh\xF4ng c\xF3 phi\xEAn b\u1EA3n ${version2}.`);
-          const file2 = v ? versionPath(p, v) : e && path18.join(p.shotsDir, e.file);
+          const file2 = v ? versionPath(p, v) : e && path19.join(p.shotsDir, e.file);
           out.push(file2 && fs17.existsSync(file2) ? image(file2) : text("M\xE0n ch\u01B0a c\xF3 \u1EA3nh: g\u1ECDi capture."));
         }
         return out;
@@ -32160,7 +32175,7 @@ R\u1ED3i khai b\xE1o c\xE1c m\xE0n theo guide "setup", ki\u1EC3m tra b\u1EB1ng v
         const x = readRun(p, id).results.find((r) => r.screen === screen);
         if (!x) throw new Error(`L\u01B0\u1EE3t ${id} kh\xF4ng ch\u1EE5p m\xE0n "${screen}".`);
         const out = [text(JSON.stringify(x, null, 2))];
-        const shot = x.failure?.shot && path18.join(p.mflowDir, "runs", x.failure.shot);
+        const shot = x.failure?.shot && path19.join(p.mflowDir, "runs", x.failure.shot);
         if (shot && fs17.existsSync(shot)) out.push(image(shot));
         return out;
       }
@@ -32275,8 +32290,8 @@ function taskContent(p, id) {
   const out = [text(taskToMarkdown(ctx, p.root, { mcp: true }))];
   const q = ctx.qc;
   if (q?.crop) out.push(image(q.crop), image(q.annotated));
-  else if (q?.file && !q.from && fs17.statSync(q.file).size < 3 * 1024 * 1024 && QC_TYPES[path18.extname(q.file).toLowerCase()]?.startsWith("image/")) {
-    out.push({ type: "image", data: fs17.readFileSync(q.file).toString("base64"), mimeType: QC_TYPES[path18.extname(q.file).toLowerCase()] });
+  else if (q?.file && !q.from && fs17.statSync(q.file).size < 3 * 1024 * 1024 && QC_TYPES[path19.extname(q.file).toLowerCase()]?.startsWith("image/")) {
+    out.push({ type: "image", data: fs17.readFileSync(q.file).toString("base64"), mimeType: QC_TYPES[path19.extname(q.file).toLowerCase()] });
   }
   const img = ctx.images?.annotated ?? ctx.images?.screenshot;
   if (ctx.images?.crop) out.push(image(ctx.images.crop));
@@ -32413,7 +32428,7 @@ init_mock();
 init_screens();
 init_graph();
 import fs19 from "node:fs";
-import path20 from "node:path";
+import path21 from "node:path";
 import { parseArgs } from "node:util";
 
 // cli/lib/serve.mjs
@@ -32422,7 +32437,7 @@ init_graph();
 init_versions();
 import fs18 from "node:fs";
 import http2 from "node:http";
-import path19 from "node:path";
+import path20 from "node:path";
 
 // cli/lib/jobs.mjs
 init_project();
@@ -32430,7 +32445,7 @@ init_maestro();
 init_graph();
 init_path();
 import fs13 from "node:fs";
-import path14 from "node:path";
+import path15 from "node:path";
 var MODE_LABEL = { screens: "Ch\u1EE5p l\u1EA1i m\xE0n \u0111\xE3 ch\u1ECDn", stale: "Ch\u1EE5p m\xE0n c\u1EA7n ch\u1EE5p l\u1EA1i", all: "Ch\u1EE5p l\u1EA1i t\u1EA5t c\u1EA3" };
 function createLock() {
   let holder = null;
@@ -32617,13 +32632,13 @@ function createJobQueue(root, { devices = null, workers = null, watch = false, l
   const watchers = [];
   if (watch) {
     const project2 = loadProject(root);
-    const files2 = new Set(Object.values(project2.screens).flatMap((s) => s.files.map((f) => path14.resolve(root, f))));
-    const dirs = new Set([...files2].map((f) => path14.dirname(f)).filter((d) => fs13.existsSync(d)));
+    const files2 = new Set(Object.values(project2.screens).flatMap((s) => s.files.map((f) => path15.resolve(root, f))));
+    const dirs = new Set([...files2].map((f) => path15.dirname(f)).filter((d) => fs13.existsSync(d)));
     let timer = null;
     for (const d of dirs) {
       try {
         watchers.push(fs13.watch(d, (ev, name2) => {
-          if (!name2 || !files2.has(path14.join(d, String(name2)))) return;
+          if (!name2 || !files2.has(path15.join(d, String(name2)))) return;
           clearTimeout(timer);
           timer = setTimeout(() => {
             const { job, merged } = enqueue({ mode: "stale", build: true, source: "watch", label: "T\u1EF1 ch\u1EE5p sau khi s\u1EEDa code" });
@@ -32657,7 +32672,7 @@ init_project();
 init_versions();
 init_qc();
 import fs14 from "node:fs";
-import path15 from "node:path";
+import path16 from "node:path";
 var FRESH = 10 * 60 * 1e3;
 function files(dir) {
   let list2;
@@ -32667,7 +32682,7 @@ function files(dir) {
     return [];
   }
   return list2.flatMap((d) => {
-    const f = path15.join(dir, d.name);
+    const f = path16.join(dir, d.name);
     if (d.isDirectory()) return files(f);
     try {
       const s = fs14.lstatSync(f);
@@ -32695,10 +32710,10 @@ function plan(project2, { keep = 3, runs = 3 } = {}) {
   runs = Math.max(0, Math.trunc(Number(runs) >= 0 ? Number(runs) : 3));
   const shots = readShots(project2);
   const needed = neededBy(project2);
-  const at = (rel) => path15.join(project2.shotsDir, rel);
+  const at = (rel) => path16.join(project2.shotsDir, rel);
   const inVersions = (rel) => /^versions\//.test(rel ?? "");
   const old = [], twins = [];
-  const used = /* @__PURE__ */ new Set([path15.join(project2.shotsDir, "index.json")]);
+  const used = /* @__PURE__ */ new Set([path16.join(project2.shotsDir, "index.json")]);
   const unused = [];
   for (const [id, e] of Object.entries(shots)) {
     const known = Boolean(project2.screens[id]);
@@ -32713,13 +32728,13 @@ function plan(project2, { keep = 3, runs = 3 } = {}) {
   }
   const shotFiles = files(project2.shotsDir);
   if (Object.keys(shots).length) unused.push(...shotFiles.filter((x) => !used.has(x.file) && x.at < Date.now() - FRESH));
-  const runsDir2 = path15.join(project2.mflowDir, "runs");
+  const runsDir2 = path16.join(project2.mflowDir, "runs");
   let dirs = [];
   try {
     dirs = fs14.readdirSync(runsDir2, { withFileTypes: true }).filter((d) => d.isDirectory() && /^R-/.test(d.name)).map((d) => d.name).sort().reverse();
   } catch {
   }
-  const logs = dirs.slice(runs).map((d) => ({ file: path15.join(runsDir2, d), size: sum(files(path15.join(runsDir2, d))) }));
+  const logs = dirs.slice(runs).map((d) => ({ file: path16.join(runsDir2, d), size: sum(files(path16.join(runsDir2, d))) }));
   const temp = files(project2.generatedDir).filter((x) => x.at < Date.now() - FRESH);
   const images = listImages(project2);
   const done = images.filter((e) => {
@@ -32732,7 +32747,7 @@ function plan(project2, { keep = 3, runs = 3 } = {}) {
     keep,
     runs,
     total: sum(files(project2.mflowDir)),
-    parts: { shots: sum(shotFiles), runs: sum(files(runsDir2)), temp: sum(files(project2.generatedDir)), qc: sum(files(path15.join(project2.mflowDir, "qc"))) },
+    parts: { shots: sum(shotFiles), runs: sum(files(runsDir2)), temp: sum(files(project2.generatedDir)), qc: sum(files(path16.join(project2.mflowDir, "qc"))) },
     items: { twins: item(twins), versions: item(old), logs: item(logs), temp: item(temp), qc: item(done), unused: item(unused) }
   };
 }
@@ -32888,16 +32903,16 @@ init_kit();
 // cli/lib/agent.mjs
 init_registry();
 import fs15 from "node:fs";
-import path16 from "node:path";
+import path17 from "node:path";
 var KEEP = 200;
 var CLIENT_TTL = 10 * 6e4;
-function createHub({ dir = path16.join(configDir(), "agent"), onEvent = () => {
+function createHub({ dir = path17.join(configDir(), "agent"), onEvent = () => {
 } } = {}) {
   const threads = /* @__PURE__ */ new Map();
   const waiters = /* @__PURE__ */ new Set();
   const clients = /* @__PURE__ */ new Map();
   const allowed = /* @__PURE__ */ new Map();
-  const fileOf = (project2) => path16.join(dir, `${project2}.json`);
+  const fileOf = (project2) => path17.join(dir, `${project2}.json`);
   function thread(project2) {
     let t = threads.get(project2);
     if (!t) {
@@ -33027,10 +33042,10 @@ function send(res, status, body, type = "application/json; charset=utf-8") {
 }
 function sendFile(res, file2) {
   if (!file2 || !fs18.existsSync(file2) || !fs18.statSync(file2).isFile()) return send(res, 404, { error: "not found" });
-  send(res, 200, fs18.readFileSync(file2), TYPES[path19.extname(file2)] ?? "application/octet-stream");
+  send(res, 200, fs18.readFileSync(file2), TYPES[path20.extname(file2)] ?? "application/octet-stream");
 }
 function sendMedia(req, res, file2) {
-  const type = QC_TYPES[path19.extname(file2 ?? "").toLowerCase()];
+  const type = QC_TYPES[path20.extname(file2 ?? "").toLowerCase()];
   if (!type || !fs18.existsSync(file2)) return send(res, 404, { error: "not found" });
   const { size } = fs18.statSync(file2);
   const headers = { "content-type": type, "accept-ranges": "bytes", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" };
@@ -33054,8 +33069,8 @@ function sendMedia(req, res, file2) {
   s.pipe(res);
 }
 function safeJoin(base, rel) {
-  const abs = path19.resolve(base, rel);
-  return abs.startsWith(base + path19.sep) ? abs : null;
+  const abs = path20.resolve(base, rel);
+  return abs.startsWith(base + path20.sep) ? abs : null;
 }
 async function readBody(req) {
   let data = "";
@@ -33143,7 +33158,7 @@ function serve(root, { port = 4600, host = "127.0.0.1", jobs = false, watch = fa
   }
   let mcp = null;
   const mcpHandler = () => mcp ??= Promise.resolve().then(() => (init_mcp(), mcp_exports)).then((m) => m.createMcp({ hub, queueFor, requestCapture }));
-  const index = path19.join(VIEWER_DIR, "index.html");
+  const index = path20.join(VIEWER_DIR, "index.html");
   const server = http2.createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     try {
@@ -33232,7 +33247,7 @@ function serve(root, { port = 4600, host = "127.0.0.1", jobs = false, watch = fa
         return send(res, 404, { error: "not found" });
       }
       if (req.method === "GET" && sub.startsWith("/qc/files/")) {
-        return sendMedia(req, res, safeJoin(path19.join(root2, ".mflow", "qc", "files"), decodeURIComponent(sub.slice("/qc/files/".length))));
+        return sendMedia(req, res, safeJoin(path20.join(root2, ".mflow", "qc", "files"), decodeURIComponent(sub.slice("/qc/files/".length))));
       }
       if (sub === "/api/qc" && req.method === "POST") {
         const q = url.searchParams;
@@ -33279,10 +33294,10 @@ function serve(root, { port = 4600, host = "127.0.0.1", jobs = false, watch = fa
         if (req.method === "DELETE" && j) return send(res, 200, queue.cancel(j[1]));
       }
       if (req.method === "GET" && sub.startsWith("/shots/")) {
-        return sendFile(res, safeJoin(path19.join(root2, ".mflow", "shots"), decodeURIComponent(sub.slice("/shots/".length))));
+        return sendFile(res, safeJoin(path20.join(root2, ".mflow", "shots"), decodeURIComponent(sub.slice("/shots/".length))));
       }
       if (req.method === "GET" && sub.startsWith("/runs/")) {
-        return sendFile(res, safeJoin(path19.join(root2, ".mflow", "runs"), decodeURIComponent(sub.slice("/runs/".length))));
+        return sendFile(res, safeJoin(path20.join(root2, ".mflow", "runs"), decodeURIComponent(sub.slice("/runs/".length))));
       }
       const run = /^\/api\/runs\/(R-[\w-]+)$/.exec(sub);
       if (req.method === "GET" && run) return send(res, 200, readRun(loadProject(root2), run[1]));
@@ -33336,6 +33351,7 @@ function serve(root, { port = 4600, host = "127.0.0.1", jobs = false, watch = fa
 
 // cli/mflow.mjs
 init_versions();
+init_rel();
 init_task();
 var HELP = `mflow: b\u1EA3n \u0111\u1ED3 m\xE0n h\xECnh cho app Android, iOS v\xE0 web, d\xF9ng Maestro
 
@@ -33493,7 +33509,7 @@ ${Object.entries(GUIDE_TOPICS).map(([k, t]) => `  mflow guide ${k.padEnd(13)} ${
       const p = project2();
       const files2 = splitScreens(p, { byGroup: o["by-group"] });
       if (!files2.length) return console.log("screens.yaml kh\xF4ng c\xF2n kh\u1ED1i screens:, kh\xF4ng c\xF3 g\xEC \u0111\u1EC3 t\xE1ch.");
-      console.log(`\u2713 T\xE1ch ${files2.length} m\xE0n ra ${path20.relative(p.root, p.screensDir)}/ (screens.yaml gi\u1EEF app v\xE0 subflows).`);
+      console.log(`\u2713 T\xE1ch ${files2.length} m\xE0n ra ${relPath(p.root, p.screensDir)}/ (screens.yaml gi\u1EEF app v\xE0 subflows).`);
       return;
     }
     case "capture": {
@@ -33573,18 +33589,18 @@ L\u01B0\u1EE3t ${run.id}: ${c.total - c.failed}/${c.total} m\xE0n ch\u1EE5p \u01
       const e = readShots(p)[id];
       if (!e) return out([], () => `M\xE0n "${id}" ch\u01B0a c\xF3 \u1EA3nh. Ch\u1EA1y: mflow capture ${id}`);
       return out(e.versions, () => e.versions.map((x) => `v${x.v}${x.v === e.v ? " (hi\u1EC7n t\u1EA1i)" : ""}  ${new Date(x.capturedAt).toLocaleString("vi-VN")}  ${x.run ?? "-"}${x.commit ? `  @${x.commit}` : ""}${x.diff ? `  ${(x.diff.ratio * 100).toFixed(2)}% kh\xE1c b\u1EA3n tr\u01B0\u1EDBc` : ""}
-     ${path20.join(".mflow/shots", x.file)}`).join("\n"));
+     ${path21.join(".mflow/shots", x.file)}`).join("\n"));
     }
     case "diff": {
       const p = project2();
       const d = diffVersions(p, need(args[0], "C\u1EA7n t\xEAn m\xE0n h\xECnh: mflow diff <m\xE0n> [vA] [vB]"), args[1], args[2]);
-      const rel = (f) => path20.relative(process.cwd(), f);
-      return out({ ...d, from: { ...d.from, path: rel(path20.join(p.shotsDir, d.from.file)) }, to: { ...d.to, path: rel(path20.join(p.shotsDir, d.to.file)) }, image: rel(d.image) }, () => [
+      const rel = (f) => path21.relative(process.cwd(), f);
+      return out({ ...d, from: { ...d.from, path: rel(path21.join(p.shotsDir, d.from.file)) }, to: { ...d.to, path: rel(path21.join(p.shotsDir, d.to.file)) }, image: rel(d.image) }, () => [
         `${d.screen}: v${d.from.v} \u2192 v${d.to.v} \xB7 ${(d.ratio * 100).toFixed(2)}% pixel kh\xE1c${d.sizeChanged ? " \xB7 k\xEDch th\u01B0\u1EDBc \u1EA3nh kh\xE1c nhau" : ""}`,
         d.box ? `V\xF9ng kh\xE1c: x=${d.box.x}, y=${d.box.y}, w=${d.box.w}, h=${d.box.h} (t\u1EC9 l\u1EC7 0..1)` : "Kh\xF4ng c\xF3 v\xF9ng kh\xE1c.",
         `\u1EA2nh diff (\u0111\u1ECF = kh\xE1c): ${rel(d.image)}`,
-        `Tr\u01B0\u1EDBc: ${rel(path20.join(p.shotsDir, d.from.file))}`,
-        `Sau:   ${rel(path20.join(p.shotsDir, d.to.file))}`
+        `Tr\u01B0\u1EDBc: ${rel(path21.join(p.shotsDir, d.from.file))}`,
+        `Sau:   ${rel(path21.join(p.shotsDir, d.to.file))}`
       ].join("\n"));
     }
     case "note": {
@@ -33694,7 +33710,7 @@ function printIssues(issues) {
 ${e} l\u1ED7i, ${issues.length - e} c\u1EA3nh b\xE1o.`);
 }
 function init(o) {
-  const r = initProject(path20.resolve(o.dir ?? process.cwd()), { platform: o.platform, appId: o["app-id"], url: o.url, name: o.name });
+  const r = initProject(path21.resolve(o.dir ?? process.cwd()), { platform: o.platform, appId: o["app-id"], url: o.url, name: o.name });
   for (const f of r.files) console.log(f.created ? `+ ${f.path}` : `- gi\u1EEF nguy\xEAn ${f.path}`);
   console.log(`
 Ti\u1EBFp theo:

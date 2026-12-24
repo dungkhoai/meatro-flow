@@ -18,6 +18,7 @@ import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { relPath } from './rel.mjs';
 
 export const MOCK_PREFIX = '/_mflow/';
 export const mocksDir = (project) => path.join(project.mflowDir, 'mocks');
@@ -53,9 +54,9 @@ export function loadSet(project, name) {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort()) {
     const file = path.join(dir, f);
     let fx;
-    try { fx = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`Mock lỗi JSON: ${path.relative(project.root, file)}: ${e.message}`); }
+    try { fx = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error(`Mock lỗi JSON: ${relPath(project.root, file)}: ${e.message}`); }
     if (!fx.path) continue;
-    out.push({ ...fx, method: String(fx.method ?? 'GET').toUpperCase(), set: name, file: path.relative(project.root, file), re: pathRe(fx.path) });
+    out.push({ ...fx, method: String(fx.method ?? 'GET').toUpperCase(), set: name, file: relPath(project.root, file), re: pathRe(fx.path) });
   }
   return out;
 }
@@ -150,8 +151,8 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
         const file = path.join(setDir(project, set), fixtureFile(method, apiPath, query));
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, JSON.stringify(fx, null, 2) + '\n');
-        recorded.push({ set, method, path: apiPath, file: path.relative(project.root, file) });
-        log(`● ghi ${method} ${apiPath}${url.search} → ${path.relative(project.root, file)}`);
+        recorded.push({ set, method, path: apiPath, file: relPath(project.root, file) });
+        log(`● ghi ${method} ${apiPath}${url.search} → ${relPath(project.root, file)}`);
         res.writeHead(r.status, { ...cors, 'content-type': r.headers['content-type'] ?? 'application/octet-stream' });
         return res.end(r.buf);
       }
@@ -170,7 +171,7 @@ export function startMockServer(project, { port = 4010, target = null, passthrou
         res.writeHead(r.status, { ...cors, 'content-type': r.headers['content-type'] ?? 'application/octet-stream' });
         return res.end(r.buf);
       }
-      const miss = { key, tag, method, path: apiPath, query, suggest: path.join('.mflow', 'mocks', sets.at(-1) ?? project.app.mock?.base ?? 'base', fixtureFile(method, apiPath, query)) };
+      const miss = { key, tag, method, path: apiPath, query, suggest: path.posix.join('.mflow', 'mocks', sets.at(-1) ?? project.app.mock?.base ?? 'base', fixtureFile(method, apiPath, query)) };
       if (!misses.some((m) => m.key === key && m.method === method && m.path === apiPath)) {
         misses.push(miss);
         log(`⚠ Thiếu mock ${method} ${apiPath} (bộ ${sets.join('+') || 'không có'}) → thêm ${miss.suggest}`);

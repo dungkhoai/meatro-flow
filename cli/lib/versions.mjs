@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { PNG } from 'pngjs';
 import { readSnapshots } from './project.mjs';
+import { relPath } from './rel.mjs';
 
 export const sha1 = (file) => crypto.createHash('sha1').update(fs.readFileSync(file)).digest('hex');
 const pad = (n) => String(n).padStart(3, '0');
@@ -346,6 +347,6 @@ export function readFailure(project, dir, pathInfo, { match = null } = {}) {
     if (!stuckAt && raw.includes(tagOf(project, pathInfo.start.screen))) stuckAt = { from: null, action: null, to: pathInfo.start.screen, kind: 'start' };
   }
   const log = files.find((x) => /maestro\.log$/.test(x));
-  const rel = (f) => (f ? path.relative(runsDir(project), f).split(path.sep).join('/') : null);
+  const rel = (f) => (f ? relPath(runsDir(project), f) : null);
   return { step, error, stuckAt, shot: rel(shot), log: rel(log) };
 }

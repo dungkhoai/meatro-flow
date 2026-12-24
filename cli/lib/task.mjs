@@ -8,6 +8,7 @@ import { saveNotes, screenTag } from './project.mjs';
 import { readShots, versionPath } from './versions.mjs';
 import { findPath, pathToText } from './path.mjs';
 import { findImage, imageFile } from './qc.mjs';
+import { relPath } from './rel.mjs';
 
 const OPEN = ['open', 'in_progress'];
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -171,7 +172,7 @@ const TYPE_VI = { bug: 'Lỗi', design: 'Thiết kế', copy: 'Nội dung chữ'
 /** Bản tóm tắt dạng Markdown cho agent đọc. mcp: ghi tên tool thay cho lệnh CLI. */
 export function taskToMarkdown(ctx, root, { mcp = false } = {}) {
   const { task: t, screen: s, element: e, images } = ctx;
-  const rel = (f) => path.relative(root, f).split(path.sep).join('/');
+  const rel = (f) => relPath(root, f);
   const q = ctx.qc;
   const cmd = !s ? { resolve: mcp ? `resolve_task { id: "${t.id}", resolution: "<đã sửa gì>" }` : ctx.commands.resolve } : mcp ? {
     capture: `capture { screens: ["${s.id}"], build: true }`,

@@ -7,6 +7,7 @@ import { mockKey, mockSets } from './mock.mjs';
 import { listRuns, readShots } from './versions.mjs';
 import { staleScreens } from './graph.mjs';
 import { validate } from './validate.mjs';
+import { relPath } from './rel.mjs';
 
 /**
  * Chuyển khối `screens:` trong screens.yaml thành mỗi màn một file (giữ comment).
@@ -29,7 +30,7 @@ export function splitScreens(project, { byGroup = false } = {}) {
     return { id, pair, comment, file: path.join(dir, `${id}.yaml`) };
   });
   const exists = plan.filter((x) => fs.existsSync(x.file));
-  if (exists.length) throw new Error(`Đã có file: ${exists.map((x) => path.relative(project.root, x.file)).join(', ')}. Xóa hoặc gộp tay trước.`);
+  if (exists.length) throw new Error(`Đã có file: ${exists.map((x) => relPath(project.root, x.file)).join(', ')}. Xóa hoặc gộp tay trước.`);
   for (const { id, pair, comment: before, file } of plan) {
     const d = new YAML.Document(pair.value ?? {});
     d.commentBefore = ` Màn "${id}" (id = tên file). Code gắn screen_${id} vào view gốc. Cú pháp: references/screens-yaml.md${before ? `\n${before}` : ''}`;
@@ -40,7 +41,7 @@ export function splitScreens(project, { byGroup = false } = {}) {
   const out = doc.toString({ lineWidth: 0, flowCollectionPadding: false }).trimEnd() +
     '\n\n# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó).\n';
   fs.writeFileSync(project.screensFile, out);
-  return plan.map((x) => path.relative(project.root, x.file));
+  return plan.map((x) => relPath(project.root, x.file));
 }
 
 /** Mọi thông tin về một màn để sửa nó mà không cần đọc cả bản đồ. */

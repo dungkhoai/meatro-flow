@@ -17,6 +17,7 @@ import { buildGraph, changedScreens, staleScreens } from './lib/graph.mjs';
 import { serve } from './lib/serve.mjs';
 import { ITEM_LABEL, clean, fmtBytes, plan, summarize } from './lib/storage.mjs';
 import { diffVersions, listRuns, readRun, readShots } from './lib/versions.mjs';
+import { relPath } from './lib/rel.mjs';
 import { nextTask, resolveTask, taskContext, taskToMarkdown } from './lib/task.mjs';
 
 
@@ -181,7 +182,7 @@ async function main(argv) {
       const p = project();
       const files = splitScreens(p, { byGroup: o['by-group'] });
       if (!files.length) return console.log('screens.yaml không còn khối screens:, không có gì để tách.');
-      console.log(`✓ Tách ${files.length} màn ra ${path.relative(p.root, p.screensDir)}/ (screens.yaml giữ app và subflows).`);
+      console.log(`✓ Tách ${files.length} màn ra ${relPath(p.root, p.screensDir)}/ (screens.yaml giữ app và subflows).`);
       return;
     }
 

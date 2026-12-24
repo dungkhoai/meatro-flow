@@ -285,7 +285,7 @@ test('bỏ qua bước lặp: keep giữ phiên đăng nhập, seed qua launch a
   };
   try {
     const run = await capture(p2, ['order_history', 'settings', 'home'], { runner, trigger: 'test' });
-    assert.equal(fs.readFileSync(path.join(tmp, 'seed.log'), 'utf8'), 'seeded\n');
+    assert.equal(fs.readFileSync(path.join(tmp, 'seed.log'), 'utf8').trim(), 'seeded'); // một dòng = chạy đúng một lần
     assert.match(run.results.find((r) => r.screen === 'settings').error, /subflows\.broken lỗi/);
     assert.ok(['new'].includes(run.results.find((r) => r.screen === 'order_history').status));
     assert.ok(seen.every((f, i) => f.startsWith(String(i + 1).padStart(2, '0') + '-'))); // file đánh số theo thứ tự chạy
@@ -656,7 +656,11 @@ test('plugin đã đóng gói chạy được và khớp mã nguồn skill', asy
   const fs = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
   const plugin = path.resolve(root, '../../plugins/meatro-flow');
-  const out = execFileSync(path.join(plugin, 'bin/mflow'), ['validate', '--dir', root], { encoding: 'utf8' });
+  const args = ['validate', '--dir', root];
+  // bin/mflow là script sh, Windows không chạy trực tiếp được.
+  const out = process.platform === 'win32'
+    ? execFileSync(process.execPath, [path.join(plugin, 'dist/mflow.mjs'), ...args], { encoding: 'utf8' })
+    : execFileSync(path.join(plugin, 'bin/mflow'), args, { encoding: 'utf8' });
   assert.match(out, /0 lỗi/);
   const manifest = JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin/plugin.json'), 'utf8'));
   const pkg = JSON.parse(fs.readFileSync(path.resolve(root, '../../package.json'), 'utf8'));

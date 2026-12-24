@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SDK_DIR, TEMPLATES_DIR } from './kit.mjs';
 import { addProject } from './registry.mjs';
+import { relPath } from './rel.mjs';
 
 export function initProject(root, { platform = 'android', appId = 'com.example.app', url = null, name = null } = {}) {
   if (!['android', 'ios', 'web'].includes(platform)) throw new Error('platform phải là android, ios hoặc web.');
@@ -31,7 +32,7 @@ export function initProject(root, { platform = 'android', appId = 'com.example.a
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, fill(fs.readFileSync(path.join(TEMPLATES_DIR, src), 'utf8')));
     }
-    files.push({ path: path.relative(root, target), created });
+    files.push({ path: relPath(root, target), created });
   }
   let project = null;
   try { project = addProject(root); } catch { /* không ghi được cấu hình thì thôi */ }

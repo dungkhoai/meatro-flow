@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import crypto from 'node:crypto';
+import { relPath } from './rel.mjs';
 
 export const ID_RE = /^[a-z][a-z0-9_]*$/;
 export const NOTE_STATUSES = ['open', 'in_progress', 'review', 'done'];
@@ -49,7 +50,7 @@ export const screensDirOf = (mflowDir) => path.join(mflowDir, 'screens');
 
 function readScreenDefs(root, mflowDir, raw) {
   const defs = {}, issues = [];
-  const rel = (f) => path.relative(root, f).split(path.sep).join('/');
+  const rel = (f) => relPath(root, f);
   for (const [id, def] of Object.entries(raw.screens ?? {})) defs[id] = { def: def ?? {}, source: rel(path.join(mflowDir, 'screens.yaml')), folder: null };
   const dir = screensDirOf(mflowDir);
   const walk = (d, folder) => {
