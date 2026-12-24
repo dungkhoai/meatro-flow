@@ -498,7 +498,7 @@ test('mock API: bộ theo trạng thái, bộ sau đè bộ trước, báo API t
     assert.equal((await get('base+orders_empty', '/products'))[1].length, 6); // còn lại lấy từ bộ nền
     const [st] = await get('base', '/profile');
     assert.equal(st, 404);
-    assert.equal(server.misses[0].suggest, path.join('.mflow', 'mocks', 'base', 'GET profile.json'));
+    assert.equal(server.misses[0].suggest, path.posix.join('.mflow', 'mocks', 'base', 'GET profile.json'));
     // Ghi: chuyển tiếp tới API thật, lưu thành file sửa tay được, lần sau phát lại.
     assert.deepEqual(await get('rec~profile_vip', '/profile'), [200, { path: '/api/profile', n: 42 }]);
     const saved = JSON.parse(fs.readFileSync(path.join(tmp, '.mflow/mocks/profile_vip/GET profile.json'), 'utf8'));
