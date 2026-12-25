@@ -10,9 +10,9 @@ use gpui_kit::component::searchable_list::SearchableVec;
 use gpui_kit::component::{Disableable, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use mflow_core::qc::{NewImage, add_image, delete_images, image_file, media_of, update_images, upload_path};
-use mflow_core::util::{Json, command, plain};
-use mflow_core::{anyhow, bail};
+use mflow_core::ops::{self, Op};
+use mflow_core::qc::media_of;
+use mflow_core::util::{Json, plain};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -82,11 +82,11 @@ impl AppView {
         let n = files.len();
         self.say(format!("Đang thêm {n} file…"), true, cx);
         // File nào hỏng thì báo, các file khác vẫn thêm.
-        self.change(cx, move |p| {
+        self.change(cx, move |e| {
             let (mut ok, mut bad) = (vec![], vec![]);
             for f in &files {
                 let name = f.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                let r = (|| { mflow_core::qc::check_name(&name)?; let part = upload_path(p)?; std::fs::copy(f, &part)?; add_image(p, &part, NewImage { name: name.clone(), meta: json!({ "version": version, "author": author }), from: None }) })();
+                let r = ops::run(e, Op::AddFile { file: f.clone(), name: name.clone(), meta: json!({ "version": version, "author": author }), from: None });
                 // Ảnh dán được ghi tạm ra đĩa: thêm xong thì bỏ.
                 if name.starts_with("anh-dan-") && f.parent() == Some(std::env::temp_dir().as_path()) { let _ = std::fs::remove_file(f); }
                 match r { Ok(e) => ok.push(e.str("id").unwrap_or("").to_string()), Err(e) => bad.push(format!("{name}: {e}")) }
@@ -153,7 +153,7 @@ impl AppView {
         let (Some((key, i)), Some(d)) = (self.qc.rename.take(), self.data.clone()) else { return };
         let to = i.read(cx).value().trim().to_string();
         let ids: Vec<String> = d.qc.iter().filter(|e| e.str("version").unwrap_or("") == key).filter_map(|e| e.str("id").map(str::to_string)).collect();
-        self.change(cx, move |p| update_images(p, &ids, &json!({ "version": to })), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
+        self.change(cx, move |e| ops::run(e, Op::UpdateImages(ids, json!({ "version": to }))), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
     }
     fn qc_cards(&mut self, l: &[usize], cx: &mut Context<Self>) -> AnyElement {
         let Some(d) = self.data.clone() else { return div().into_any_element() };
@@ -199,12 +199,7 @@ impl AppView {
         if patch.as_object().is_some_and(|p| !p.is_empty()) { let id = f.id.clone(); self.patch_image(id, patch, cx); }
     }
     fn patch_image(&mut self, id: String, patch: Value, cx: &mut Context<Self>) {
-        self.change(cx, move |p| {
-            update_images(p, std::slice::from_ref(&id), &patch)?;
-            // Task trên ảnh đi theo màn mới gắn, để agent tìm đúng file code.
-            if let Some(s) = patch.get("screen") { let l: Vec<String> = p.notes.iter().filter(|n| n.str("image") == Some(&id)).filter_map(|n| n.str("id").map(str::to_string)).collect(); for n in l { mflow_core::project::update_note(p, &n, &json!({ "screen": s }))?; } }
-            Ok(())
-        }, |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
+        self.change(cx, move |e| ops::run(e, Op::UpdateImages(vec![id], patch)), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
     }
     fn qc_fields(&mut self, d: &Arc<Data>, e: &Value, window: &mut Window, cx: &mut Context<Self>) {
         let id = e.str("id").unwrap_or("").to_string();
@@ -241,9 +236,9 @@ impl AppView {
             .child(line(e.str("name").unwrap_or(id).to_string(), STRONG).flex_1().min_w_0()).child(icon_btn("q-close", "x", "Đóng (Esc)").on_click(cx.listener(|v, _, w, cx| v.open_image(None, w, cx))));
         let mut b = col().pt(px(10.));
         if video {
-            let (file, grab) = (d.file(&qc_url(&e)), id.to_string());
+            let (url, grab) = (qc_url(&e), id.to_string());
             let second = self.qc.fields.as_ref().unwrap().second.clone();
-            b = b.child(col().gap(px(8.)).p(px(12.)).rounded(px(6.)).bg(CHROME).child(row().gap(px(8.)).child(icon("circle-play").size(px(22.)).text_color(MUTED)).child(btn("v-open", "Mở bằng trình phát video").on_click(cx.listener(move |_, _, _, cx| cx.open_with_system(&file)))))
+            b = b.child(col().gap(px(8.)).p(px(12.)).rounded(px(6.)).bg(CHROME).child(row().gap(px(8.)).child(icon("circle-play").size(px(22.)).text_color(MUTED)).child(btn("v-open", "Mở bằng trình phát video").on_click(cx.listener(move |v, _, _, cx| v.open_file(url.clone(), cx)))))
                 .child(small("Tìm giây bị lỗi trong trình phát, điền vào đây để lấy khung hình ra rồi khoanh.", MUTED)).child(row().gap(px(6.)).child(small("Giây thứ", MUTED)).child(Input::new(&second).small().w(px(80.))).child(main_btn("v-grab", "Lấy khung hình").on_click(cx.listener(move |v, _, _, cx| v.grab_frame(grab.clone(), cx))))));
         } else {
             let notes: Vec<&Value> = d.notes.iter().filter(|n| n.str("image") == Some(id)).collect();
@@ -260,20 +255,21 @@ impl AppView {
         let del = id.to_string();
         b = b.child(row().pt(px(16.)).child(small(format!("{} thêm {}", e.str("author").unwrap_or(""), when_text(e.str("added"))), MUTED).flex_1()).child(danger_btn("q-del", if video { "Xóa video" } else { "Xóa ảnh" }).on_click(cx.listener(move |v, _, _, cx| {
             let id = del.clone();
-            v.confirm(format!("Xóa {id}? Không hoàn tác được."), "Xóa", cx, move |v, cx| v.change(cx, move |p| delete_images(p, &[id]), |v, r, cx| match r { Ok(_) => { v.qc.reset(); } Err(e) => v.say(e.to_string(), false, cx) }));
+            v.confirm(format!("Xóa {id}? Không hoàn tác được."), "Xóa", cx, move |v, cx| v.change(cx, move |e| ops::run(e, Op::DeleteImages(vec![id])), |v, r, cx| match r { Ok(_) => { v.qc.reset(); } Err(e) => v.say(e.to_string(), false, cx) }));
         }))));
         Some(col().size_full().child(head).child(div().id("panel").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.panel_scroll).px(px(14.)).pb(px(24.)).child(b)).into_any_element())
+    }
+    /// Mở file bằng chương trình của hệ điều hành; của máy host thì tải về trước.
+    fn open_file(&mut self, url: String, cx: &mut Context<Self>) {
+        let Some(e) = self.current.clone() else { return };
+        if self.client() { self.say("Đang tải video từ máy host…", true, cx); }
+        self.act(cx, move || ops::fetch(&e, &url), |v, r, cx| match r { Ok(f) => cx.open_with_system(&f), Err(e) => v.say(e.to_string(), false, cx) });
     }
     /// Lấy một khung hình của video thành ảnh EVD để khoanh lỗi (cần ffmpeg).
     fn grab_frame(&mut self, id: String, cx: &mut Context<Self>) {
         let t = self.qc.fields.as_ref().map(|f| f.second.read(cx).value().trim().replace(',', ".")).unwrap_or_default();
         let Ok(t) = t.parse::<f64>() else { self.say("Giây phải là số, ví dụ 12.5", false, cx); return };
-        self.change(cx, move |p| {
-            let e = mflow_core::qc::find_image(p, &id).ok_or_else(|| anyhow!("Không có video {id}."))?;
-            let part = upload_path(p)?;
-            let r = command("ffmpeg").args(["-v", "error", "-y", "-ss", &t.max(0.).to_string(), "-i"]).arg(image_file(p, &e)).args(["-frames:v", "1", "-f", "image2pipe", "-c:v", "png"]).arg(&part).stdin(std::process::Stdio::null()).output();
-            match r { Err(_) => bail!("Cần cài ffmpeg để lấy khung hình. Hoặc chụp màn hình trình phát rồi dán vào đây bằng Ctrl+V."), Ok(o) if !o.status.success() || !part.exists() => { let _ = std::fs::remove_file(&part); bail!("Không lấy được khung hình ở giây {t}: {}", String::from_utf8_lossy(&o.stderr).trim()) } _ => {} }
-            add_image(p, &part, NewImage { name: format!("khung-hinh-{t:.1}s.png"), meta: json!({}), from: Some((id, t)) })
-        }, |v, r, cx| match r { Ok(e) => { let id = e.str("id").unwrap_or("").to_string(); v.say(format!("Đã lấy khung hình {id}"), true, cx); (v.qc.open, v.qc.fields) = (Some(id), None); } Err(e) => v.say(e.to_string(), false, cx) });
+        let Some(url) = self.data.as_ref().and_then(|d| d.image(&id)).map(qc_url) else { return };
+        self.change(cx, move |e| ops::grab_frame(e, &id, &url, t), |v, r, cx| match r { Ok(e) => { let id = e.str("id").unwrap_or("").to_string(); v.say(format!("Đã lấy khung hình {id}"), true, cx); (v.qc.open, v.qc.fields) = (Some(id), None); } Err(e) => v.say(e.to_string(), false, cx) });
     }
 }

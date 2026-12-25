@@ -8,6 +8,7 @@ use crate::{Result, bail, qc};
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 /// Màn cần chụp lại và lý do: chưa có ảnh, lượt trước lỗi, sửa code hoặc khai báo sau lần chụp, dev báo đã sửa task.
 /// Màn không có đường vào thì không tính (không chụp được).
@@ -98,4 +99,18 @@ pub fn changed_screens(p: &Project, base: Option<&str>) -> Result<Vec<String>> {
     let (Some(a), Some(b)) = (a, b) else { bail!("Không đọc được git diff. --changed chỉ dùng được trong git repo.") };
     let changed: HashSet<&str> = a.lines().chain(b.lines()).map(str::trim).filter(|l| !l.is_empty()).collect();
     Ok(p.screens.values().filter(|s| s.files.iter().any(|f| changed.contains(f.trim_start_matches("./"))) || (!s.source.ends_with("screens.yaml") && changed.contains(s.source.as_str()))).map(|s| s.id.clone()).collect())
+}
+
+/// Dấu vết của dữ liệu trên đĩa: đổi nghĩa là có người (CLI, agent, git) vừa sửa, cần đọc lại.
+pub fn stamp(dir: &Path) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    let mut add = |f: &Path| (f.to_string_lossy(), mtime_ms(f).map(f64::to_bits), std::fs::metadata(f).map(|m| m.len()).ok()).hash(&mut h);
+    for f in ["screens.yaml", "notes.yaml", "shots/index.json", "qc/images.yaml"] { add(&dir.join(f)); }
+    for d in ["screens", "runs"] {
+        let mut l: Vec<PathBuf> = std::fs::read_dir(dir.join(d)).into_iter().flatten().flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "yaml" || x == "json")).collect();
+        l.sort();
+        for f in &l { add(f); }
+    }
+    h.finish()
 }

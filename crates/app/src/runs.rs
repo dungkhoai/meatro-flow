@@ -6,9 +6,9 @@ use crate::ui::*;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use mflow_core::jobs::{Job, Mode};
-use mflow_core::project::{NewNote, add_note, load_project};
+use mflow_core::ops::{self, Op};
+use mflow_core::project::NewNote;
 use mflow_core::util::{Json, parse_time, truthy};
-use mflow_core::versions::read_run;
 use serde_json::Value;
 use std::sync::Arc;
 
@@ -21,8 +21,8 @@ impl AppView {
     pub fn load_run(&mut self, cx: &mut Context<Self>) {
         let (Some(e), Some(d)) = (&self.current, &self.data) else { return };
         let Some(id) = self.run_id.clone().or_else(|| d.runs.first().and_then(|r| r.str("id")).map(str::to_string)) else { self.run = None; return };
-        let (root, want) = (e.root.clone(), id.clone());
-        self.act(cx, move || read_run(&load_project(&root)?, &id), move |v, r, cx| match r {
+        let (e, want) = (e.clone(), id.clone());
+        self.act(cx, move || ops::read_run(&e, &id), move |v, r, cx| match r {
             Ok(r) => if v.run_id.as_ref().is_none_or(|i| *i == want) { v.run = Some(Arc::new(r)); },
             Err(e) => { v.run_id = None; v.say(e.to_string(), false, cx); }
         });
@@ -51,7 +51,7 @@ impl AppView {
         // Job đang chạy, và job lỗi gần nhất vì có thể không tạo ra lượt chụp nào.
         let jobs: Vec<Job> = self.jobs.iter().enumerate().filter(|(i, j)| j.active() || (*i == 0 && j.status == "failed")).map(|x| x.1.clone()).collect();
         for j in &jobs { b = b.child(self.job_card(j, d, cx)); }
-        if d.runs.is_empty() { return b.child(text("Chưa có lượt chụp nào.", STRONG)).child(text("Mỗi lượt so ảnh mới với bản trước, cho biết màn nào đổi và màn nào không vào được.", MUTED).py(px(6.))).child(main_btn("r-first", "Chụp lại…").on_click(cx.listener(|v, _, w, cx| v.ask_capture(None, false, w, cx)))).into_any_element(); }
+        if d.runs.is_empty() { return b.child(text("Chưa có lượt chụp nào.", STRONG)).child(text("Mỗi lượt so ảnh mới với bản trước, cho biết màn nào đổi và màn nào không vào được.", MUTED).py(px(6.))).child(no_capture(main_btn("r-first", "Chụp lại…"), self.client()).on_click(cx.listener(|v, _, w, cx| v.ask_capture(None, false, w, cx)))).into_any_element(); }
         let Some(r) = self.run.clone() else { return b.child(text("Đang đọc…", MUTED)).into_any_element() };
         let secs = r.str("startedAt").and_then(parse_time).zip(r.str("finishedAt").and_then(parse_time)).map(|(a, b)| (b - a).num_seconds().max(1));
         let git = r.get("git").filter(|g| g.is_object()).map(|g| format!(" · {}@{}{}", g.str("branch").unwrap_or(""), g.str("commit").unwrap_or(""), if truthy(g.get("dirty")) { " · có sửa chưa commit" } else { "" })).unwrap_or_default();
@@ -123,7 +123,7 @@ impl AppView {
             screen: Some(place), kind: Some("bug".into()), element: at(x, if ready { "/failure/stuckAt/ready" } else { "/failure/stuckAt/action" }).map(str::to_string), author: self.store.str("author").map(str::to_string),
             text: format!("Không chạy tới được màn {} ({id}) ở lượt {}: {}{}", d.name(id), run_name(run), x.str("error").unwrap_or(""), at(x, "/failure/step").map(|s| format!("\nBước lỗi: {s}")).unwrap_or_default()), ..Default::default()
         };
-        self.change(cx, move |p| add_note(p, n), move |v, r, cx| match r { Ok(n) => { v.made.insert(key, n.str("id").unwrap_or("").into()); } Err(e) => v.say(e.to_string(), false, cx) });
+        self.change(cx, move |e| ops::run(e, Op::AddNote(n)), move |v, r, cx| match r { Ok(n) => { v.made.insert(key, n.str("id").unwrap_or("").into()); } Err(e) => v.say(e.to_string(), false, cx) });
     }
     pub fn run_side(&self, d: &Arc<Data>, cx: &mut Context<Self>) -> AnyElement {
         let cur = self.run_id.as_deref().or(d.runs.first().and_then(|r| r.str("id"))).map(str::to_string);

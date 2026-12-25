@@ -165,6 +165,16 @@ pub fn update_images(p: &Project, ids: &[String], patch: &Value) -> Result<Vec<V
     Ok(images.into_iter().filter(mine).collect())
 }
 
+/// Như `update_images`; đổi màn của ảnh thì task khoanh trên ảnh đi theo, để agent tìm đúng file code.
+pub fn set_images(p: &mut Project, ids: &[String], patch: &Value) -> Result<Vec<Value>> {
+    let out = update_images(p, ids, patch)?;
+    if let Some(s) = patch.get("screen") {
+        let l: Vec<String> = p.notes.iter().filter(|n| n.str("image").is_some_and(|i| ids.iter().any(|x| x == i))).filter_map(|n| n.str("id").map(str::to_string)).collect();
+        for n in l { crate::project::update_note(p, &n, &json!({ "screen": s }))?; }
+    }
+    Ok(out)
+}
+
 /// Xóa ảnh. Ảnh còn task chưa xong thì giữ, vì dev và agent cần nó để sửa.
 pub fn delete_images(p: &Project, ids: &[String]) -> Result<Vec<String>> {
     let has = |v: Option<&str>| v.is_some_and(|v| ids.iter().any(|i| i == v));

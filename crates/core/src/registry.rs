@@ -32,19 +32,28 @@ pub struct Entry {
     pub root: PathBuf,
     /// Thư mục dữ liệu ngoài source. None: dữ liệu cũ, còn nằm trong `.mflow/` của source.
     pub data: Option<PathBuf>,
+    /// Project của máy khác (máy host). None: ở máy này.
+    pub host: Option<std::sync::Arc<crate::remote::Host>>,
     /// Dấu nhận ra repo (xem `Repo::keys`), để các worktree và bản clone khác tìm về đây.
     repo: Vec<String>,
     raw: Value,
 }
 impl Entry {
+    /// Project mà máy host chia sẻ. Ảnh đã xem giữ tạm ở `dir()`.
+    pub fn remote(host: &std::sync::Arc<crate::remote::Host>, v: &Value) -> Option<Self> {
+        let id = v.str("id")?;
+        Some(Self { id: format!("{}~{id}", host.id), name: v.str("name").unwrap_or(id).into(), root: PathBuf::new(), data: Some(host.cache(id)), host: Some(host.clone()), repo: vec![], raw: v.clone() })
+    }
+    /// Máy host và id của project ở máy đó.
+    pub fn far(&self) -> Option<(&crate::remote::Host, &str)> { Some((self.host.as_deref()?, self.id.split_once('~')?.1)) }
     fn from_json(v: &Value) -> Option<Self> {
-        Some(Self { id: v.str("id")?.into(), name: v.str("name").unwrap_or("").into(), root: v.str("root")?.into(), data: v.str("data").map(PathBuf::from), repo: v.arr("repo").iter().map(text_of).collect(), raw: v.clone() })
+        Some(Self { id: v.str("id")?.into(), name: v.str("name").unwrap_or("").into(), root: v.str("root")?.into(), data: v.str("data").map(PathBuf::from), host: None, repo: v.arr("repo").iter().map(text_of).collect(), raw: v.clone() })
     }
     pub fn dir(&self) -> PathBuf { self.data.clone().unwrap_or_else(|| self.root.join(".mflow")) }
     /// Dữ liệu không còn (đổi chỗ, xóa).
-    pub fn missing(&self) -> bool { !has_map(&self.dir()) }
+    pub fn missing(&self) -> bool { self.host.is_none() && !has_map(&self.dir()) }
     /// `.mflow/` cũ còn trong source sau khi đã chuyển dữ liệu ra ngoài.
-    pub fn leftover(&self) -> Option<PathBuf> { self.data.as_ref().map(|_| self.root.join(".mflow")).filter(|d| has_map(d)) }
+    pub fn leftover(&self) -> Option<PathBuf> { if self.host.is_some() { return None; } self.data.as_ref().map(|_| self.root.join(".mflow")).filter(|d| has_map(d)) }
     pub fn to_json(&self) -> Value { self.raw.clone() }
     /// Cùng project, đọc source ở chỗ khác (worktree, bản clone).
     pub fn at(self, root: PathBuf) -> Self { Self { root, ..self } }

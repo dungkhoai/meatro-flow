@@ -11,11 +11,12 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use mflow_core::init::{About, PLATFORMS, init_project};
 use mflow_core::jobs::{Mode, Request};
-use mflow_core::project::{load_project, update_note};
+use mflow_core::ops::{self, Op};
 use mflow_core::registry::Entry;
-use mflow_core::storage::{self, fmt_bytes};
+use mflow_core::share::NO_CAPTURE;
+use mflow_core::storage::fmt_bytes;
 use mflow_core::util::{Json, local_time, plain};
-use mflow_core::{devices, versions};
+use mflow_core::devices;
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -23,7 +24,7 @@ use std::path::PathBuf;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Scope { Picked, Stale, Group, All }
 pub struct Capture { picked: Vec<String>, open: bool, group: Option<String>, scope: Scope, build: bool, label: Entity<InputState>, devices: Option<Vec<(String, String)>>, device: Option<String>, error: Option<String>, busy: bool }
-pub struct Clean { entry: Entry, keep: u32, runs: u32, on: HashSet<&'static str>, remember: bool, plan: Option<(u64, Vec<(&'static str, usize, u64)>)>, /// Số bản và số lượt mà `plan` được tính theo.
+pub struct Clean { entry: Entry, keep: u32, runs: u32, on: HashSet<&'static str>, remember: bool, plan: Option<(u64, Vec<(String, usize, u64)>)>, /// Số bản và số lượt mà `plan` được tính theo.
     planned: (u32, u32), error: Option<String>, busy: bool }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Look { Side, Slide, Diff }
@@ -37,7 +38,7 @@ struct Item { kind: &'static str, label: String, detail: String, find: String, g
 pub struct Palette { input: Entity<InputState>, items: Vec<Item>, at: usize, scroll: UniformListScrollHandle }
 type Action = Box<dyn FnOnce(&mut AppView, &mut Context<AppView>)>;
 
-pub enum Modal { Capture(Capture), Clean(Clean), Cmp(Cmp), Image { items: Vec<(String, String, String)>, at: usize }, Palette(Palette), Confirm { text: String, ok: &'static str, run: Option<Action> }, New(NewProject) }
+pub enum Modal { Capture(Capture), Clean(Clean), Cmp(Cmp), Image { items: Vec<(String, String, String)>, at: usize }, Palette(Palette), Confirm { text: String, ok: &'static str, run: Option<Action> }, New(NewProject), Connect(crate::share::Connect), Share(crate::share::Panel) }
 /// Thư mục mà app không tự nhận ra là loại gì: hỏi người dùng.
 pub struct NewProject { dir: PathBuf, platform: &'static str, app: Entity<InputState>, name: Entity<InputState>, error: Option<String> }
 
@@ -52,16 +53,17 @@ const CLEAN: [(&str, &str, &str, bool); 8] = [
     ("qc", "EVD đã xong", "Mọi lỗi trên ảnh đã đóng. Task vẫn còn nhưng không còn ảnh.", false),
     ("unused", "Ảnh không còn dùng", "Của màn đã xóa khỏi bản đồ, hoặc tệp không có trong danh sách.", false),
 ];
-const COMMANDS: [(&str, &str, &str); 15] = [
+const COMMANDS: [(&str, &str, &str); 17] = [
     ("task-new", "Thêm task…", "Ctrl+N"),
     ("capture", "Chụp lại ảnh…", ""), ("page-screens", "Mở: Màn hình", ""), ("page-tasks", "Mở: Task", ""), ("page-runs", "Mở: Lượt chụp", ""), ("page-qc", "Mở: EVD", ""), ("page-agent", "Mở: Agent", ""), ("page-help", "Mở: Hướng dẫn", ""), ("page-home", "Mở: Tất cả project", ""),
+    ("connect", "Nối tới máy host…", ""), ("share", "Cho máy khác kết nối…", ""),
     ("review", "Kiểm tra lần lượt task đã sửa", ""), ("clean", "Dọn dung lượng…", ""), ("side", "Ẩn/hiện thanh bên", "Ctrl+B"), ("bottom", "Ẩn/hiện panel dưới", "Ctrl+J"), ("theme", "Đổi giao diện sáng/tối", ""), ("reload", "Đọc lại dữ liệu", "F5"),
 ];
 
 impl AppView {
     // ---------- chung ----------
     pub fn modal_error(&mut self, e: String, cx: &mut Context<Self>) {
-        match &mut self.modal { Some(Modal::Capture(c)) => (c.error, c.busy) = (Some(e), false), Some(Modal::Clean(c)) => (c.error, c.busy) = (Some(e), false), Some(Modal::New(c)) => c.error = Some(e), _ => self.say(e, false, cx) }
+        match &mut self.modal { Some(Modal::Capture(c)) => (c.error, c.busy) = (Some(e), false), Some(Modal::Clean(c)) => (c.error, c.busy) = (Some(e), false), Some(Modal::New(c)) => c.error = Some(e), Some(Modal::Connect(c)) => (c.error, c.busy) = (Some(e), false), _ => self.say(e, false, cx) }
     }
     pub fn modal_cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(Modal::Cmp(Cmp { review: Some(r), .. })) = &mut self.modal && r.reason.take().is_some() { cx.notify(); return; }
@@ -85,6 +87,7 @@ impl AppView {
             Modal::Capture(_) => (self.capture_view(cx), 460.), Modal::Clean(_) => (self.clean_view(cx), 540.), Modal::Cmp(_) => (self.cmp_view(vw * 0.92 - 40., vh * 0.94 - 40., cx), vw * 0.92),
             Modal::Image { .. } => (self.image_view(vw * 0.92 - 40., vh * 0.94 - 40., cx), vw * 0.92), Modal::Palette(_) => { top = true; (self.palette_view(cx), 620.) }
             Modal::New(_) => (self.new_view(cx), 460.),
+            Modal::Connect(_) => (self.connect_view(cx), 480.), Modal::Share(_) => (self.share_view(vh * 0.86, cx), 620.),
             Modal::Confirm { text: t, ok, .. } => (col().gap(px(14.)).child(text(t.clone(), STRONG)).child(row().gap(px(8.)).justify_end().child(btn("m-no", "Hủy").on_click(cx.listener(|v, _, w, cx| v.modal_cancel(w, cx)))).child(danger_btn("m-yes", *ok).on_click(cx.listener(|v, _, w, cx| {
                 if let Some(Modal::Confirm { run: Some(f), .. }) = v.modal.take() { f(v, cx); }
                 w.focus(&v.focus, cx);
@@ -96,7 +99,7 @@ impl AppView {
             .on_mouse_down(MouseButton::Left, cx.listener(|v, _, w, cx| v.modal_cancel(w, cx)))
             .child(div().w(px(w.min(vw - 20.))).max_h(px(vh * 0.96)).p(px(pad)).rounded(px(8.)).bg(SURFACE).border_1().border_color(BORDER).shadow_xl().text_color(TEXT).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(body)).into_any_element())
     }
-    fn modal_head(&self, t: impl Into<SharedString>, cx: &mut Context<Self>) -> Div { row().pb(px(8.)).child(title(t).flex_1().min_w_0()).child(icon_btn("m-close", "x", "Đóng (Esc)").on_click(cx.listener(|v, _, w, cx| v.modal_cancel(w, cx)))) }
+    pub fn modal_head(&self, t: impl Into<SharedString>, cx: &mut Context<Self>) -> Div { row().pb(px(8.)).child(title(t).flex_1().min_w_0()).child(icon_btn("m-close", "x", "Đóng (Esc)").on_click(cx.listener(|v, _, w, cx| v.modal_cancel(w, cx)))) }
 
     // ---------- tạo project ----------
     pub fn ask_new(&mut self, dir: PathBuf, seen: About, window: &mut Window, cx: &mut Context<Self>) {
@@ -127,6 +130,7 @@ impl AppView {
     // ---------- chụp, mở màn ----------
     /// `picked`: chụp đúng các màn này. `open`: chỉ mở màn trên máy để xem, không chụp.
     pub fn ask_capture(&mut self, picked: Option<Vec<String>>, open: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.client() { return self.say(NO_CAPTURE, false, cx); }
         let Some(d) = self.data.clone() else { return };
         let picked = picked.unwrap_or_default();
         let group = self.group.clone().or_else(|| self.selected.as_ref().and_then(|s| d.screen(s)).map(|s| group_of(s).to_string()));
@@ -206,19 +210,19 @@ impl AppView {
     }
     fn plan_clean(&mut self, cx: &mut Context<Self>) {
         let Some(Modal::Clean(c)) = &self.modal else { return };
-        let (root, keep, runs) = (c.entry.root.clone(), c.keep as f64, c.runs as f64);
+        let (e, keep, runs) = (c.entry.clone(), c.keep, c.runs);
         let of = (c.entry.id.clone(), c.keep, c.runs);
-        self.act(cx, move || { let p = storage::plan(&load_project(&root)?, Some(keep), Some(runs))?; Ok((p.total, p.summary().into_iter().map(|(k, _, n, b)| (k, n, b)).collect())) }, move |v, r, _| if let Some(Modal::Clean(c)) = &mut v.modal && (&c.entry.id, c.keep, c.runs) == (&of.0, of.1, of.2) { match r { Ok(p) => (c.plan, c.planned) = (Some(p), (of.1, of.2)), Err(e) => c.error = Some(e.to_string()) } });
+        self.act(cx, move || ops::storage_plan(&e, keep, runs), move |v, r, _| if let Some(Modal::Clean(c)) = &mut v.modal && (&c.entry.id, c.keep, c.runs) == (&of.0, of.1, of.2) { match r { Ok(p) => (c.plan, c.planned) = (Some(p), (of.1, of.2)), Err(e) => c.error = Some(e.to_string()) } });
         cx.notify();
     }
     fn run_clean(&mut self, cx: &mut Context<Self>) {
         let Some(Modal::Clean(c)) = &mut self.modal else { return };
         if c.planned != (c.keep, c.runs) { return; }
         let Some((_, l)) = &c.plan else { return };
-        let items: Vec<String> = l.iter().filter(|(k, n, _)| *n > 0 && c.on.contains(k)).map(|x| x.0.to_string()).collect();
+        let items: Vec<String> = l.iter().filter(|(k, n, _)| *n > 0 && c.on.contains(k.as_str())).map(|x| x.0.clone()).collect();
         (c.busy, c.error) = (true, None);
-        let (root, keep, runs, remember) = (c.entry.root.clone(), c.keep as f64, c.runs as f64, c.remember);
-        self.act(cx, move || mflow_core::project::edit(&root, |p| { let r = storage::clean(p, &items, Some(keep), Some(runs))?; if remember { storage::remember_limits(p, keep, runs)?; } Ok(r) }), |v, r, cx| match r {
+        let (e, keep, runs, remember) = (c.entry.clone(), c.keep, c.runs, c.remember);
+        self.act(cx, move || ops::storage_clean(&e, &items, keep, runs, remember), |v, r, cx| match r {
             Ok((freed, left)) => { v.modal = None; v.say(format!("Đã giảm {}, còn {}", fmt_bytes(freed), fmt_bytes(left)), true, cx); v.load(cx); }
             Err(e) => v.modal_error(e.to_string(), cx),
         });
@@ -233,7 +237,7 @@ impl AppView {
             Some((total, l)) => {
                 b = b.child(text(format!("{} đang chiếm {}.", c.entry.name, fmt_bytes(*total)), STRONG));
                 for (key, name, detail, _) in CLEAN {
-                    let Some((_, n, size)) = l.iter().find(|x| x.0 == key).copied() else { continue };
+                    let Some(&(_, n, size)) = l.iter().find(|x| x.0 == key) else { continue };
                     let nums: Option<(&'static [u32], u32, &str, bool)> = match key { "versions" => Some((&[1, 2, 3, 5, 10], c.keep, "bản mỗi màn", true)), "logs" => Some((&[0, 1, 3, 5, 10], c.runs, "lượt gần nhất", false)), _ => None };
                     if n == 0 && nums.is_none() { continue; }
                     let on = n > 0 && c.on.contains(key);
@@ -263,11 +267,11 @@ impl AppView {
         cx.notify();
         let (Some(e), Some(Modal::Cmp(c))) = (&self.current, &mut self.modal) else { return };
         c.stats = None;
-        let (root, Some(s), Some(a), Some(b)) = (e.root.clone(), c.screen.clone(), c.a, c.b) else { return };
+        let (e, Some(s), Some(a), Some(b)) = (e.clone(), c.screen.clone(), c.a, c.b) else { return };
         if a == b { return; }
         let of = s.clone();
-        self.act(cx, move || versions::diff_versions(&load_project(&root)?, &s, Some(&a.to_string()), Some(&b.to_string()), true, &[]), move |v, r, cx| {
-            let url = r.as_ref().ok().and_then(|x| x.str("image")).and_then(|f| std::path::Path::new(f).file_name()).map(|f| format!("generated/diffs/{}", mflow_core::graph::encode(&f.to_string_lossy()))).unwrap_or_default();
+        self.act(cx, move || ops::diff(&e, &s, a, b), move |v, r, cx| {
+            let url = r.as_ref().ok().and_then(|x| x.str("url")).unwrap_or("").to_string();
             v.forget_pic(&url, 1400, cx);
             if let Some(Modal::Cmp(c)) = &mut v.modal && (c.a, c.b) == (Some(a), Some(b)) && c.screen.as_ref() == Some(&of) {
                 c.stats = Some(r.map(|x| { let k = |k: &str| x["box"].f64(k).map(|v| v as f32); (x.f64("ratio").unwrap_or(0.), (|| Some([k("x")?, k("y")?, k("w")?, k("h")?]))(), url) }).map_err(|e| e.to_string()));
@@ -299,7 +303,7 @@ impl AppView {
         let patch = if ok { json!({ "status": "done" }) } else if reason.is_empty() { json!({ "status": "open" }) } else { json!({ "status": "open", "text": format!("{}\n\nChưa đạt ({}): {reason}", n.str("text").unwrap_or(""), local_time(&mflow_core::util::now_iso())) }) };
         (r.busy, r.error) = (true, None);
         let (id, ids, at) = (r.ids[r.at].clone(), r.ids.clone(), r.at);
-        self.change(cx, move |p| update_note(p, &id, &patch), move |v, r, cx| match r {
+        self.change(cx, move |e| ops::run(e, Op::UpdateNote(id, patch)), move |v, r, cx| match r {
             // Đã đóng hoặc chuyển sang việc khác trong lúc lưu: không mở lại.
             Ok(_) if !matches!(&v.modal, Some(Modal::Cmp(Cmp { review: Some(r), .. })) if r.busy && r.at == at && r.ids == ids) => {}
             Ok(_) => {
@@ -315,7 +319,7 @@ impl AppView {
     fn fitted(&mut self, url: Option<&str>, w: f32, h: f32, marks: Vec<Div>, cx: &mut Context<Self>) -> (Div, f32, f32) {
         let none = |s: &'static str| (div().w(px(w.min(300.))).h(px(h.min(300.))).flex().items_center().justify_center().bg(CHROME).child(text(s, MUTED)), w.min(300.), h.min(300.));
         let Some(u) = url else { return none("Chưa có ảnh") };
-        let Some(p) = self.pic(u, 1400, cx) else { return none(if self.pic_failed(u, 1400) { "Thiếu file ảnh trên máy này" } else { "Đang mở ảnh…" }) };
+        let Some(p) = self.pic(u, 1400, cx) else { return none(if self.pic_failed(u, 1400) { self.pic_error() } else { "Đang mở ảnh…" }) };
         let s = p.size(0);
         let r = i32::from(s.width) as f32 / i32::from(s.height).max(1) as f32;
         let (iw, ih) = if w / r > h { (h * r, h) } else { (w, w / r) };
@@ -375,7 +379,7 @@ impl AppView {
         let can = s.as_ref().filter(|s| !s["path"].is_null() && a == b).and_then(|s| s.str("id")).map(str::to_string);
         out.children(reason.as_ref().map(|t| div().pt(px(8.)).child(Textarea::new(t)))).children(error.map(|e| text(e, DANGER))).child(row().gap(px(8.)).pt(px(12.))
             .when(total > 1, |b| b.child(btn("r-prev", "← Trước").disabled(k == 0).on_click(cx.listener(|v, _, w, cx| v.modal_step(-1, w, cx)))).child(small(format!("{}/{total}", k + 1), MUTED)).child(btn("r-next", "Sau →").disabled(k + 1 == total).on_click(cx.listener(|v, _, w, cx| v.modal_step(1, w, cx)))))
-            .child(grow()).when_some(can, |b, id| b.child(btn("r-shoot", "Chụp lại màn này…").on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![id.clone()]), false, w, cx)))))
+            .child(grow()).when_some(can, |b, id| b.child(no_capture(btn("r-shoot", "Chụp lại màn này…"), self.client()).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![id.clone()]), false, w, cx)))))
             .map(|b| match reason {
                 Some(t) => b.child(btn("r-back", "Hủy").on_click(cx.listener(|v, _, w, cx| v.modal_cancel(w, cx)))).child(danger_btn("r-reject", if t.read(cx).value().trim().is_empty() { "Trả lại, không ghi lý do" } else { "Trả lại task" }).loading(busy).on_click(cx.listener(|v, _, _, cx| v.decide(false, cx)))),
                 None => b.child(danger_btn("r-no", "Chưa đạt…").disabled(busy).on_click(cx.listener(|v, _, w, cx| {
@@ -406,8 +410,8 @@ impl AppView {
             for n in &d.notes { let id = n.str("id").unwrap_or(""); add("Task", format!("{id} · {}", n.str("text").unwrap_or("").lines().next().unwrap_or("")), n.str("screen").map_or(String::new(), |s| d.name(s).into()), Go::Note(id.into())); }
             for e in &d.qc { let id = e.str("id").unwrap_or(""); add("EVD", format!("{id} · {}", e.str("note").or(e.str("name")).unwrap_or("")), e.str("version").unwrap_or("").into(), Go::Image(id.into())); }
         }
-        if !commands { for p in self.projects.iter().filter(|p| !p.missing()) { add("Project", p.name.clone(), p.root.to_string_lossy().into(), Go::Project(p.id.clone())); } }
-        for (k, l, key) in COMMANDS { if self.data.is_some() || matches!(k, "page-help" | "page-home" | "theme" | "side") { add("Lệnh", l.into(), key.into(), Go::Run(k)); } }
+        if !commands { for p in self.projects.iter().filter(|p| !p.missing()) { add("Project", p.name.clone(), p.host.as_ref().map_or_else(|| p.root.to_string_lossy().into(), |h| format!("máy host {}", h.name)), Go::Project(p.id.clone())); } }
+        for (k, l, key) in COMMANDS { if self.data.is_some() || matches!(k, "page-help" | "page-home" | "theme" | "side" | "share" | "connect") { add("Lệnh", l.into(), key.into(), Go::Run(k)); } }
         add("Lệnh", "Thêm project từ thư mục…".into(), String::new(), Go::Run("add"));
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(if commands { "Chạy lệnh…" } else { "Tìm màn, task, ảnh EVD, project, lệnh" }));
         input.update(cx, |i, cx| i.focus(window, cx));
@@ -445,6 +449,8 @@ impl AppView {
             "theme" => { let light = !is_light(); apply_theme(light, cx); self.store.set("theme", if light { "light" } else { "dark" }); }
             "reload" => self.load(cx),
             "add" => self.pick_project(window, cx),
+            "connect" => self.ask_connect(window, cx),
+            "share" => self.open_share(window, cx),
             "review" => { let l = self.review_ids(cx); if l.is_empty() { self.say("Không có task nào chờ kiểm tra", true, cx); } else { self.open_review(l, window, cx); } }
             _ => { let p = match k { "page-screens" => Page::Screens, "page-tasks" => Page::Tasks, "page-runs" => Page::Runs, "page-qc" => Page::Qc, "page-agent" => Page::Agent, "page-help" => Page::Help, _ => Page::Home }; self.go(p, window, cx); }
         }

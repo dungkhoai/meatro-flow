@@ -10,7 +10,8 @@ use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::component::{Disableable, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use mflow_core::project::{NewNote, add_note, delete_note, update_note};
+use mflow_core::ops::{self, Op};
+use mflow_core::project::NewNote;
 use mflow_core::util::{Json, plain, truthy};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -109,20 +110,20 @@ impl AppView {
                 if form { d.build = build; }
                 let n = NewNote { screen: d.screen.clone(), text, element, kind: Some(d.kind.clone()), author: (!author.is_empty()).then(|| author.clone()), region: area, image: d.image.clone(), build: d.build.clone() };
                 if !author.is_empty() { self.store.set("author", author); }
-                self.change(cx, move |p| add_note(p, n), done);
+                self.change(cx, move |e| ops::run(e, Op::AddNote(n)), done);
             }
             Some(id) => {
                 let mut patch = json!({ "text": text, "type": d.kind, "status": d.status, "element": element });
                 if let Some(m) = patch.as_object_mut() { m.retain(|k, v| d.was.get(k) != Some(&*v)); }
                 if d.region != d.had_region { patch["region"] = json!(area); }
-                self.change(cx, move |p| update_note(p, &id, &patch), done);
+                self.change(cx, move |e| ops::run(e, Op::UpdateNote(id, patch)), done);
             }
         }
     }
     pub fn ask_delete_note(&mut self, id: String, cx: &mut Context<Self>) {
         self.confirm(format!("Xóa {id}? Không hoàn tác được."), "Xóa", cx, move |v, cx| {
             v.draft = None;
-            v.change(cx, move |p| delete_note(p, &id), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
+            v.change(cx, move |e| ops::run(e, Op::DeleteNote(id)), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
         });
     }
     /// Form nhập task.
@@ -285,14 +286,14 @@ impl AppView {
             Some(u) => self.shot(&Shot { url: u, lock: false }, &mine, w, 640., cx),
             None => div().h(px(180.)).flex().items_center().justify_center().rounded(px(6.)).bg(CHROME).child(text("Chưa có ảnh. Chụp màn này rồi khoanh vùng được.", MUTED)).into_any_element(),
         });
-        let cap = self.capturing(id);
+        let (cap, far) = (self.capturing(id), self.client());
         let (one, two) = (id.to_string(), id.to_string());
         let need = truthy(s.get("stale")) || s["shot"].is_null();
         b = b.child(row().gap(px(6.)).pt(px(8.)).flex_wrap()
             .when_some(s.pointer("/shot/v"), |b, v| b.child(small(format!("Bản {v} · {}", when_text(at(s, "/shot/capturedAt"))), MUTED)))
             .when_some(cap, |b, c| b.child(chip(c, ACCENT))).when(need && cap.is_none() && !s["shot"].is_null(), |b| b.child(chip("cần chụp lại", WARN))).child(grow())
-            .when(!s["path"].is_null(), |b| b.child(btn("open-device", if d.web { "Mở trên trình duyệt…" } else { "Mở trên máy…" }).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![one.clone()]), true, w, cx))))
-                .child(if need { main_btn("shoot", "Chụp lại…") } else { btn("shoot", "Chụp lại…") }.disabled(cap.is_some()).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![two.clone()]), false, w, cx))))));
+            .when(!s["path"].is_null(), |b| b.child(no_capture(btn("open-device", if d.web { "Mở trên trình duyệt…" } else { "Mở trên máy…" }), far).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![one.clone()]), true, w, cx))))
+                .child(no_capture(if need { main_btn("shoot", "Chụp lại…") } else { btn("shoot", "Chụp lại…") }.disabled(cap.is_some()), far).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(vec![two.clone()]), false, w, cx))))));
         if let Some(l) = s["stale"].as_array() { b = b.child(small(l.iter().filter_map(Value::as_str).collect::<Vec<_>>().join("; "), MUTED).pt(px(4.))); }
         b = b.child(heading(format!("TASK ({})", notes.len())));
         for n in notes { b = b.child(self.note_card(d, n, false, cx)); }
@@ -349,7 +350,7 @@ impl AppView {
         let files: Vec<&str> = s.arr("files").iter().filter_map(Value::as_str).collect();
         b = b.child(heading("FILE CODE")).when(files.is_empty(), |b| b.child(text("Chưa khai báo.", MUTED))).children(files.iter().map(|f| mono(f.to_string(), TEXT).py(px(1.))));
         if !s.arr("actions").is_empty() { b = b.child(heading("ID CỦA NÚT")).children(facts(s.arr("actions").iter().map(|a| (a.str("label").unwrap_or("").to_string(), a.str("id").unwrap_or("").to_string())).collect())); }
-        b.child(heading("DÒNG LỆNH")).children(["show", "open", "capture"].map(|c| self.cmd(format!("mflow {c} {id}"), cx)))
+        b.child(heading(if self.client() { "DÒNG LỆNH (chạy ở máy host)" } else { "DÒNG LỆNH" })).children(["show", "open", "capture"].map(|c| self.cmd(format!("mflow {c} {id}"), cx)))
     }
     /// Dòng lệnh hoặc câu chữ kèm nút copy.
     pub fn cmd(&self, s: impl Into<String>, cx: &mut Context<Self>) -> Div {

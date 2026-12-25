@@ -1,6 +1,6 @@
 //! Trạng thái của cửa sổ: project đang mở, trang, ảnh trong bộ nhớ, và việc chạy nền (đọc, ghi, chụp, nghe agent).
 use crate::flow::Flow;
-use crate::data::{Data, Filter, group_of, picture, stamp};
+use crate::data::{Data, Filter, group_of, picture};
 use crate::modal::Modal;
 use crate::panel::Draft;
 use crate::store::Store;
@@ -10,21 +10,21 @@ use futures_util::StreamExt;
 use gpui_kit::component::WindowExt;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
-use mflow_core::Result;
+use mflow_core::{Result, anyhow, graph, ops};
 use mflow_core::jobs::{Job, Mode, Request};
-use mflow_core::project::{Project, edit};
 use mflow_core::registry::{Entry, config_dir, list_projects};
 use mflow_core::service::Service;
+use mflow_core::share::{NO_CAPTURE, Share};
 use mflow_core::util::{Json, mtime_ms};
 use serde_json::Value;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex, Once};
+use std::time::{Duration, Instant};
 
 /// Báo từ lõi (chạy ở luồng khác) sang giao diện.
-pub enum Ev { Jobs, Message(String, Value) }
+pub enum Ev { Jobs, Message(String, Value), Share(Option<String>) }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Page { Home, Screens, Tasks, Runs, Qc, Agent, Help }
@@ -57,6 +57,17 @@ const PIC_LIMIT: usize = 220 << 20;
 pub struct AppView {
     pub svc: Arc<Service>,
     pub port: Option<u16>,
+    /// Chế độ host: cho máy khác vào project của máy này.
+    pub share: Arc<Share>,
+    /// Các máy host mà máy này nối tới.
+    pub hosts: Vec<crate::share::Remote>,
+    pub hosts_at: Option<Instant>,
+    /// Project của máy host cần mở lại khi nối được.
+    pub reopen: Option<String>,
+    /// Theo dõi thay đổi của project đang mở ở máy host, và lỗi khi mất kết nối.
+    follow: Option<Task<()>>,
+    pub offline: Option<String>,
+    online_was: usize,
     pub store: Store,
     pub projects: Vec<Entry>,
     /// Tóm tắt từng project cho trang đầu.
@@ -132,6 +143,8 @@ pub struct AppView {
     pub opened: Option<String>,
     pub agent: crate::agent::Agent,
     pub composer: Entity<TextareaState>,
+    /// Chữ cần đặt vào ô nhắn agent ở lần vẽ tới.
+    pub compose: Option<String>,
     pub help: crate::help::Help,
     pub bottom: Option<Bottom>,
     pub log_scroll: ScrollHandle,
@@ -145,7 +158,7 @@ pub struct AppView {
 }
 
 impl AppView {
-    pub fn new(svc: Arc<Service>, port: Option<u16>, mut events: UnboundedReceiver<Ev>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(svc: Arc<Service>, port: Option<u16>, share: Arc<Share>, mut events: UnboundedReceiver<Ev>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("Lọc màn, id, nút"));
         cx.subscribe_in(&search, window, |v: &mut Self, _, e: &InputEvent, w, cx| match e {
             InputEvent::Change => v.refresh_rows(cx),
@@ -153,13 +166,13 @@ impl AppView {
             _ => {}
         }).detach();
         let composer = cx.new(|cx| TextareaState::new(window, cx).placeholder("Nhắn cho agent… (Enter để gửi, Shift+Enter xuống dòng)").rows(2).submit_on_enter(true));
-        cx.subscribe_in(&composer, window, |v: &mut Self, _, e: &InputEvent, w, cx| if matches!(e, InputEvent::PressEnter { shift: false, .. }) { v.send_message(w, cx); }).detach();
+        cx.subscribe_in(&composer, window, |v: &mut Self, _, e: &InputEvent, _, cx| if matches!(e, InputEvent::PressEnter { shift: false, .. }) { v.send_message(cx); }).detach();
         // Ô nhập đang giữ focus bị gỡ khỏi màn (lưu xong, đóng hộp thoại): đưa focus về khung chính để phím tắt vẫn chạy.
         cx.on_focus_lost(window, |v, w, cx| w.focus(&v.focus, cx)).detach();
         let store = Store::open();
         let help = crate::help::Help::new(window, cx);
         let mut v = Self {
-            svc, port, projects: list_projects(), summaries: HashMap::new(), current: None, data: None, error: None, loading: false, again: false, stamp: 0, projects_at: None, page: Page::Home, search, clear_search: false, filter: Filter::All, only_tasks: false, show_back: false, fade: store.str("fade") == Some("on"), group: None, group_flow: None, group_pick: None, hit: false, task_filter: HashMap::new(), task_list: store.str("tasks") == Some("list"), task_sort: None, task_rows: vec![], task_open: None, task_scroll: UniformListScrollHandle::new(), closed: HashSet::new(),
+            svc, port, share, hosts: crate::share::Remote::all(), hosts_at: None, reopen: None, follow: None, offline: None, online_was: 0, compose: None, projects: list_projects(), summaries: HashMap::new(), current: None, data: None, error: None, loading: false, again: false, stamp: 0, projects_at: None, page: Page::Home, search, clear_search: false, filter: Filter::All, only_tasks: false, show_back: false, fade: store.str("fade") == Some("on"), group: None, group_flow: None, group_pick: None, hit: false, task_filter: HashMap::new(), task_list: store.str("tasks") == Some("list"), task_sort: None, task_rows: vec![], task_open: None, task_scroll: UniformListScrollHandle::new(), closed: HashSet::new(),
             selected: None, anchor: None, trail: vec![], tab: match store.str("tab") { Some("path") => Tab::Path, Some("dev") => Tab::Dev, _ => Tab::Task }, flow_view: store.str("view") != Some("grid"), flow_at: Default::default(), map_at: Rc::new(Cell::new((Bounds::default(), 0., 0., 1.))), rows: vec![], side: vec![], cols: 0,
             grid: ListState::new(0, ListAlignment::Top, px(400.)), side_scroll: UniformListScrollHandle::new(), panel_scroll: ScrollHandle::new(), pics: HashMap::new(), pic_bytes: 0, frame: 0, focus: cx.focus_handle(), draft: None, task_form: None, hover_note: None, drag: None,
             shot_box: Rc::default(), room: Rc::new(Cell::new(900.)), qc: crate::qc::Qc::new(store.str("qcBy")), run_id: None, run: None, run_filter: None, run_rows: vec![], run_key: String::new(), run_list: ListState::new(0, ListAlignment::Top, px(400.)), made: HashMap::new(), jobs: vec![], opened: None, agent: Default::default(), composer, help, bottom: None, log_scroll: ScrollHandle::new(), log_job: None,
@@ -177,16 +190,19 @@ impl AppView {
         // File trên đĩa đổi (CLI, agent, git pull) thì đọc lại.
         cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
-            let Ok(root) = this.update(cx, |v, _| v.current.as_ref().map(|e| e.root.clone())) else { return };
+            let Ok(dir) = this.update(cx, |v, _| v.current.as_ref().filter(|e| e.host.is_none()).map(|e| e.dir())) else { return };
             let (s, at, show) = cx.background_spawn(async move {
                 let show = config_dir().join("app-r.show");
-                (root.map(|r| stamp(&r)), mtime_ms(&config_dir().join("projects.json")), show.exists() && std::fs::remove_file(show).is_ok())
+                (dir.map(|d| graph::stamp(&d)), mtime_ms(&config_dir().join("projects.json")), show.exists() && std::fs::remove_file(show).is_ok())
             }).await;
             if this.update_in(cx, |v, w, cx| {
                 if show { w.activate_window(); }
                 if at != v.projects_at { v.projects_at = at; v.refresh_projects(cx); } else if v.page == Page::Home { v.refresh_summaries(cx); }
+                if v.page == Page::Home && v.hosts_at.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) { v.refresh_hosts(cx); }
                 if let Some(s) = s && s != v.stamp { let first = v.stamp == 0; v.stamp = s; if !first { v.load(cx); } }
                 v.agent_tick(cx);
+                let n = v.online();
+                if n != v.online_was { v.online_was = n; cx.notify(); }
             }).is_err() { return; }
         }).detach();
         // `meatro-flow-r <thư mục source>`: mở hoặc tạo project từ thư mục đó.
@@ -195,13 +211,16 @@ impl AppView {
         if let Some(d) = &folder { v.add_folder(d.clone(), window, cx); window.focus(&v.focus, cx); return v; }
         let want = arg.or_else(|| v.store.str("project").map(str::to_string));
         let first = want.and_then(|w| v.projects.iter().find(|p| !p.missing() && p.id.starts_with(&w)).cloned());
-        match first { Some(e) => v.open_project(e, cx), None => v.refresh_summaries(cx) }
+        match first { Some(e) => v.open_project(e, cx), None => { v.reopen = v.store.str("project").filter(|p| p.contains('~')).map(str::to_string); v.refresh_summaries(cx); } }
+        v.refresh_hosts(cx);
+        crate::share::trim();
         window.focus(&v.focus, cx);
         v
     }
 
     fn on_events(&mut self, l: Vec<Ev>, window: &mut Window, cx: &mut Context<Self>) {
         for e in l {
+            if let Ev::Share(said) = &e { self.share_changed(said.clone(), cx); }
             let Ev::Message(project, m) = e else { continue };
             // Báo của hệ điều hành khi app không ở trước mặt.
             if m.str("from") == Some("agent") && m.str("status").is_none_or(|s| s == "pending") {
@@ -244,17 +263,20 @@ impl AppView {
     // ---------- project ----------
     pub fn refresh_projects(&mut self, cx: &mut Context<Self>) {
         self.projects = list_projects();
+        self.projects.extend(self.hosts.iter().flat_map(|h| h.list.iter().map(|x| x.0.clone())));
         if let Some(c) = &self.current && !self.projects.iter().any(|p| p.id == c.id) { self.close_project(cx); }
         self.refresh_summaries(cx);
         cx.notify();
     }
     pub fn refresh_summaries(&mut self, cx: &mut Context<Self>) {
-        let (l, svc) = (self.projects.clone(), self.svc.clone());
+        let (l, svc): (Vec<_>, _) = (self.projects.iter().filter(|e| e.host.is_none()).cloned().collect(), self.svc.clone());
         let job = cx.background_spawn(async move { l.iter().map(|e| (e.id.clone(), svc.summary(e))).collect::<HashMap<_, _>>() });
-        cx.spawn(async move |this, cx| { let r = job.await; this.update(cx, |v, cx| if v.summaries != r { v.summaries = r; cx.notify(); }).ok(); }).detach();
+        cx.spawn(async move |this, cx| { let mut r = job.await; this.update(cx, |v, cx| { r.extend(v.hosts.iter().flat_map(|h| h.list.iter().map(|(e, s)| (e.id.clone(), s.clone())))); if v.summaries != r { v.summaries = r; cx.notify(); } }).ok(); }).detach();
     }
     fn close_project(&mut self, cx: &mut Context<Self>) {
         self.save_fields(cx);
+        (self.follow, self.offline, self.reopen) = (None, None, None);
+        FETCHES.lock().unwrap().clear(); // ảnh của project cũ chưa kịp tải
         self.clear_search = true; // chữ đang tìm là của project cũ
         for (_, p) in self.pics.drain() { if let Some(p) = p.img { cx.drop_image(p, None); } }
         self.pic_bytes = 0;
@@ -268,6 +290,7 @@ impl AppView {
         self.agent.reset();
         self.page = Page::Home;
     }
+    pub fn go_home(&mut self, cx: &mut Context<Self>) { self.close_project(cx); cx.notify(); }
     pub fn open_project(&mut self, e: Entry, cx: &mut Context<Self>) {
         self.close_project(cx);
         self.store.set("project", e.id.clone());
@@ -281,10 +304,10 @@ impl AppView {
         let Some(e) = &self.current else { return };
         if self.loading { self.again = true; return; }
         self.loading = true;
-        let (id, root) = (e.id.clone(), e.root.clone());
-        let job = cx.background_spawn(async move { (stamp(&root), Data::load(&root).map_err(|e| e.to_string())) });
+        let (id, e) = (e.id.clone(), e.clone());
+        let job = away(move || (if e.host.is_none() { graph::stamp(&e.dir()) } else { 0 }, Data::load(&e).map_err(|e| e.to_string())));
         cx.spawn(async move |this, cx| {
-            let (at, r) = job.await;
+            let (at, r) = job.await.unwrap_or_else(|| (0, Err("Đọc dữ liệu bị lỗi.".into())));
             this.update(cx, |v, cx| {
                 v.loading = false;
                 if v.current.as_ref().is_some_and(|c| c.id == id) {
@@ -293,15 +316,48 @@ impl AppView {
                         if v.anchor.as_ref().is_some_and(|s| d.screen(s).is_none()) { v.anchor = None; v.selected = None; v.trail.clear(); }
                         if v.selected.as_ref().is_some_and(|s| d.screen(s).is_none()) { v.selected = v.anchor.clone(); }
                         v.trail.retain(|s| d.screen(s).is_some());
-                        (v.data, v.error, v.stamp) = (Some(d), None, at);
+                        (v.data, v.error, v.stamp, v.offline) = (Some(d), None, at, None);
                         v.refresh_group();
+                        v.agent_tick(cx);
+                        // Ảnh lỗi (mất mạng, file chưa có) thì thử lại với bản mới.
+                        v.pics.retain(|_, p| !p.failed);
                     } Err(e) => (v.error, v.stamp) = (Some(e), at) }
+                    v.start_follow(cx);
                     v.refresh_rows(cx);
                     if v.page == Page::Runs { v.load_run(cx); }
                 } else { v.again = true; }
                 if std::mem::take(&mut v.again) { v.load(cx); }
             }).ok();
         }).detach();
+    }
+    /// Đang ở chế độ client: project mở là của máy host.
+    pub fn client(&self) -> bool { self.current.as_ref().is_some_and(|e| e.host.is_some()) }
+    /// Chờ máy host báo có thay đổi rồi đọc lại. Mất kết nối thì thử lại, thưa dần.
+    fn start_follow(&mut self, cx: &mut Context<Self>) {
+        let Some((host, id)) = self.current.as_ref().and_then(|e| Some((e.host.clone()?, e.far()?.1.to_string()))) else { return };
+        if self.follow.is_some() { return; }
+        let mut since = self.data.as_ref().and_then(|d| d.stamp.clone()).unwrap_or_default();
+        self.follow = Some(cx.spawn(async move |this, cx| {
+            let mut rest = 3;
+            loop {
+                let (h, p, s) = (host.clone(), id.clone(), since.clone());
+                match away(move || h.wait(&p, &s).map_err(|e| e.to_string())).await.unwrap_or_else(|| Err("Lỗi kết nối.".into())) {
+                    Ok(now) => {
+                        (since, rest) = (now, 3);
+                        if this.update(cx, |v, cx| {
+                            if v.offline.take().is_some() { cx.notify(); }
+                            if v.error.is_some() || v.data.as_ref().and_then(|d| d.stamp.as_ref()) != Some(&since) { v.load(cx); }
+                        }).is_err() { return; }
+                    }
+                    Err(e) => {
+                        since.clear(); // để lần tới máy host trả lời ngay, không chờ có thay đổi
+                        if this.update(cx, |v, cx| if v.offline.as_ref() != Some(&e) { v.offline = Some(e); cx.notify(); }).is_err() { return; }
+                        cx.background_executor().timer(Duration::from_secs(rest)).await;
+                        rest = (rest * 2).min(10);
+                    }
+                }
+            }
+        }));
     }
     pub fn query(&self, cx: &App) -> String { self.search.read(cx).value().to_string() }
     pub fn refresh_rows(&mut self, cx: &mut Context<Self>) {
@@ -351,7 +407,7 @@ impl AppView {
             s.set_placeholder(match page { Page::Tasks => "Tìm trong nội dung task", Page::Qc => "Tìm ghi chú, màn, lỗi", _ => "Lọc màn, id, nút" }, window, cx);
         });
         if page == Page::Runs { self.load_run(cx); }
-        if page == Page::Home { self.refresh_summaries(cx); }
+        if page == Page::Home { self.refresh_summaries(cx); self.refresh_hosts(cx); }
         self.agent_tick(cx);
         self.refresh_rows(cx);
         window.focus(&self.focus, cx);
@@ -433,21 +489,28 @@ impl AppView {
     }
     /// Chạy `job` ở luồng nền rồi báo kết quả về giao diện.
     pub fn act<T: Send + 'static>(&mut self, cx: &mut Context<Self>, job: impl FnOnce() -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
-        let t = cx.background_spawn(async move { job() });
-        cx.spawn(async move |this, cx| { let r = t.await; this.update(cx, |v, cx| { done(v, r, cx); cx.notify(); }).ok(); }).detach();
+        let t = away(job);
+        cx.spawn(async move |this, cx| { let r = t.await.unwrap_or_else(|| Err(anyhow!("Việc này bị lỗi giữa chừng."))); this.update(cx, |v, cx| { done(v, r, cx); cx.notify(); }).ok(); }).detach();
     }
     /// Sửa dữ liệu của project đang mở; lỗi thì hiện ra, xong thì đọc lại.
-    pub fn change<T: Send + 'static>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Project) -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
-        let Some(e) = &self.current else { return };
-        let root = e.root.clone();
-        self.act(cx, move || edit(&root, f), move |v, r, cx| { let ok = r.is_ok(); done(v, r, cx); if ok { v.load(cx); } });
+    pub fn change<T: Send + 'static>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&Entry) -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
+        let Some(e) = self.current.clone() else { return };
+        let id = e.id.clone();
+        self.act(cx, move || f(&e), move |v, r, cx| {
+            // Đã sang project khác trong lúc chờ: chỉ còn lỗi là đáng báo.
+            if v.current.as_ref().is_none_or(|c| c.id != id) { if let Err(e) = r { v.say(e.to_string(), false, cx); } return; }
+            let ok = r.is_ok();
+            done(v, r, cx);
+            if ok { v.load(cx); }
+        });
     }
     pub fn patch_note(&mut self, id: &str, patch: Value, cx: &mut Context<Self>) {
         let id = id.to_string();
-        self.change(cx, move |p| mflow_core::project::update_note(p, &id, &patch), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
+        self.change(cx, move |e| ops::run(e, ops::Op::UpdateNote(id, patch)), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
     }
     /// Xếp lượt chụp (hoặc mở màn). Lỗi trả về để hộp thoại hiện ra.
     pub fn enqueue(&mut self, r: Request, cx: &mut Context<Self>) {
+        if self.client() { return self.say(NO_CAPTURE, false, cx); }
         let (Some(e), svc) = (self.current.clone(), self.svc.clone()) else { return };
         let open = r.mode == Mode::Open;
         self.act(cx, move || svc.enqueue(&e, r), move |v, r, cx| match r {
@@ -470,17 +533,21 @@ impl AppView {
     // ---------- ảnh ----------
     /// Ảnh đã thu nhỏ còn cạnh dài `max`, giải nén ở luồng nền; lần đầu trả None rồi tự vẽ lại khi xong.
     pub fn pic(&mut self, url: &str, max: usize, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
-        let key = format!("{max}|{url}");
+        let key = self.pic_key(url, max);
         if let Some(p) = self.pics.get_mut(&key) { p.used = self.frame; return p.img.clone(); }
-        let file = self.data.as_ref()?.file(url);
-        self.read_pic(key, move || picture(&file, max), cx);
+        let (e, url) = (self.data.as_ref()?.entry.clone(), url.to_string());
+        self.read_pic(key, move || picture(&ops::fetch(&e, &url).ok()?, max), cx);
         None
     }
+    fn pic_key(&self, url: &str, max: usize) -> String { format!("{max}|{}|{url}", self.current.as_ref().map_or("", |e| &e.id)) }
     fn read_pic(&mut self, key: String, read: impl FnOnce() -> Option<image::Frame> + Send + 'static, cx: &mut Context<Self>) {
         self.pics.insert(key.clone(), Pic { img: None, bytes: 0, used: self.frame, failed: false });
-        let job = cx.background_spawn(async move { read() });
+        // Ảnh của máy host phải tải: để riêng, không giữ chỗ của luồng nền.
+        let (far, (tx, rx)) = (self.client(), futures_channel::oneshot::channel());
+        let work = move || { let _ = tx.send(read()); };
+        if far { fetch_later(Box::new(work)); } else { cx.background_spawn(async move { work() }).detach(); }
         cx.spawn(async move |this, cx| {
-            let f = job.await;
+            let f = rx.await.ok().flatten();
             this.update(cx, |v, cx| {
                 let Some(p) = v.pics.get_mut(&key) else { return };
                 match f { Some(f) => { p.bytes = f.buffer().as_raw().len(); v.pic_bytes += p.bytes; p.img = Some(Arc::new(RenderImage::new(vec![f]))); } None => p.failed = true }
@@ -499,19 +566,42 @@ impl AppView {
             if let Some(p) = self.pics.remove(&k) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
         }
     }
-    pub fn pic_failed(&self, url: &str, max: usize) -> bool { self.pics.get(&format!("{max}|{url}")).is_some_and(|p| p.failed) }
+    pub fn pic_failed(&self, url: &str, max: usize) -> bool { self.pics.get(&self.pic_key(url, max)).is_some_and(|p| p.failed) }
     /// Bỏ ảnh khỏi bộ nhớ khi file cùng tên vừa được ghi lại.
     pub fn forget_pic(&mut self, url: &str, max: usize, cx: &mut Context<Self>) {
-        if let Some(p) = self.pics.remove(&format!("{max}|{url}")) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
+        if let Some(p) = self.pics.remove(&self.pic_key(url, max)) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
     }
+    pub fn pic_error(&self) -> &'static str { if self.client() { "Không tải được ảnh" } else { "Thiếu file ảnh" } }
     pub fn next_frame(&mut self) { self.frame += 1; }
     pub fn thumb(&mut self, url: Option<&str>, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
         let b = div().flex_none().w(px(w)).h(px(h)).overflow_hidden().bg(CHROME).flex().items_center().justify_center().text_size(px(11.));
         match url {
-            Some(u) => match self.pic(u, 480, cx) { Some(p) => b.child(img(p).size_full().object_fit(ObjectFit::Contain)), None if self.pic_failed(u, 480) => b.child(text("Thiếu file ảnh", MUTED)), None => b },
+            Some(u) => match self.pic(u, 480, cx) { Some(p) => b.child(img(p).size_full().object_fit(ObjectFit::Contain)), None if self.pic_failed(u, 480) => b.child(text(self.pic_error(), MUTED)), None => b },
             None => b.child(text("Chưa có ảnh", MUTED)),
         }
     }
+}
+
+/// Chạy `job` ở luồng riêng: việc qua mạng có thể chờ lâu, không được giữ chỗ của luồng nền. None: `job` hỏng.
+pub fn away<T: Send + 'static>(job: impl FnOnce() -> T + Send + 'static) -> impl Future<Output = Option<T>> {
+    let (tx, rx) = futures_channel::oneshot::channel();
+    std::thread::spawn(move || { let _ = tx.send(job()); });
+    async move { rx.await.ok() }
+}
+type Job0 = Box<dyn FnOnce() + Send>;
+static FETCHES: Mutex<Vec<Job0>> = Mutex::new(vec![]);
+/// Tải ảnh từ máy host bằng vài luồng; ảnh hỏi sau cùng (đang hiện) được tải trước.
+fn fetch_later(job: Job0) {
+    static MORE: Condvar = Condvar::new();
+    static START: Once = Once::new();
+    START.call_once(|| for _ in 0..6 { std::thread::spawn(|| loop {
+        let mut l = FETCHES.lock().unwrap();
+        let job = loop { match l.pop() { Some(j) => break j, None => l = MORE.wait(l).unwrap() } };
+        drop(l);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+    }); });
+    FETCHES.lock().unwrap().push(job);
+    MORE.notify_one();
 }
 
 /// Báo của hệ điều hành. Chỉ để gọi người dùng quay lại app, không hiện được thì thôi.

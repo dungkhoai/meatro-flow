@@ -34,7 +34,8 @@ fn du_lieu_ngoai_source_va_dung_chung_giua_cac_ban() {
     let top = std::env::temp_dir().join(format!("mflow-place-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&top);
     std::fs::create_dir_all(&top).unwrap();
-    let top = top.canonicalize().unwrap();
+    // Windows trả dạng `\\?\C:\…`, git không nhận dạng này.
+    let top = PathBuf::from(top.canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\"));
     let _t = Tmp(top.clone());
     // SAFETY: test duy nhất trong file này, chưa có luồng nào khác.
     unsafe { std::env::set_var("MFLOW_CONFIG_DIR", top.join("cfg")); std::env::remove_var("MFLOW_DATA_DIR"); }

@@ -495,6 +495,7 @@ pub struct NewNote {
     pub build: Option<String>,
 }
 impl NewNote {
+    pub fn to_json(&self) -> Value { compact(json!({ "screen": self.screen, "text": self.text, "element": self.element, "type": self.kind, "author": self.author, "region": self.region, "image": self.image, "build": self.build })) }
     pub fn from_json(v: &Value) -> Self {
         let s = |k: &str| v.get(k).filter(|x| truthy(Some(x))).map(text_of);
         Self { screen: s("screen"), text: s("text").unwrap_or_default(), element: s("element"), kind: s("type"), author: s("author"), region: v.get("region").cloned(), image: s("image"), build: s("build") }

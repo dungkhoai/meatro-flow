@@ -54,7 +54,12 @@ impl AppView {
     }
     /// Đang chụp mà đóng cửa sổ thì hỏi trước, vì thoát app sẽ ngắt lượt chụp.
     pub fn may_close(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(p) = self.svc.capturing() else { return true };
+        let Some(p) = self.svc.capturing() else {
+            let n = self.online();
+            if n == 0 { return true; }
+            self.confirm(format!("{n} máy đang nối vào máy này. Thoát bây giờ sẽ ngắt họ."), "Thoát", cx, |_, cx| cx.quit());
+            return false;
+        };
         self.confirm(format!("Đang chụp {p}. Thoát bây giờ sẽ ngắt lượt chụp."), "Thoát", cx, |_, cx| cx.quit());
         false
     }
@@ -122,7 +127,11 @@ impl AppView {
             let t = j.progress.as_ref().map_or(String::new(), |p| format!(" {}/{}", count(p, "/done") + count(p, "/failed"), count(p, "/total")));
             b = b.child(row().id("st-job").gap(px(5.)).cursor_pointer().text_color(ACCENT).child(icon("camera").size(px(13.))).child(format!("{} đang chạy{t}", j.id)).on_click(cx.listener(|v, _, _, cx| { v.bottom = if v.bottom == Some(Bottom::Log) { None } else { Some(Bottom::Log) }; cx.notify(); })));
         }
-        b.child(grow()).child(self.port.map_or("MCP chưa mở được".into(), |p| format!("MCP :{p}"))).child(row().id("st-theme").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon(if is_light() { "sun" } else { "moon" }).size(px(13.))).child(if is_light() { "Sáng" } else { "Tối" }).on_click(cx.listener(|v, _, w, cx| v.command("theme", w, cx)))).child(format!("v{}", env!("CARGO_PKG_VERSION")))
+        if let Some(h) = self.current.as_ref().filter(|_| self.page != Page::Home).and_then(|e| e.host.as_ref()) {
+            let (t, c) = if self.offline.is_some() { (format!("Mất kết nối tới {}", h.name), DANGER) } else { (format!("Chế độ client · {}", h.name), ACCENT) };
+            b = b.child(row().id("st-client").gap(px(5.)).text_color(c).child(icon(if self.offline.is_some() { "unplug" } else { "monitor" }).size(px(13.))).child(t));
+        }
+        b.child(grow()).children(self.share_chip(cx)).child(self.port.map_or("MCP chưa mở được".into(), |p| format!("MCP :{p}"))).child(row().id("st-theme").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon(if is_light() { "sun" } else { "moon" }).size(px(13.))).child(if is_light() { "Sáng" } else { "Tối" }).on_click(cx.listener(|v, _, w, cx| v.command("theme", w, cx)))).child(format!("v{}", env!("CARGO_PKG_VERSION")))
     }
 }
 
@@ -130,6 +139,7 @@ impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.next_frame();
         if std::mem::take(&mut self.clear_search) { self.search.update(cx, |s, cx| s.set_value("", window, cx)); self.refresh_rows(cx); }
+        if let Some(t) = self.compose.take() { self.composer.update(cx, |c, cx| c.set_value(t, window, cx)); }
         let d = self.data.clone().filter(|_| self.page != Page::Home);
         let side = d.as_ref().filter(|_| self.side_open).and_then(|d| self.sidebar(d, cx));
         let panel = d.as_ref().and_then(|d| match self.page {
@@ -155,7 +165,7 @@ impl Render for AppView {
         let bottom = d.as_ref().zip(self.bottom).map(|(d, t)| self.bottom_panel(d, t, cx));
         let opened = d.as_ref().and_then(|d| self.opened_bar(d, cx));
         // Đọc lại bị lỗi (YAML đang sửa dở) thì vẫn hiện dữ liệu cũ, kèm lỗi.
-        let warn = self.error.clone().filter(|_| d.is_some()).map(|e| small(format!("Chưa đọc được bản mới: {e}"), DANGER).flex_none().px(px(12.)).py(px(5.)).bg(DANGER.a(0x18)));
+        let warn = self.offline.clone().map(|e| format!("{e} Đang thử nối lại, dữ liệu đang hiện là bản cũ.")).or(self.error.clone().map(|e| format!("Chưa đọc được bản mới: {e}"))).filter(|_| d.is_some()).map(|e| small(e, DANGER).flex_none().px(px(12.)).py(px(5.)).bg(DANGER.a(0x18)));
         let (h1, h2, h3) = (side.is_some().then(|| self.handle(Pane::Side, cx)), panel.is_some().then(|| self.handle(Pane::Panel, cx)), bottom.is_some().then(|| self.handle(Pane::Bottom, cx)));
         let (cell, me) = (self.room.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, _, cx| { let w = f32::from(b.size.width); if (cell.get() - w).abs() > 0.5 { cell.set(w); cx.defer(move |cx| { me.update(cx, |_, cx| cx.notify()).ok(); }); } }, |_, _, _, _| {}).absolute().top_0().left_0().w_full().h(px(1.));

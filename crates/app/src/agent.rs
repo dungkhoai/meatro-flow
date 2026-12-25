@@ -10,14 +10,14 @@ use gpui_kit::component::radio::Radio;
 use gpui_kit::component::{Disableable, Sizable};
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
-use mflow_core::devices;
+use mflow_core::{devices, ops};
 use mflow_core::util::{Json, truthy};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 #[derive(Default)]
-pub struct Agent { pub messages: Vec<Value>, pub clients: Vec<Value>, allowed: Option<String>, replies: HashMap<String, Entity<InputState>>, device: HashMap<String, String>, remember: HashSet<String>, names: Option<HashMap<String, String>>, help: bool, via: usize, scroll: ScrollHandle, seen: Option<String> }
+pub struct Agent { pub messages: Vec<Value>, pub clients: Vec<Value>, allowed: Option<String>, replies: HashMap<String, Entity<InputState>>, device: HashMap<String, String>, remember: HashSet<String>, names: Option<HashMap<String, String>>, help: bool, via: usize, scroll: ScrollHandle, seen: Option<String>, sending: bool }
 impl Agent {
     pub fn reset(&mut self) { *self = Self::default(); }
     pub fn pending(&self) -> usize { self.messages.iter().filter(|m| m.str("status") == Some("pending")).count() }
@@ -32,23 +32,30 @@ impl AppView {
     /// Lấy tin và agent đang nối từ lõi; có tin mới thì cuộn xuống cuối.
     pub fn agent_tick(&mut self, cx: &mut Context<Self>) {
         let Some(e) = &self.current else { return };
-        let (m, c, a) = (self.svc.hub.list(&e.id), self.svc.hub.clients(&e.id), self.svc.hub.allowed(&e.id));
+        let (m, c, a) = if e.host.is_some() {
+            let Some(d) = &self.data else { return };
+            (d.agent.arr("messages").to_vec(), d.agent.arr("clients").to_vec(), None)
+        } else { (self.svc.hub.list(&e.id), self.svc.hub.clients(&e.id), self.svc.hub.allowed(&e.id)) };
         let last = m.last().and_then(|m| m.str("id")).map(str::to_string);
         let g = &mut self.agent;
         if g.seen != last { g.seen = last; g.scroll.scroll_to_bottom(); }
         if g.messages != m || g.clients != c || g.allowed != a { (g.messages, g.clients, g.allowed) = (m, c, a); cx.notify(); }
     }
-    pub fn send_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn send_message(&mut self, cx: &mut Context<Self>) {
         let t = self.composer.read(cx).value().trim().to_string();
-        let Some(e) = self.current.clone().filter(|_| !t.is_empty()) else { return };
-        match self.svc.hub.send(&e.id, &t, None, None) { Ok(_) => self.composer.update(cx, |c, cx| c.set_value("", window, cx)), Err(e) => self.say(e.to_string(), false, cx) }
-        self.agent_tick(cx);
-        cx.notify();
+        if t.is_empty() || self.agent.sending { return; }
+        self.agent.sending = true;
+        let (svc, sent) = (self.svc.clone(), t.clone());
+        self.change(cx, move |e| ops::tell_agent(&svc, e, &t, None, None), move |v, r, cx| {
+            v.agent.sending = false;
+            // Đã gõ tiếp trong lúc gửi thì giữ chữ mới.
+            match r { Ok(_) => if v.composer.read(cx).value().trim() == sent { v.compose = Some(String::new()); }, Err(e) => v.say(e.to_string(), false, cx) }
+            v.agent_tick(cx);
+        });
     }
     fn answer(&mut self, id: &str, answer: String, decline: bool, cx: &mut Context<Self>) {
-        let Some(e) = self.current.clone() else { return };
         let (svc, id, remember) = (self.svc.clone(), id.to_string(), self.agent.remember.contains(id));
-        self.act(cx, move || svc.answer(&e, &id, &answer, decline, remember), |v, r, cx| { if let Err(e) = r { v.say(e.to_string(), false, cx); } v.agent_tick(cx); v.refresh_jobs(cx); });
+        self.change(cx, move |e| ops::answer_agent(&svc, e, &id, &answer, decline, remember), |v, r, cx| { if let Err(e) = r { v.say(e.to_string(), false, cx); } v.agent_tick(cx); v.refresh_jobs(cx); });
     }
     /// Nút giao một task cho agent.
     pub fn assign_button(&self, n: &Value, cx: &mut Context<Self>) -> Button {
@@ -57,9 +64,10 @@ impl AppView {
         let (text, screen) = (n.str("text").unwrap_or("").to_string(), n.str("screen").map(str::to_string));
         btn(sid(format!("as-{id}")), if sent { "Đã giao, chờ nhận" } else { "Giao cho agent" }).disabled(sent).tooltip("Agent đang chờ việc sẽ nhận task này").on_click(cx.listener(move |v, _, _, cx| {
             cx.stop_propagation();
-            let Some(e) = &v.current else { return };
-            match v.svc.hub.send(&e.id, &text, Some(&id), screen.as_deref()) { Ok(_) => { let wait = v.agent.clients.iter().any(|c| truthy(c.get("waiting"))); v.say(if wait { format!("Đã giao {id}") } else { format!("Đã giao {id}. Chưa có agent nào chờ việc: xem trang Agent.") }, true, cx) } Err(e) => v.say(e.to_string(), false, cx) }
-            v.agent_tick(cx);
+            let (svc, id, text, screen) = (v.svc.clone(), id.clone(), text.clone(), screen.clone());
+            let of = id.clone();
+            v.change(cx, move |e| ops::tell_agent(&svc, e, &text, Some(&of), screen.as_deref()), move |v, r, cx| { match r { Ok(_) => { let wait = v.agent.clients.iter().any(|c| truthy(c.get("waiting"))); v.say(if wait { format!("Đã giao {id}") } else { format!("Đã giao {id}. Chưa có agent nào chờ việc: xem trang Agent.") }, true, cx) } Err(e) => v.say(e.to_string(), false, cx) }
+            v.agent_tick(cx); });
         }))
     }
     fn mcp(&self) -> String { self.port.map_or("(chưa mở được cổng MCP)".into(), |p| format!("http://127.0.0.1:{p}/mcp")) }
@@ -74,7 +82,7 @@ impl AppView {
             _ => b.child(small("Agent hỗ trợ MCP qua HTTP:", MUTED)).child(self.cmd(url.clone(), cx)).child(small("Agent chỉ chạy được MCP bằng lệnh (stdio):", MUTED)).child(self.cmd(format!("npx -y mcp-remote {url}"), cx)),
         };
         if self.port.is_some_and(|p| p != crate::PORT) { b = b.child(small(format!("Cổng {} đang có app khác dùng (thường là bản Electron), nên bản này tạm dùng cổng {}. Tắt app kia rồi mở lại để về cổng cũ.", crate::PORT, self.port.unwrap()), WARN)); }
-        b.child(small(format!("Chạy một lần cho mọi project. Sau đó mở agent trong {} và nhắn:", self.current.as_ref().map_or("thư mục app".into(), |e| e.root.display().to_string())), MUTED)).child(self.cmd("Nhận việc từ app Meatro Flow", cx))
+        b.child(small(format!("Chạy một lần cho mọi project. Sau đó mở agent trong {} và nhắn:", self.current.as_ref().filter(|e| e.host.is_none()).map_or("thư mục app".into(), |e| e.root.display().to_string())), MUTED)).child(self.cmd("Nhận việc từ app Meatro Flow", cx))
     }
 
     pub fn agent_page(&mut self, d: &Arc<Data>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -86,16 +94,18 @@ impl AppView {
         let waiting = self.agent.clients.iter().find(|c| truthy(c.get("waiting"))).and_then(|c| c.str("name"));
         let state = match waiting { Some(n) => format!("{n} đang chờ việc."), None if !self.agent.clients.is_empty() => "Agent đang làm việc, tin nhắn được giữ tới khi agent nhận.".into(), None => "Chưa có agent nào hoạt động trong 10 phút qua.".into() };
         let unread = waiting.is_none() && self.agent.messages.iter().any(|m| m.str("from") == Some("user") && m.str("status") == Some("new"));
-        let help = self.agent.help || (self.agent.clients.is_empty() && self.agent.messages.is_empty());
+        let far = self.client();
+        // Agent của project này nối vào app ở máy host, không phải app này.
+        let help = !far && (self.agent.help || (self.agent.clients.is_empty() && self.agent.messages.is_empty()));
         let bar = page_bar().child(page_title("Agent")).child(text(state, MUTED)).child(grow())
             .when_some(self.agent.allowed.clone(), |b, a| b.child(small(format!("Được chụp trên {a} không cần hỏi"), TEXT)).child(btn("ag-revoke", "Thu hồi").on_click(cx.listener(|v, _, _, cx| { if let Some(e) = &v.current { v.svc.hub.allow(&e.id, None); } v.agent_tick(cx); }))))
-            .child(btn("ag-help", if help { "Ẩn cách kết nối" } else { "Cách kết nối" }).on_click(cx.listener(|v, _, _, cx| { v.agent.help = !v.agent.help; cx.notify(); })));
+            .when(!far, |b| b.child(btn("ag-help", if help { "Ẩn cách kết nối" } else { "Cách kết nối" }).on_click(cx.listener(|v, _, _, cx| { v.agent.help = !v.agent.help; cx.notify(); }))));
         let msgs = self.agent.messages.clone();
         let list: Vec<_> = msgs.iter().map(|m| self.message(d, m, window, cx)).collect();
         col().flex_1().min_w_0().min_h_0().child(bar).when(help, |b| b.child(div().flex_none().p(px(12.)).border_b_1().border_color(LINE).child(self.connect_help(cx))))
             .child(div().id("msgs").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.agent.scroll).p(px(14.)).when(msgs.is_empty(), |b| b.child(text("Nhắn việc ở ô dưới, hoặc bấm \"Giao cho agent\" ở một task. Câu hỏi và yêu cầu chụp của agent cũng hiện ở đây.", MUTED))).children(list))
-            .child(col().flex_none().gap(px(6.)).p(px(12.)).border_t_1().border_color(LINE).when(unread, |b| b.child(small("Agent chưa chờ việc nên chưa nhận tin. Mở agent trong thư mục app và nhắn: Nhận việc từ app Meatro Flow.", WARN)))
-                .child(div().flex().items_end().gap(px(8.)).child(div().flex_1().child(Textarea::new(&self.composer))).child(main_btn("ag-send", "Gửi").on_click(cx.listener(|v, _, w, cx| v.send_message(w, cx)))))).into_any_element()
+            .child(col().flex_none().gap(px(6.)).p(px(12.)).border_t_1().border_color(LINE).when(unread, |b| b.child(small(if far { "Agent ở máy host chưa chờ việc nên chưa nhận tin. Tin được giữ tới khi agent nhận." } else { "Agent chưa chờ việc nên chưa nhận tin. Mở agent trong thư mục app và nhắn: Nhận việc từ app Meatro Flow." }, WARN)))
+                .child(div().flex().items_end().gap(px(8.)).child(div().flex_1().child(Textarea::new(&self.composer))).child(main_btn("ag-send", "Gửi").loading(self.agent.sending).on_click(cx.listener(|v, _, _, cx| v.send_message(cx)))))).into_any_element()
     }
     fn message(&mut self, d: &Arc<Data>, m: &Value, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let id = m.str("id").unwrap_or("").to_string();
@@ -112,10 +122,11 @@ impl AppView {
             b = b.child(text(format!("Xin chụp {} màn{}. Dữ liệu của app trên máy được chọn sẽ bị xóa.", m["count"], if truthy(m.pointer("/capture/build")) { ", build và cài app trước" } else { "" }), STRONG)).children(m.str("text").filter(|t| !t.is_empty()).map(|t| text(t.to_string(), TEXT)));
             let s = m.pointer("/capture/screens").and_then(Value::as_array).map(|l| l.iter().filter_map(Value::as_str).map(|s| d.name(s)).collect::<Vec<_>>().join(", "));
             b = b.children(s.map(|s| small(s, MUTED)));
-            for (i, x) in l.iter().enumerate() { let (of, dev) = (id.clone(), x.clone()); b = b.child(Radio::new(sid(format!("dv-{id}-{i}"))).label(names.get(x).filter(|n| *n != x).map_or(x.clone(), |n| format!("{n} ({x})"))).checked(cur.as_ref() == Some(x)).on_click(cx.listener(move |v, _, _, cx| { v.agent.device.insert(of.clone(), dev.clone()); cx.notify(); }))); }
+            let far = self.client();
+            for (i, x) in l.iter().enumerate().filter(|_| !far) { let (of, dev) = (id.clone(), x.clone()); b = b.child(Radio::new(sid(format!("dv-{id}-{i}"))).label(names.get(x).filter(|n| *n != x).map_or(x.clone(), |n| format!("{n} ({x})"))).checked(cur.as_ref() == Some(x)).on_click(cx.listener(move |v, _, _, cx| { v.agent.device.insert(of.clone(), dev.clone()); cx.notify(); }))); }
             let (r, y, n, dev) = (id.clone(), id.clone(), id.clone(), cur.clone());
-            b = b.child(Checkbox::new(k("rm")).label("Không hỏi lại cho máy này tới khi tắt app").checked(self.agent.remember.contains(&id)).on_click(cx.listener(move |v, on: &bool, _, cx| { if *on { v.agent.remember.insert(r.clone()); } else { v.agent.remember.remove(&r); } cx.notify(); })))
-                .child(row().gap(px(8.)).child(main_btn(k("yes"), "Cho phép chụp").disabled(cur.is_none()).on_click(cx.listener(move |v, _, _, cx| if let Some(dev) = &dev { v.answer(&y, dev.clone(), false, cx); }))).child(btn(k("no"), "Từ chối").on_click(cx.listener(move |v, _, _, cx| v.answer(&n, String::new(), true, cx)))));
+            b = b.when(!far, |b| b.child(Checkbox::new(k("rm")).label("Không hỏi lại cho máy này tới khi tắt app").checked(self.agent.remember.contains(&id)).on_click(cx.listener(move |v, on: &bool, _, cx| { if *on { v.agent.remember.insert(r.clone()); } else { v.agent.remember.remove(&r); } cx.notify(); }))))
+                .child(row().gap(px(8.)).child(no_capture(main_btn(k("yes"), "Cho phép chụp").disabled(cur.is_none()), far).on_click(cx.listener(move |v, _, _, cx| if let Some(dev) = &dev { v.answer(&y, dev.clone(), false, cx); }))).child(btn(k("no"), "Từ chối").on_click(cx.listener(move |v, _, _, cx| v.answer(&n, String::new(), true, cx)))));
         } else if status == "pending" {
             let i = match self.agent.replies.get(&id) { Some(i) => i.clone(), None => {
                 let i = cx.new(|cx| InputState::new(window, cx).placeholder("Trả lời…"));
@@ -132,7 +143,7 @@ impl AppView {
             b = b.child(text(main, TEXT));
             let job = m.str("job").map(|j| format!(" · {j}{}", self.jobs.iter().find(|x| x.id == j).map(|x| match x.status { "queued" => ": đang chờ", "running" => ": đang chụp", "done" => ": xong", "failed" => ": lỗi", _ => ": đã hủy" }).unwrap_or(""))).unwrap_or_default();
             b = b.children(match (status, kind) { ("answered", "approval") => Some(small(format!("Đã cho phép trên {}{job}", m.str("answer").unwrap_or("")), OK)), ("answered", _) => Some(small(format!("Bạn trả lời: {}", m.str("answer").unwrap_or("")), OK)), ("declined", "approval") => Some(small("Bạn đã từ chối.", MUTED)), ("declined", _) => Some(small("Bạn đã bỏ qua.", MUTED)), ("new", _) => Some(small("Chờ agent nhận", MUTED)), ("delivered", _) => Some(small("Agent đã nhận", MUTED)), ("withdrawn", _) => Some(small("Đã thu hồi", MUTED)), _ => None });
-            if mine && status == "new" { let of = id.clone(); b = b.child(div().flex().child(link(k("wd"), "Thu hồi").text_size(px(12.)).on_click(cx.listener(move |v, _, _, cx| { if let Some(e) = &v.current && let Err(e) = v.svc.hub.withdraw(&e.id, &of) { v.say(e.to_string(), false, cx); } v.agent_tick(cx); })))); }
+            if mine && status == "new" { let of = id.clone(); b = b.child(div().flex().child(link(k("wd"), "Thu hồi").text_size(px(12.)).on_click(cx.listener(move |v, _, _, cx| { let (svc, of) = (v.svc.clone(), of.clone()); v.change(cx, move |e| ops::withdraw(&svc, e, &of), |v, r, cx| { if let Err(e) = r { v.say(e.to_string(), false, cx); } v.agent_tick(cx); }); })))); }
         }
         div().flex().when(mine, |d| d.justify_end()).child(b).into_any_element()
     }

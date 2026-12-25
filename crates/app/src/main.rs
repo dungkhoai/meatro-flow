@@ -13,6 +13,7 @@ mod panel;
 mod qc;
 mod runs;
 mod screens;
+mod share;
 mod store;
 mod tasks;
 mod ui;
@@ -23,6 +24,7 @@ use gpui_kit::*;
 use mflow_core::http::Server;
 use mflow_core::registry::config_dir;
 use mflow_core::service::{Options, Service};
+use mflow_core::share::Share;
 use std::sync::Arc;
 
 pub const NAME: &str = "Meatro Flow R";
@@ -45,7 +47,7 @@ fn main() {
     let base = std::env::var("MFLOW_APP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT);
     let free = std::net::TcpListener::bind(("127.0.0.1", base)).is_ok();
     let (tx, rx) = futures_channel::mpsc::unbounded::<Ev>();
-    let tx2 = tx.clone();
+    let (tx2, tx3) = (tx.clone(), tx.clone());
     let svc = Service::new(Options {
         jobs: true,
         // Bản Electron đang chạy thì nó giữ tin nhắn trong bộ nhớ: dùng chung file sẽ ghi đè lên nhau.
@@ -57,14 +59,16 @@ fn main() {
     let server = (base..base + 10).find_map(|p| Server::start(svc.clone(), "127.0.0.1", p).ok());
     let port = server.as_ref().map(|s| s.port);
 
+    // Cho máy khác nối vào (chế độ host), cổng riêng.
+    let share = Share::open(svc.clone(), Arc::new(move |m| { let _ = tx3.unbounded_send(Ev::Share(m)); }));
     let core = svc.clone();
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {
         gpui_kit::init(cx);
         frame::bind_keys(cx);
         ui::apply_theme(store::Store::open().str("theme") == Some("light"), cx);
         // macOS thoát thẳng trong `quit`, không quay lại `main`: dọn ở đây cho mọi hệ điều hành.
-        let end = core.clone();
-        cx.on_app_quit(move |_| { end.close(); async {} }).detach();
+        let end = (core.clone(), share.clone());
+        cx.on_app_quit(move |_| { end.1.close(); end.0.close(); async {} }).detach();
         cx.on_window_closed(|cx, _| if cx.windows().is_empty() { cx.quit(); }).detach();
         let options = WindowOptions {
             app_id: Some("meatro-flow-r".into()),
@@ -75,7 +79,7 @@ fn main() {
             ..TitleBar::window_options()
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
-            let view = cx.new(|cx| AppView::new(core.clone(), port, rx, window, cx));
+            let view = cx.new(|cx| AppView::new(core.clone(), port, share.clone(), rx, window, cx));
             let v = view.downgrade();
             // Đang chụp mà đóng cửa sổ: hỏi trước, vì thoát app sẽ ngắt lượt chụp.
             window.on_window_should_close(cx, move |_, cx| v.update(cx, |v, cx| v.may_close(cx)).unwrap_or(true));

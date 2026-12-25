@@ -1,15 +1,14 @@
-//! Dữ liệu một project cho giao diện: đọc thư mục dữ liệu qua lõi ở luồng nền, giao diện chỉ hiển thị.
+//! Dữ liệu một project cho giao diện: đọc qua lõi (thư mục dữ liệu, hoặc máy host) ở luồng nền, giao diện chỉ hiển thị.
 use crate::flow::Flow;
-use mflow_core::util::{Json, mtime_ms, plain, truthy};
-use mflow_core::{Result, graph::build_graph, project::load_project, registry::data_dir, versions::Img};
+use mflow_core::util::{Json, plain, truthy};
+use mflow_core::{Result, ops, registry::Entry, versions::Img};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 pub struct Data {
-    /// Thư mục dữ liệu (ảnh, lượt chụp…).
-    pub dir: PathBuf,
+    pub entry: Entry,
     pub web: bool,
     pub app: Value,
     pub screens: Vec<Value>,
@@ -22,6 +21,9 @@ pub struct Data {
     /// Số task chưa xong của mỗi màn.
     pub open: HashMap<String, usize>,
     words: Vec<String>,
+    /// Chỉ có ở project của máy host: dấu của bản này, tin nhắn và agent đang nối bên đó.
+    pub stamp: Option<String>,
+    pub agent: Value,
 }
 
 pub fn group_of(s: &Value) -> &str { s.str("group").unwrap_or("Khác") }
@@ -34,9 +36,8 @@ impl Filter {
 }
 
 impl Data {
-    pub fn load(root: &Path) -> Result<Arc<Self>> {
-        let p = load_project(root)?;
-        let mut g = build_graph(&p)?;
+    pub fn load(entry: &Entry) -> Result<Arc<Self>> {
+        let mut g = ops::graph(entry)?;
         let mut take = |k: &str| match g[k].take() { Value::Array(l) => l, _ => vec![] };
         let (screens, notes, runs, issues, qc) = (take("screens"), take("notes"), take("runs"), take("issues"), take("qc"));
         let mut open = HashMap::new();
@@ -47,8 +48,9 @@ impl Data {
         }).collect();
         let by_id: HashMap<String, usize> = screens.iter().enumerate().map(|(i, s)| (s.str("id").unwrap_or("").to_string(), i)).collect();
         let app = g["app"].take();
-        let flow = Arc::new(Flow::new(&screens, &by_id, app.str("root"), p.app.is_web(), None));
-        Ok(Arc::new(Self { dir: p.dir.clone(), web: p.app.is_web(), app, screens, by_id, notes, runs, issues, qc, flow, open, words }))
+        let web = app.str("platform") == Some("web");
+        let flow = Arc::new(Flow::new(&screens, &by_id, app.str("root"), web, None));
+        Ok(Arc::new(Self { entry: entry.clone(), stamp: g.str("stamp").map(str::to_string), agent: g["agent"].take(), web, app, screens, by_id, notes, runs, issues, qc, flow, open, words }))
     }
     pub fn screen(&self, id: &str) -> Option<&Value> { self.by_id.get(id).map(|i| &self.screens[*i]) }
     pub fn image(&self, id: &str) -> Option<&Value> { self.qc.iter().find(|e| e.str("id") == Some(id)) }
@@ -136,16 +138,6 @@ impl Data {
         let l: Vec<String> = self.screen(id).and_then(|s| s.pointer("/path/parts")).and_then(Value::as_array).into_iter().flatten().filter(|x| x.str("type") == Some("screen")).filter_map(|x| x.str("id").map(str::to_string)).collect();
         if l.is_empty() { vec![id.into()] } else { l }
     }
-    /// `shots/a%40b.png?v=…` → file trên đĩa.
-    pub fn file(&self, url: &str) -> PathBuf {
-        let path = url.split('?').next().unwrap_or("").as_bytes();
-        let (mut out, mut i) = (vec![], 0);
-        while i < path.len() {
-            let hex = (path[i] == b'%').then(|| path.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok())).flatten();
-            match hex { Some(b) => { out.push(b); i += 3; } None => { out.push(path[i]); i += 1; } }
-        }
-        self.dir.join(String::from_utf8_lossy(&out).as_ref())
-    }
 }
 
 /// Số phiên bản lúc task được khoanh (theo hash ảnh), hoặc bản trước khi chụp lại.
@@ -161,26 +153,13 @@ pub const STATUS: [(&str, &str); 4] = [("open", "Mở"), ("in_progress", "Đang 
 pub const TYPES: [(&str, &str); 4] = [("bug", "Lỗi"), ("design", "Thiết kế"), ("copy", "Nội dung chữ"), ("question", "Câu hỏi")];
 pub fn label_of<'a>(l: &[(&str, &'a str)], k: &'a str) -> &'a str { l.iter().find(|x| x.0 == k).map_or(k, |x| x.1) }
 pub fn run_name(r: &Value) -> &str { r.str("label").filter(|l| !l.is_empty()).or(r.str("id")).unwrap_or("") }
-pub fn qc_url(e: &Value) -> String { format!("qc/files/{}", mflow_core::graph::encode(e.str("file").unwrap_or(""))) }
+/// `v`: xóa ảnh rồi thêm ảnh khác có thể trùng tên, giờ thêm thì khác.
+pub fn qc_url(e: &Value) -> String { format!("qc/files/{}?v={}", mflow_core::graph::encode(e.str("file").unwrap_or("")), mflow_core::graph::encode(e.str("added").unwrap_or(""))) }
 /// Câu dán vào agent: agent tự lấy ngữ cảnh và ảnh cắt qua MCP hoặc CLI.
 pub fn agent_prompt(n: &Value, s: Option<&Value>) -> String {
     let id = n.str("id").unwrap_or("");
     let place = s.map_or("QC khoanh trên ảnh (chưa gắn màn)".into(), |s| format!("trên màn \"{}\" ({})", s.str("name").unwrap_or(""), s.str("id").unwrap_or("")));
     format!("Sửa task {id} {place}: {}\nLấy vị trí trong code và ảnh vùng cần sửa bằng tool get_task của MCP meatro-flow (hoặc `mflow task {id}`), sửa xong thì resolve_task (hoặc `mflow resolve {id} \"<đã sửa gì>\"`).", n.str("text").unwrap_or(""))
-}
-
-/// Dấu vết của dữ liệu trên đĩa: đổi nghĩa là có người (CLI, agent, git) vừa sửa, cần đọc lại.
-pub fn stamp(root: &Path) -> u64 {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let (dir, mut h) = (data_dir(root), DefaultHasher::new());
-    let mut add = |f: &Path| (f.to_string_lossy(), mtime_ms(f).map(f64::to_bits), std::fs::metadata(f).map(|m| m.len()).ok()).hash(&mut h);
-    for f in ["screens.yaml", "notes.yaml", "shots/index.json", "qc/images.yaml"] { add(&dir.join(f)); }
-    for d in ["screens", "runs"] {
-        let mut l: Vec<PathBuf> = std::fs::read_dir(dir.join(d)).into_iter().flatten().flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|x| x == "yaml" || x == "json")).collect();
-        l.sort();
-        for f in &l { add(f); }
-    }
-    h.finish()
 }
 
 /// Đọc ảnh, thu nhỏ còn cạnh dài `max`, đổi sang BGRA cho GPU.

@@ -134,6 +134,24 @@ Cursor và agent khác: xem mục "Kết nối agent" ở trang đầu của app
 
 Agent chỉ có CLI: `mflow guide` in cùng nội dung hướng dẫn.
 
+### Làm việc giữa hai máy
+
+Máy có project và thiết bị là **máy host**, máy kia là **client**. Cả hai chạy Meatro Flow R.
+
+1. Máy host: trang Project → **Cho máy khác kết nối…** → chọn đường kết nối → **Bật host** → đánh dấu project → điền tên người rồi **Tạo link**.
+2. Client: trang Project → **Nối tới máy host…** → dán link. Nối được nhiều máy host cùng lúc.
+
+| Đường kết nối | Cần gì | Lưu ý |
+|---|---|---|
+| Mạng nội bộ | cùng Wi-Fi hoặc VPN | `http`, không mã hóa; cổng 4620 (đổi bằng `MFLOW_SHARE_PORT`), tường lửa phải cho qua |
+| Cloudflare | cài `cloudflared`, không cần tài khoản | địa chỉ đổi mỗi lần bật; file tối đa 100 MB; Cloudflare chỉ dành loại tunnel này cho thử nghiệm |
+| ngrok | cài `ngrok` và `ngrok config add-authtoken` | địa chỉ cố định; bản miễn phí giới hạn dung lượng và số yêu cầu mỗi tháng |
+
+- Client làm được mọi việc trên project được chia sẻ, trừ chụp lại, mở màn trên thiết bị và hủy lượt chụp. Máy host chặn các việc này, không chỉ ẩn nút.
+- **Người có link nhắn được cho agent, mà agent thì sửa code trên máy host.** Chỉ gửi link cho người bạn tin. Mỗi người một link, thu hồi riêng được.
+- Dữ liệu nằm ở máy host. Client chỉ giữ tạm ảnh đã xem (tối đa khoảng 500 MB).
+- Mạng nội bộ đang bật lúc tắt app thì lần sau tự bật lại. Cloudflare và ngrok thì phải bấm bật.
+
 ## Cài làm plugin Claude Code
 
 Repo này kiêm marketplace (`.claude-plugin/marketplace.json`), plugin nằm ở `plugins/meatro-flow/`:

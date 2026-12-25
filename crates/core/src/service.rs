@@ -43,7 +43,7 @@ impl Service {
     }
     /// Hàng đợi của project; None khi đang tắt chụp. Mỗi project một hàng đợi, dùng chung thiết bị nên chạy lần lượt.
     pub fn queue(&self, e: &Entry) -> Option<Arc<Queue>> {
-        if !self.o.jobs { return None; }
+        if !self.o.jobs || e.host.is_some() { return None; }
         let mut q = self.queues.lock().unwrap();
         Some(q.entry(e.id.clone()).or_insert_with(|| {
             let q = Queue::new(&e.root, &e.name, Config { devices: self.o.devices.clone(), auto_devices: self.o.auto_devices, workers: self.o.workers, lock: self.lock.clone(), runner: self.o.runner.clone(), changed: self.o.on_jobs.clone() });

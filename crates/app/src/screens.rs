@@ -102,7 +102,7 @@ impl AppView {
     }
     pub fn capture_btn(&self, d: &Data, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let stale = d.count(Filter::Stale);
-        if stale > 0 { main_btn("capture", format!("Chụp lại ({stale})…")) } else { btn("capture", "Chụp lại…") }.on_click(cx.listener(|v, _, w, cx| v.ask_capture(None, false, w, cx)))
+        no_capture(if stale > 0 { main_btn("capture", format!("Chụp lại ({stale})…")) } else { btn("capture", "Chụp lại…") }, self.client()).on_click(cx.listener(|v, _, w, cx| v.ask_capture(None, false, w, cx)))
     }
     /// Lưới ảnh, có bộ lọc riêng theo tình trạng ảnh.
     fn grid_page(&mut self, d: &Arc<Data>, cx: &mut Context<Self>) -> AnyElement {
@@ -113,7 +113,7 @@ impl AppView {
         let ids: Vec<String> = if self.filter == Filter::All && self.query(cx).trim().is_empty() { vec![] } else {
             self.rows.iter().filter_map(|r| if let Row::Cards(l) = r { Some(l) } else { None }).flatten().map(|i| &d.screens[*i]).filter(|s| !s["path"].is_null()).filter_map(|s| s.str("id").map(str::to_string)).collect() };
         let head = row().flex_none().flex_wrap().gap(px(6.)).px(px(14.)).py(px(12.)).border_b_1().border_color(LINE).children(chips).child(grow())
-            .when(!ids.is_empty(), |b| b.child(btn("capture-these", format!("Chụp lại {} màn này…", ids.len())).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(ids.clone()), false, w, cx)))));
+            .when(!ids.is_empty(), |b| b.child(no_capture(btn("capture-these", format!("Chụp lại {} màn này…", ids.len())), self.client()).on_click(cx.listener(move |v, _, w, cx| v.ask_capture(Some(ids.clone()), false, w, cx)))));
         let list = if self.rows.is_empty() { text("Không có màn nào khớp.", MUTED).p(px(16.)).into_any_element() } else { list(self.grid.clone(), cx.processor(|v: &mut Self, k: usize, _, cx| v.grid_row(k, cx))).flex_1().min_h_0().into_any_element() };
         col().flex_1().min_h_0().child(head).child(list).into_any_element()
     }

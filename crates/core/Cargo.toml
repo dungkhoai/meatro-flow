@@ -27,6 +27,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "
 futures-util = { version = "0.3", default-features = false }
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 base64 = "0.22"
+getrandom = "0.3"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -1,6 +1,6 @@
 # Thay đổi
 
-## Chưa phát hành
+## 0.6.0
 
 - **Meatro Flow R**: viết lại bằng Rust toàn bộ app desktop, CLI `mflow`, MCP, server mock và hàng đợi chụp. Giao diện gpui-kit, không còn Electron.
 - **Dữ liệu nằm ngoài source code** (`~/.meatro-flow/projects/`), mọi worktree và bản clone của một repo dùng chung. Tạo project chỉ cần
@@ -12,6 +12,16 @@
   chứ không ghi đè. Ảnh JPEG, GIF của EVD hiện đúng chiều, khoanh được và có ảnh cắt cho agent.
 - Server chỉ nhận yêu cầu gọi bằng localhost, địa chỉ IP hoặc tên máy này, chặn trang web lạ trỏ tên miền về máy.
 - Đóng gói `.deb`, `.tar.gz`, `.dmg` và bộ cài Windows trong `packaging/`.
+- **Làm việc giữa hai máy**: máy có project bật chế độ host và gửi link; máy khác nối vào (chế độ client) là xem và sửa được task, EVD,
+  nhắn agent trên project đó. Nối qua mạng nội bộ, Cloudflare hoặc ngrok; mỗi người một token, thu hồi riêng được. Client nối được nhiều
+  máy host. Ở chế độ client các nút chụp lại và mở màn trên thiết bị bị tắt.
+
+Lưu ý khi cài:
+
+- Bản macOS và Windows chưa ký số nên hệ điều hành sẽ cảnh báo ở lần mở đầu.
+- Lần chụp đầu và `mflow clean` đổi ảnh PNG sang WebP; bản Electron 0.5.0 không so sánh được ảnh WebP.
+
+Bản Electron (mã nguồn cũ, không có trong bộ cài này):
 
 - Sơ đồ màn hình hết lag với app lớn: thẻ dùng ảnh thu nhỏ (tạo ở luồng riêng, lưu lại cho lần mở sau), phóng to mới dùng ảnh gốc. Đo trên app 164 màn: kéo khi xem toàn cây từ 4 lên 60 hình/giây, RAM giao diện từ khoảng 930 xuống 330 MB.
 - Bố cục sơ đồ tính ở luồng riêng; chọn màn hoặc đổi task chỉ vẽ lại thẻ thay đổi.

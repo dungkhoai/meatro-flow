@@ -42,18 +42,22 @@ impl Server {
     /// Chạy ở luồng riêng. Cổng bận thì trả lỗi AddrInUse.
     pub fn start(svc: Arc<Service>, host: &str, port: u16) -> std::io::Result<Self> {
         let l = std::net::TcpListener::bind((host, port))?;
-        l.set_nonblocking(true)?;
-        let port = l.local_addr()?.port();
         // Mở cho máy khác trong mạng (--host): nhận thêm tên của máy này.
         let mut names = vec![host.to_lowercase()];
         if !l.local_addr()?.ip().is_loopback() && let Some(n) = output("hostname", &[]).map(|n| n.trim().to_lowercase()).filter(|n| !n.is_empty()) { names.extend([format!("{n}.local"), format!("{n}.lan"), n]); }
         let names: Arc<[String]> = names.into();
+        Self::listen(l, move |a, r| handle(svc.clone(), names.clone(), a, r))
+    }
+    /// Nhận yêu cầu ở `l`, trả lời bằng `f`. Bỏ `Server` là ngắt luôn mọi kết nối.
+    pub(crate) fn listen<F: Future<Output = Response> + Send + 'static>(l: std::net::TcpListener, f: impl Fn(SocketAddr, Request) -> F + Clone + Send + Sync + 'static) -> std::io::Result<Self> {
+        l.set_nonblocking(true)?;
+        let port = l.local_addr()?.port();
         let (stop, stopped) = tokio::sync::oneshot::channel();
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
         let thread = std::thread::spawn(move || {
             rt.block_on(async move {
                 let Ok(l) = tokio::net::TcpListener::from_std(l) else { return };
-                let app = axum::Router::new().fallback(move |ConnectInfo(a): ConnectInfo<SocketAddr>, r: Request| handle(svc.clone(), names.clone(), a, r));
+                let app = axum::Router::new().fallback(move |ConnectInfo(a): ConnectInfo<SocketAddr>, r: Request| f(a, r));
                 tokio::select! { _ = axum::serve(l, app.into_make_service_with_connect_info::<SocketAddr>()) => {}, _ = stopped => {} }
             });
             rt.shutdown_background();
@@ -84,9 +88,9 @@ fn send(status: u16, body: impl Into<Body>, kind: &str) -> Response {
     r.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     r
 }
-fn reply(status: u16, v: &Value) -> Response { send(status, v.to_string(), JSON) }
-fn error(status: u16, msg: impl std::fmt::Display) -> Response { reply(status, &json!({ "error": msg.to_string() })) }
-fn not_found() -> Response { error(404, "not found") }
+pub(crate) fn reply(status: u16, v: &Value) -> Response { send(status, v.to_string(), JSON) }
+pub(crate) fn error(status: u16, msg: impl std::fmt::Display) -> Response { reply(status, &json!({ "error": msg.to_string() })) }
+pub(crate) fn not_found() -> Response { error(404, "not found") }
 fn mime(name: &str) -> &'static str {
     match name.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8", "js" => "text/javascript; charset=utf-8", "css" => "text/css; charset=utf-8", "png" => "image/png", "webp" => "image/webp", "svg" => "image/svg+xml", "woff2" => "font/woff2",
@@ -145,8 +149,10 @@ fn decode(s: &str) -> Option<String> {
 
 const LOCAL: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 fn host_name(h: &str) -> String { url::Url::parse(&format!("http://{h}")).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default() }
-struct Who { loopback: bool, local: bool, origin_ok: bool, agent: &'static str }
+pub(crate) struct Who { loopback: bool, local: bool, origin_ok: bool, agent: &'static str }
 impl Who {
+    /// Người vào qua cổng chia sẻ: `share` đã kiểm tra token và chặn việc không được làm, phần còn lại coi như ngồi ở máy này.
+    pub(crate) const GUEST: Self = Self { loopback: false, local: true, origin_ok: true, agent: "client" };
     fn new(a: SocketAddr, h: &HeaderMap) -> Self {
         let get = |k: header::HeaderName| h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
         let to = host_name(get(header::HOST));
@@ -186,7 +192,7 @@ async fn handle(svc: Arc<Service>, names: Arc<[String]>, addr: SocketAddr, req: 
 }
 
 /// Ảnh/video QC tải lên: ghi thẳng ra đĩa, quá cỡ thì dừng ngay.
-async fn upload(path: &str, q: HashMap<String, String>, body: Body) -> Result<Response> {
+pub(crate) async fn upload(path: &str, q: HashMap<String, String>, body: Body) -> Result<Response> {
     let id = path.trim_start_matches("/p/").split('/').next().unwrap_or("");
     let Some(e) = get_project(id) else { return Ok(error(404, format!("Không có project {id}. Mở / để chọn project."))) };
     let p = load_project(&e.root)?;
@@ -250,7 +256,7 @@ async fn mcp_http(svc: Arc<Service>, method: Method, h: &HeaderMap, body: Body, 
 
 fn agent_state(hub: &Hub, id: &str, local: bool) -> Value { json!({ "messages": hub.list(id), "clients": hub.clients(id), "allowed": hub.allowed(id), "canWrite": local }) }
 
-fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap<String, String>, h: &HeaderMap, body: &[u8], who: &Who) -> Result<Response> {
+pub(crate) fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap<String, String>, h: &HeaderMap, body: &[u8], who: &Who) -> Result<Response> {
     let read = || -> Result<Value> { if body.is_empty() { Ok(json!({})) } else { Ok(serde_json::from_slice(body)?) } };
     let ids = |v: &Value| v.arr("ids").iter().map(text_of).collect::<Vec<_>>();
     let m = method.as_str();
@@ -301,8 +307,11 @@ fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap<String, St
         }
         ("GET", "/") => viewer("index.html"),
         ("GET", "/api/graph") => {
+            let stamp = crate::share::stamp(svc, &e); // lấy trước khi đọc: sửa trong lúc đọc thì lần sau thấy khác
             let mut v = graph::build_graph(&load()?)?;
-            v["project"] = json!({ "id": id, "root": root.to_string_lossy() });
+            // Client không cần biết thư mục trên máy này.
+            v["project"] = if who.agent == Who::GUEST.agent { json!({ "id": id }) } else { json!({ "id": id, "root": root.to_string_lossy() }) };
+            v["stamp"] = json!(stamp);
             v["jobs"] = queue.iter().flat_map(|q| q.list()).map(|j| j.to_json()).collect();
             (v["jobsEnabled"], v["watch"]) = (json!(queue.is_some()), json!(queue.is_some() && svc.o.watch));
             v["agent"] = agent_state(&svc.hub, id, who.local);
@@ -326,7 +335,7 @@ fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap<String, St
         }
         // ---- ảnh QC ----
         ("GET", s) if s.starts_with("/qc/files/") => media(h, inside(data_dir(root).join("qc/files"), &s["/qc/files/".len()..])),
-        ("PATCH", "/api/qc") => { let b = read()?; return ok(json!(edit(root, |p| qc::update_images(p, &ids(&b), &b))?)); }
+        ("PATCH", "/api/qc") => { let b = read()?; return ok(json!(edit(root, |p| qc::set_images(p, &ids(&b), &b))?)); }
         ("DELETE", "/api/qc") => { let b = read()?; return ok(json!(edit(root, |p| qc::delete_images(p, &ids(&b)))?)); }
         // ---- dung lượng ----
         ("GET", "/api/storage") => return ok(storage::plan(&load()?, g("keep").and_then(|k| k.parse().ok()), g("runs").and_then(|k| k.parse().ok()))?.to_json()),
