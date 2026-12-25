@@ -7,7 +7,9 @@ import ScreenPanel from './ScreenPanel.jsx';
 import Compare from './Compare.jsx';
 import Review from './Review.jsx';
 import ScreensPage from './pages/ScreensPage.jsx';
-import TasksPage from './pages/TasksPage.jsx';
+import TasksPage, { orderTasks } from './pages/TasksPage.jsx';
+import TaskPanel, { NewTask } from './TaskPanel.jsx';
+import ShareDialog from './Share.jsx';
 import { PickFiles, QcPage, QcPanel } from './pages/QcPage.jsx';
 import StorageDialog from './Storage.jsx';
 import { GROUPS, groupImages, upload, useDropFiles } from './qcUtil.js';
@@ -19,9 +21,9 @@ import { CaptureButton, CaptureDialog, activeJob, queuedJobs } from './JobsUI.js
 import { currentProjectId, projectUrl } from './Projects.jsx';
 import { ActivityBar, KEYS, Palette, Resizer, StatusBar, TbButton, ThemeButton, TitleBar, themeCommands, usePane, useShortcuts } from './Shell.jsx';
 import { BottomPanel, SideBar, problemsOf } from './Side.jsx';
-import { OPEN, STATUS, api, fmtTime, parseRoute, plain, reportedVersion, routeHash, store } from './util.js';
+import { NO_CAPTURE, OPEN, STATUS, api, fmtTime, parseRoute, plain, reportedVersion, routeHash, store, useStored } from './util.js';
 
-const TITLES = { flow: 'Sơ đồ', screens: 'Lưới', tasks: 'Task', runs: 'Lượt chụp', agent: 'Agent', qc: 'Ảnh QC', help: 'Hướng dẫn' };
+const TITLES = { flow: 'Sơ đồ', screens: 'Lưới', tasks: 'Task', qc: 'EVD', runs: 'Lượt chụp', agent: 'Agent', help: 'Hướng dẫn' };
 const isMap = (page) => page === 'flow' || page === 'screens'; // hai cách xem của cùng trang Màn hình
 const narrow = () => matchMedia('(max-width: 760px)').matches;
 
@@ -39,6 +41,11 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [onlyNotes, setOnlyNotes] = useState(false);
   const [showBack, setShowBack] = useState(false);
+  const [fade, setFade] = useStored('mflow.fade', 'off'); // làm mờ màn không liên quan
+  const [taskView, setTaskView] = useStored('mflow.tasks', 'board');
+  const [sort, setSort] = useState(null);
+  const [follow, setFollow] = useState(() => parseRoute().screen); // màn đang theo luồng; route.screen là màn đang xem
+  const [share, setShare] = useState(false);
   const [group, setGroup] = useState(null); // chỉ xem một nhóm màn
   const [taskFilter, setTaskFilter] = useState({});
   const [compare, setCompare] = useState(null);
@@ -67,7 +74,7 @@ export default function App() {
     try {
       const res = await fetch('api/graph', { cache: 'no-store' });
       const text = await res.text();
-      if (!res.ok) throw new Error(text);
+      if (!res.ok) { let m = text; try { m = JSON.parse(text).error ?? text; } catch { /* không phải JSON */ } throw new Error(m); }
       setError(null);
       if (text === raw.current) return;
       raw.current = text;
@@ -79,13 +86,33 @@ export default function App() {
 
   // Tự cập nhật khi screens.yaml, notes.yaml, ảnh hoặc lượt chạy thay đổi; có job đang chạy thì nhanh hơn.
   const busy = Boolean(graph?.jobs?.some((j) => j.status === 'running' || j.status === 'queued') || graph?.agent?.clients.length);
+  const client = Boolean(graph?.client);
   useEffect(() => {
+    if (client) return undefined;
     load();
     const t = setInterval(() => { if (!document.hidden) load(); }, busy ? 1200 : 4000);
     return () => clearInterval(t);
-  }, [load, busy]);
+  }, [load, busy, client]);
+  // Project của máy host: giữ một yêu cầu chờ thay đổi thay vì hỏi liên tục, vì tunnel miễn phí tính theo số yêu cầu.
+  useEffect(() => {
+    if (!client) return undefined;
+    let alive = true;
+    const rest = (ms) => new Promise((r) => { setTimeout(r, ms); });
+    (async () => {
+      while (alive) {
+        if (document.hidden) { await rest(1000); continue; }
+        try {
+          const since = JSON.parse(raw.current).stamp;
+          const { stamp } = await api(`api/wait?since=${encodeURIComponent(since)}`);
+          if (alive && stamp !== since) await load(); else if (alive) setError(null);
+        } catch (e) { if (alive) setError(e.message); await rest(5000); }
+      }
+    })();
+    return () => { alive = false; };
+  }, [load, client]);
 
-  const go = useCallback((next) => {
+  const go = useCallback((next, { keep = false } = {}) => {
+    if (!keep && 'screen' in next) setFollow(next.screen);
     setRoute((cur) => {
       const r = { ...cur, ...next };
       history.replaceState(null, '', routeHash(r));
@@ -98,22 +125,27 @@ export default function App() {
     // Chờ khung chi tiết mở xong mới căn, nếu không màn sẽ lệch hoặc bị che.
     if (id) setTimeout(() => (center ? flowApi.current?.focus(id) : flowApi.current?.reveal(id)), 90);
   }, [go]);
+  /** Xem lướt một màn trong chuỗi: đổi khung chi tiết và đưa sơ đồ tới đó, luồng đang theo giữ nguyên. */
+  const peek = useCallback((id) => { go({ screen: id }, { keep: true }); setTimeout(() => flowApi.current?.focus(id), 90); }, [go]);
+  const newTask = useCallback(() => { go({ page: 'tasks', sub: 'new', screen: null }); }, [go]);
 
   useEffect(() => {
     const onHash = () => {
       const r = parseRoute();
       setRoute(r);
+      setFollow(r.screen);
       if (r.page === 'flow' && r.screen) flowApi.current?.focus(r.screen);
     };
     const onKey = (e) => {
       if (e.target.matches?.('input, textarea, select')) return;
-      if (e.key === 'Escape') { if (route.page === 'qc') go({ sub: null }); else select(null); }
+      if (e.key === 'Escape') { if (route.page === 'qc' || route.page === 'tasks') go({ sub: null }); else select(null); }
+      if ((e.key === 'n' || e.key === 'N') && route.page === 'tasks' && !e.ctrlKey && !e.metaKey && !e.altKey && !document.querySelector('.modal-back, .palette-back')) { e.preventDefault(); newTask(); }
       if ((e.key === 'f' || e.key === 'F') && route.page === 'flow') flowApi.current?.fit();
     };
     window.addEventListener('hashchange', onHash);
     document.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('hashchange', onHash); document.removeEventListener('keydown', onKey); };
-  }, [select, route.page]);
+  }, [select, go, newTask, route.page]);
 
   // Mọi thay đổi ghi chú: gọi API rồi tải lại ngay.
   const mutate = useCallback(async (url, method, body) => {
@@ -140,7 +172,9 @@ export default function App() {
 
   useEffect(() => { if (!notice) return undefined; const t = setTimeout(() => setNotice(null), 5000); return () => clearTimeout(t); }, [notice]);
 
-  const trail = useTrail(route.page === 'flow' ? route.screen : null, byId); // chuỗi màn đang đi trên sơ đồ
+  const anchor = route.screen ? (byId[follow] ? follow : route.screen) : null;
+  const trail = useTrail(route.page === 'flow' ? anchor : null, byId); // chuỗi màn đang đi trên sơ đồ
+  const taskRows = useMemo(() => (graph ? orderTasks({ graph, byId, search: route.page === 'tasks' ? search : '', filter: taskFilter, list: taskView === 'list', sort }) : []), [graph, byId, search, route.page, taskFilter, taskView, sort]);
 
   // Màn được chọn nằm ngoài nhóm đang xem thì chuyển sang nhóm của nó.
   const selGroup = byId[route.screen] && (byId[route.screen].group ?? 'Khác');
@@ -164,7 +198,7 @@ export default function App() {
     });
   };
 
-  // ---- ảnh QC ----
+  // ---- ảnh EVD ----
   const openImage = useCallback((id) => go({ page: 'qc', sub: id, screen: null }), [go]);
   const addFiles = async (files) => {
     if (adding) return;
@@ -199,13 +233,15 @@ export default function App() {
   if (!graph) return <p className="muted" style={{ padding: 16 }}>Đang tải…</p>;
 
   const page = TITLES[route.page] ? route.page : 'flow';
-  const screen = page === 'qc' ? null : byId[route.screen];
+  const screen = page === 'qc' || page === 'tasks' ? null : byId[route.screen];
   const imageOf = (n) => graph.qc.find((e) => e.id === n?.image);
   const reviewing = review && graph.notes.find((n) => n.id === review.ids[review.at] && (byId[n.screen] || imageOf(n)));
   const qcShown = qcPick === null ? qcGroups : qcGroups.filter((g) => g.key === qcPick);
   const image = page === 'qc' && graph.qc.find((e) => e.id === route.sub);
   const qcOpen = graph.notes.filter((n) => n.image && OPEN.has(n.status)).length;
-  const openNote = (n) => (n.image ? openImage(n.image) : select(n.screen));
+  const task = page === 'tasks' && graph.notes.find((n) => n.id === route.sub);
+  const openTask = (id) => go({ page: 'tasks', sub: id, screen: null });
+  const onMap = (id) => { store.set('mflow.view', 'flow'); go({ page: 'flow', sub: null, screen: id }); setTimeout(() => flowApi.current?.focus?.(id), 150); };
   const openTasks = graph.notes.filter((n) => OPEN.has(n.status)).length;
   const toReview = graph.notes.filter((n) => n.status === 'review').length;
   const asking = agentPending(graph);
@@ -227,8 +263,8 @@ export default function App() {
 
   const nav = [
     { key: 'flow', label: 'Màn hình', icon: Icon.flow },
-    { key: 'qc', label: 'Ảnh QC', hint: qcOpen ? `Ảnh QC: ${qcOpen} lỗi chưa đóng` : 'Ảnh QC', icon: Icon.qc },
     { key: 'tasks', label: 'Task', hint: toReview ? `Task: ${toReview} chờ bạn kiểm tra` : 'Task', icon: Icon.tasks, badge: openTasks },
+    { key: 'qc', label: 'EVD', hint: qcOpen ? `EVD: ${qcOpen} lỗi chưa đóng` : 'EVD: ảnh, video bằng chứng', icon: Icon.qc },
     { key: 'runs', label: 'Lượt chụp', hint: lastFailed ? `Lượt chụp gần nhất lỗi ${lastFailed} màn` : 'Lượt chụp', icon: Icon.runs, badge: lastFailed, bad: true },
     { key: 'agent', label: 'Agent', hint: asking ? `Agent: ${asking} việc chờ bạn trả lời` : 'Agent', icon: Icon.agent, badge: asking },
   ];
@@ -236,8 +272,11 @@ export default function App() {
   const cmd = (id, label, run, keys) => ({ id, kind: 'Lệnh', command: true, label, run, keys });
   const items = palette === null ? [] : [
     ...graph.screens.map((s) => ({ id: `s-${s.id}`, kind: 'Màn', icon: s.parent ? Icon.state : Icon.screen, label: s.name, detail: s.id, run: () => (isMap(page) ? select(s.id, { center: true }) : go({ page: 'flow', sub: null, screen: s.id })) })),
-    ...graph.notes.map((n) => ({ id: `n-${n.id}`, kind: STATUS[n.status], icon: Icon.tasks, label: `${n.id} ${n.text}`, detail: byId[n.screen]?.name ?? n.screen ?? 'Ảnh QC', run: () => (n.image ? openImage(n.image) : go({ page: 'tasks', sub: null, screen: n.screen })) })),
+    ...graph.notes.map((n) => ({ id: `n-${n.id}`, kind: STATUS[n.status], icon: Icon.tasks, label: `${n.id} ${n.text}`, detail: byId[n.screen]?.name ?? n.screen ?? 'Ảnh EVD', run: () => openTask(n.id) })),
     ...projects.filter((x) => x.id !== currentProjectId() && !x.missing && !x.error).map((x) => ({ id: `p-${x.id}`, kind: 'Project', icon: Icon.folder, label: x.name, detail: x.root, run: () => { location.href = projectUrl(x.id); } })),
+    ...graph.qc.map((e) => ({ id: `e-${e.id}`, kind: 'EVD', icon: Icon.qc, label: `${e.id} ${e.note || e.name}`, detail: byId[e.screen]?.name ?? e.version, run: () => openImage(e.id) })),
+    cmd('task-new', 'Thêm task…', newTask, page === 'tasks' ? 'N' : undefined),
+    ...(client ? [] : [cmd('capture', 'Chụp lại ảnh…', () => setCapture({ group: isMap(page) ? group : null })), cmd('share', 'Cho máy khác kết nối…', () => setShare(true))]),
     ...Object.entries(TITLES).map(([k, l]) => cmd(`go-${k}`, isMap(k) ? `Mở: Màn hình (${l})` : `Mở: ${l}`, () => (isMap(k) ? setView(k) : go({ page: k, sub: null })))),
     ...(toReview ? [cmd('review', `Kiểm tra lần lượt ${toReview} task đã sửa`, () => startReview())] : []),
     cmd('problems', 'Xem vấn đề của bản đồ màn hình', () => showPanel('problems')),
@@ -282,9 +321,18 @@ export default function App() {
                     {page === 'flow' && <>
                       {openTasks > 0 && <label className="check"><input type="checkbox" checked={onlyNotes} onChange={(e) => setOnlyNotes(e.target.checked)} /> Có task</label>}
                       <label className="check" title="Hiện cả các đường quay lại màn trước"><input type="checkbox" checked={showBack} onChange={(e) => setShowBack(e.target.checked)} /> Đường quay về</label>
+                      <label className="check" title="Khi chọn một màn, chỉ giữ rõ các màn nối với nó và chuỗi màn dẫn tới nó"><input type="checkbox" checked={fade === 'on'} onChange={(e) => setFade(e.target.checked ? 'on' : 'off')} /> Làm mờ màn không liên quan</label>
                     </>}
                   </div>
                 ) : <b className="page-title">{TITLES[page]}</b>}
+                {page === 'tasks' && graph.notes.length > 0 && (
+                  <div className="tools">
+                    <div className="seg" role="group" aria-label="Cách xem task">
+                      {[['board', 'Bảng'], ['list', 'Danh sách']].map(([k, l]) => <button key={k} type="button" className={taskView === k ? 'on' : ''} aria-pressed={taskView === k} onClick={() => setTaskView(k)}>{l}</button>)}
+                    </div>
+                    <button type="button" className="btn small primary" title="Phím N" onClick={newTask}>Thêm task</button>
+                  </div>
+                )}
                 {page === 'qc' && (
                   <div className="tools">
                     <label className="check"><span className="tool-label">Gom theo</span> <select className="group-pick" value={qcBy} onChange={(e) => setQcBy(e.target.value)}>{Object.entries(GROUPS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -296,15 +344,21 @@ export default function App() {
                 {page === 'runs' && <><span className="spacer" /><button type="button" className="btn small" onClick={() => setStorage(true)}>Dọn dung lượng…</button></>}
                 {(isMap(page) || page === 'runs') && <CaptureButton graph={graph} group={isMap(page) ? group : null} onCapture={setCapture} />}
               </div>
+              {graph.opened && (
+                <div className="opened-bar"><span>Màn <b>{byId[graph.opened]?.name ?? graph.opened}</b> đang mở trên máy với dữ liệu mẫu.</span><span className="spacer" />
+                  {!client && <button type="button" className="btn small" onClick={() => mutate('api/opened', 'DELETE').catch((e) => setNotice(e.message))}>Dừng dữ liệu mẫu</button>}
+                </div>
+              )}
+              {error && <p className="offline-bar" role="status">{client ? error : 'Mất kết nối với app.'} Đang thử nối lại, dữ liệu đang hiện là bản cũ.</p>}
               <section className={`viewport${page === 'flow' || page === 'help' ? '' : ' scroll'}`}>
                 {page === 'help' && <HelpPage tab={route.sub} onTab={(sub) => go({ sub })} screen={graph.screens.find((s) => s.path && !s.parent && s.actions.length)?.id ?? graph.screens[0]?.id} root={graph.project.root} />}
                 {page === 'flow' && (
                   <ReactFlowProvider key={group ?? ''}>
-                    <FlowCanvas graph={view} trail={trail} showBack={showBack} selected={route.screen} search={search} onlyNotes={onlyNotes} onSelect={select} apiRef={flowApi} />
+                    <FlowCanvas graph={view} trail={trail} showBack={showBack} selected={anchor} now={route.screen} fade={fade === 'on'} search={search} onlyNotes={onlyNotes} onSelect={select} apiRef={flowApi} />
                   </ReactFlowProvider>
                 )}
                 {page === 'screens' && <ScreensPage key={route.sub ?? 'all'} initial={route.sub} graph={view} search={search} selected={route.screen} onSelect={select} onCapture={setCapture} />}
-                {page === 'tasks' && <TasksPage graph={graph} byId={byId} search={search} filter={taskFilter} onSelect={openNote} onCompare={compareNote} onReview={startReview} onMap={() => setView('screens')} onQc={() => openImage(null)} mutate={mutate} />}
+                {page === 'tasks' && <TasksPage graph={graph} byId={byId} rows={taskRows} list={taskView === 'list'} sort={sort} setSort={setSort} open={route.sub} onOpen={openTask} onNew={newTask} onCompare={compareNote} onReview={startReview} onMap={() => setView('screens')} onQc={() => openImage(null)} mutate={mutate} />}
                 {page === 'runs' && <RunsPage graph={graph} byId={byId} sub={route.sub} onSelect={select} onCompare={openCompare} onLog={() => showPanel('output')} mutate={mutate} />}
                 {page === 'qc' && <QcPage groups={qcShown} by={qcBy} notesOf={notesOf} byId={byId} selected={image?.id} onOpen={openImage} onFiles={addFiles} over={dropping} version={qcVersion.trim()} filtered={Boolean(graph.qc.length)}
                   onRename={(g, version) => mutate('api/qc', 'PATCH', { ids: g.items.map((e) => e.id), version }).catch((e) => setNotice(e.message))} />}
@@ -312,7 +366,7 @@ export default function App() {
               </section>
               {page === 'flow' && trail && <>
                 {strip.open && <Resizer pane={strip} edge="bottom" min={176} max={420} label="Độ cao chuỗi màn" />}
-                <FlowStrip graph={graph} byId={byId} trail={trail} pane={strip} onPick={(id) => select(id, { center: true })} />
+                <FlowStrip graph={graph} byId={byId} trail={trail} now={route.screen} pane={strip} onPeek={peek} onPick={(id) => select(id, { center: true })} />
               </>}
             </main>
             {image && <>
@@ -320,6 +374,13 @@ export default function App() {
               <aside className="panel" style={{ width: detail.size }} aria-label={`Ảnh ${image.id}`}>
                 <QcPanel key={image.id} image={image} graph={graph} byId={byId} order={qcShown.flatMap((g) => g.items.map((e) => e.id))} mutate={mutate} onOpen={openImage} onReview={startReview}
                   onScreen={(id) => go({ page: 'flow', sub: null, screen: id })} onAdded={async (e) => { await load(); openImage(e.id); }} />
+              </aside>
+            </>}
+            {(task || (page === 'tasks' && route.sub === 'new')) && <>
+              <Resizer pane={detail} edge="right" min={320} max={760} label="Độ rộng khung chi tiết" />
+              <aside className="panel" style={{ width: detail.size }} aria-label={task ? `Task ${task.id}` : 'Thêm task'}>
+                {task ? <TaskPanel key={task.id} note={task} graph={graph} byId={byId} rows={taskRows} mutate={mutate} onOpen={openTask} onScreen={onMap} onImage={openImage} onCompareNote={compareNote} onReview={(id) => startReview(id, [id])} />
+                  : <NewTask graph={graph} byId={byId} filter={taskFilter} mutate={mutate} onClose={() => openTask(null)} onDone={(n) => { setNotice(`Đã thêm ${n.id}`); openTask(n.id); }} />}
               </aside>
             </>}
             {screen && <>
@@ -344,20 +405,22 @@ export default function App() {
         <button type="button" className="sb-item" title="Xem vấn đề" onClick={() => (bottom.open && tab === 'problems' ? bottom.setOpen(false) : showPanel('problems'))}>{Icon.error()} {errors} {Icon.issues()} {problems.length - errors}</button>
         {(job || queued > 0) && (
           <button type="button" className="sb-item" title="Xem log" onClick={() => showPanel('output')}>
-            <span className="spin" /> {job ? (p?.current?.includes('build') ? 'Đang build app' : `Đang chụp ${p ? `${p.done + p.failed}/${p.total} màn` : ''}`) : 'Chờ tới lượt chụp'}{p?.failed ? ` · ${p.failed} lỗi` : ''}{queued && job ? ` · ${queued} job chờ` : ''}
+            <span className="spin" /> {job ? (job.mode === 'open' ? 'Đang mở màn trên máy' : p?.current?.includes('build') ? 'Đang build app' : `Đang chụp ${p ? `${p.done + p.failed}/${p.total} màn` : ''}`) : 'Chờ tới lượt chụp'}{p?.failed ? ` · ${p.failed} lỗi` : ''}{queued && job ? ` · ${queued} job chờ` : ''}
           </button>
         )}
         {notice && <span className="sb-item" role="status">{notice}</span>}
-        {error && <span className="sb-item">Mất kết nối với app, đang thử lại</span>}
       </>}>
+        {graph.client && <span className={`sb-item ${error ? 'error-text' : 'go'}`} title={`${NO_CAPTURE}. Dữ liệu nằm ở máy host.`}>{Icon.monitor()} {error ? 'Mất kết nối tới' : 'Chế độ client ·'} {graph.client.host}</span>}
+        {graph.hosting != null && <button type="button" className="sb-item ok-text" title="Chế độ host" onClick={() => setShare(true)}>{Icon.radio()} Đang mở host{graph.hosting > 0 ? ` · ${graph.hosting} máy` : ''}</button>}
         {stale > 0 && <button type="button" className="sb-item" title="Xem các màn cần chụp lại" onClick={() => go({ page: 'screens', sub: 'stale' })}>{stale} màn cần chụp lại</button>}
         <button type="button" className="sb-item" title="Mở trang Agent" onClick={() => go({ page: 'agent', sub: null })}>{Icon.agent()} {agent ? `${agent.name}: ${agent.waiting ? 'đang chờ việc' : 'đang làm'}` : 'Chưa có agent'}</button>
         <ThemeButton />
       </StatusBar>
 
       {palette !== null && <Palette key={palette} items={items} initial={palette} onClose={() => setPalette(null)} />}
-      {reviewing && <Review key={reviewing.id} note={reviewing} screen={byId[reviewing.screen]} image={imageOf(reviewing)} images={graph.qc} at={review.at} total={review.ids.length} onStep={stepReview} onDecide={decide}
+      {reviewing && <Review key={reviewing.id} note={reviewing} screen={byId[reviewing.screen]} image={imageOf(reviewing)} images={graph.qc} client={client} at={review.at} total={review.ids.length} onStep={stepReview} onDecide={decide}
         onCapture={() => { setReview(null); setCapture({ screens: [reviewing.screen] }); }} onClose={() => setReview(null)} />}
+      {share && <ShareDialog project={graph.project.id} onClose={() => setShare(false)} />}
       {storage && <StorageDialog name={graph.app.name} onClose={() => setStorage(false)} onDone={(m) => { setNotice(m); load(); }} />}
       {capture && <CaptureDialog graph={graph} request={capture} mutate={mutate} onClose={() => setCapture(null)} onStarted={setNotice} />}
       {compare && byId[compare.screen] && (

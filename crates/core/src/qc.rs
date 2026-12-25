@@ -47,7 +47,7 @@ fn save(p: &Project, images: &[Value]) -> Result<()> {
         std::fs::write(dir.join(".gitignore"), "# Video thường nặng nên không commit. Bỏ các dòng này nếu muốn chia sẻ video qua git.\n*.mp4\n*.m4v\n*.mov\n*.webm\n*.part\n")?;
     }
     let tmp = dir.join(format!("images.yaml.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, format!("# Ảnh QC thêm. Lỗi khoanh trên ảnh nằm ở notes.yaml (image: E-…).\n{}", yaml::stringify_checked(&json!({ "images": images }), 0)?))?;
+    std::fs::write(&tmp, format!("# Ảnh EVD. Lỗi khoanh trên ảnh nằm ở notes.yaml (image: E-…).\n{}", yaml::stringify_checked(&json!({ "images": images }), 0)?))?;
     Ok(std::fs::rename(tmp, dir.join("images.yaml"))?)
 }
 

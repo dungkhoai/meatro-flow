@@ -158,6 +158,8 @@ Máy có project và thiết bị là **máy host**, máy kia là **client**. C�
 1. Máy host: trang Project → **Cho máy khác kết nối…** → chọn đường kết nối → **Bật host** → đánh dấu project → điền tên người rồi **Tạo link**.
 2. Client: trang Project → **Nối tới máy host…** → dán link. Nối được nhiều máy host cùng lúc.
 
+Làm được cả trong app lẫn trên bản web. Máy client không mở được app thì chạy `mflow serve` rồi nối từ trình duyệt.
+
 | Đường kết nối | Cần gì | Lưu ý |
 |---|---|---|
 | Mạng nội bộ | cùng Wi-Fi hoặc VPN | `http`, không mã hóa; cổng 4620 (đổi bằng `MFLOW_SHARE_PORT`), tường lửa phải cho qua |
@@ -428,12 +430,13 @@ shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # banner tự chạy, giờ đ�
 ### Dọn dung lượng
 
 `mflow clean` in ra từng mục chiếm bao nhiêu và sẽ xóa gì; thêm `--yes` để xóa. Trên app: nút **Dọn dung lượng…** ở trang
-Lượt chụp hoặc cạnh project ở trang đầu. Ảnh mà task chưa xong còn cần để so trước/sau luôn được giữ. Ảnh QC đã xong và ảnh
+Lượt chụp hoặc cạnh project ở trang đầu. Ảnh mà task chưa xong còn cần để so trước/sau luôn được giữ. Ảnh EVD đã xong và ảnh
 của màn đã xóa khỏi bản đồ chỉ bị dọn khi chọn riêng.
 
 ## Các trang
 
-App và bản web có cùng các trang (trên web, trang EVD vẫn mang tên cũ *Ảnh QC*; phần làm việc giữa hai máy chỉ có trong app).
+App và bản web có cùng các trang và chức năng. Khác nhau ở hai chỗ: trên web chọn thư mục source trong một hộp duyệt thư mục (trình duyệt
+không cho kéo thả thư mục), và chế độ host chỉ bật được khi app đang mở, vì `mflow serve` không giữ đường kết nối.
 **Bản web** dùng khi máy không mở được app, hoặc để xem nhanh bằng trình duyệt: đang mở app thì
 vào http://127.0.0.1:4610, không thì chạy `mflow serve` rồi vào http://127.0.0.1:4600. Danh sách project dùng chung, lưu ở
 `~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó. Đã có server chạy ở cổng 4600 thì `mflow serve`
@@ -447,7 +450,7 @@ Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục *
   bấm đúp để chuyển sang luồng của màn đó.
   Màn có trạng thái là một cụm viền tím, các trạng thái xếp hàng ngang.
 - **Màn hình, Lưới**: danh sách theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
-- **Task**: nút **Thêm task** (`Ctrl+N`) mở form chọn màn, ghi nội dung và khoanh vùng nếu cần. Bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, bấm thẻ để mở chi tiết, ảnh cắt đúng vùng lỗi. Có thêm dạng **Danh sách**: mỗi task một dòng,
+- **Task**: nút **Thêm task** (`Ctrl+N`, trên web là `N`) mở form chọn màn, ghi nội dung và khoanh vùng nếu cần. Bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, bấm thẻ để mở chi tiết, ảnh cắt đúng vùng lỗi. Có thêm dạng **Danh sách**: mỗi task một dòng,
   bấm tiêu đề cột để sắp xếp, bấm ô trạng thái để đổi.
   Cột Chờ kiểm tra cho QC: **Kiểm tra** mở ảnh lúc báo cạnh ảnh mới, chấm **Đạt** hoặc **Chưa đạt** kèm lý do;
   **Kiểm tra lần lượt** đi hết cả cột bằng phím ←/→.

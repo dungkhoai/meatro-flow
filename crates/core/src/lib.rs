@@ -27,6 +27,7 @@ pub mod task;
 pub mod util;
 pub mod validate;
 pub mod versions;
+mod web;
 pub mod yaml;
 
 pub use anyhow::{Error, Result, anyhow, bail};

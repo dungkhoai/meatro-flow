@@ -1,5 +1,5 @@
 // Dải dưới sơ đồ: chuỗi màn dẫn tới màn đang chọn và các màn đi tiếp được từ đó.
-// Bấm (hoặc ←/→) để đi dọc theo luồng, không phải kéo sơ đồ hay tìm trên cây.
+// Bấm (hoặc ←/→) để xem lướt: khung chi tiết và sơ đồ tới màn đó, luồng đang theo giữ nguyên. Bấm đúp (hoặc Enter) để theo luồng của màn đó.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Bits.jsx';
 import Thumb from './Thumb.jsx';
@@ -46,9 +46,10 @@ function around(graph, byId, trail) {
   return { next: [...next], from: [...from] };
 }
 
-function Card({ s, sub, cur, onPick, open }) {
+function Card({ s, sub, now, at, onPeek, onPick, open }) {
+  const cur = s.id === at, pick = !cur && s.id === now;
   return (
-    <button type="button" className={`fcard${cur ? ' cur' : ''}`} aria-current={cur || undefined} title={sub ? `${s.name}\n${sub.startsWith('“') ? 'Bấm ' : ''}${sub}` : s.name} onClick={() => onPick(s.id)}>
+    <button type="button" className={`fcard${cur ? ' cur' : pick ? ' peek' : ''}`} aria-current={s.id === now || undefined} title={sub ? `${s.name}\n${sub.startsWith('“') ? 'Bấm ' : ''}${sub}` : s.name} onClick={(e) => (e.detail === 1 ? onPeek : onPick)(s.id)}>
       <span className="fcard-shot">
         {s.shot ? <Thumb src={s.shot.url} /> : <span className="muted small">Chưa có ảnh</span>}
         {open > 0 && <span className="badge-notes" title={`${open} task mở`}>{open}</span>}
@@ -70,17 +71,19 @@ function cardKeys(e) {
   if (to) to.focus(); else if (d < 0) document.activeElement.blur();
 }
 
-export default function FlowStrip({ graph, byId, trail, pane, onPick }) {
+export default function FlowStrip({ graph, byId, trail, now, pane, onPeek, onPick }) {
   const box = useRef(null);
   const chain = useRef(null);
   const { next, from } = useMemo(() => around(graph, byId, trail), [graph, byId, trail]);
   const openOf = useMemo(() => { const m = {}; for (const n of graph.notes) if (OPEN.has(n.status)) m[n.screen] = (m[n.screen] ?? 0) + 1; return m; }, [graph]);
-  const k = trail.ids.indexOf(trail.at);
+  const k = trail.ids.indexOf(now); // -1: đang xem một màn ngoài chuỗi
   const cur = byId[trail.at];
   const noPath = !cur.path && trail.ids.length === 1;
 
   const go = (d) => {
-    if (trail.ids[k + d]) onPick(trail.ids[k + d]);
+    if (k < 0) { if (d < 0) onPeek(trail.at); else onPick(now); return; }
+    if (trail.ids[k + d]) onPeek(trail.ids[k + d]);
+    else if (d > 0 && now !== trail.at) onPick(now); // hết chuỗi: theo luồng của màn cuối
     else if (d > 0 && next.length === 1) onPick(next[0][0]);
     else if (d > 0) box.current?.querySelector('.fs-next .fcard')?.focus(); // nhiều hướng: để người dùng chọn
   };
@@ -102,8 +105,9 @@ export default function FlowStrip({ graph, byId, trail, pane, onPick }) {
     const el = chain.current, c = el?.querySelector('[aria-current]');
     if (c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' });
     box.current?.querySelector('.fs-next')?.scrollTo({ left: 0 });
-  }, [trail, pane.open]);
+  }, [trail, now, pane.open]);
 
+  const card = (id) => ({ now, at: trail.at, open: openOf[id], onPeek, onPick });
   const via = (labels) => `“${labels.filter(Boolean).join('”, “')}”`;
   const chainSub = (id, i) => {
     if (i === 0) return noPath ? 'chưa có đường vào' : id === graph.app.root ? 'mở app' : byId[id].deepLink ? 'mở deep link' : '';
@@ -114,9 +118,9 @@ export default function FlowStrip({ graph, byId, trail, pane, onPick }) {
   return (
     <section className={`fstrip${pane.open ? '' : ' closed'}`} ref={box} aria-label="Chuỗi màn liên quan" style={pane.open ? { height: pane.size, '--th': `${pane.size - 108}px` } : undefined}>
       <div className="fs-bar">
-        <button type="button" className="icon-btn" title="Màn trước trong chuỗi (←)" aria-label="Màn trước trong chuỗi" disabled={k <= 0} onClick={() => go(-1)}><span className="flip">{Icon.chevron()}</span></button>
-        <button type="button" className="icon-btn" title="Màn tiếp theo (→)" aria-label="Màn tiếp theo" disabled={!trail.ids[k + 1] && !next.length} onClick={() => { if (!pane.open) pane.setOpen(true); go(1); }}>{Icon.chevron()}</button>
-        <span className="ellipsis">{pane.open ? <>Bước {k + 1}/{trail.ids.length}</> : trail.ids.map((id, i) => <React.Fragment key={`${id}-${i}`}>{i > 0 && ' → '}{i === k ? <b>{byId[id].name}</b> : byId[id].name}</React.Fragment>)}</span>
+        <button type="button" className="icon-btn" title="Màn trước trong chuỗi (←)" aria-label="Màn trước trong chuỗi" disabled={k === 0} onClick={() => go(-1)}><span className="flip">{Icon.chevron()}</span></button>
+        <button type="button" className="icon-btn" title="Màn tiếp theo (→)" aria-label="Màn tiếp theo" disabled={k === trail.ids.length - 1 && now === trail.at && !next.length} onClick={() => { if (!pane.open) pane.setOpen(true); go(1); }}>{Icon.chevron()}</button>
+        <span className="ellipsis">{pane.open ? <>{k < 0 ? 'Ngoài chuỗi' : `Bước ${k + 1}/${trail.ids.length}`} · bấm để xem, bấm đúp để theo luồng của màn đó</> : trail.ids.map((id, i) => <React.Fragment key={`${id}-${i}`}>{i > 0 && ' → '}{id === now ? <b>{byId[id].name}</b> : byId[id].name}</React.Fragment>)}</span>
         <span className="spacer" />
         <button type="button" className="icon-btn" title={pane.open ? 'Thu gọn chuỗi màn' : 'Mở chuỗi màn'} aria-label={pane.open ? 'Thu gọn chuỗi màn' : 'Mở chuỗi màn'} aria-expanded={pane.open} onClick={() => pane.setOpen((v) => !v)}><span className={pane.open ? 'down' : 'up'}>{Icon.chevron()}</span></button>
       </div>
@@ -128,23 +132,23 @@ export default function FlowStrip({ graph, byId, trail, pane, onPick }) {
               {trail.ids.map((id, i) => (
                 <React.Fragment key={`${id}-${i}`}>
                   {i > 0 && <span className="fs-arrow" aria-hidden="true">→</span>}
-                  <Card s={byId[id]} sub={chainSub(id, i)} cur={i === k} open={openOf[id]} onPick={onPick} />
+                  <Card s={byId[id]} sub={chainSub(id, i)} {...card(id)} />
                 </React.Fragment>
               ))}
             </div>
           </div>
-          {(next.length > 0 || k === trail.ids.length - 1) && (
+          {(next.length > 0 || trail.ids.at(-1) === trail.at) && (
             <div className="fs-part fs-rest">
               <h4>{next.length ? `Đi tiếp từ ${cur.name} (${next.length})` : 'Đi tiếp'}</h4>
               {next.length
-                ? <div className="fs-row fs-next" onKeyDown={cardKeys}>{next.map(([id, labels]) => <Card key={id} s={byId[id]} sub={via(labels)} open={openOf[id]} onPick={onPick} />)}</div>
+                ? <div className="fs-row fs-next" onKeyDown={cardKeys}>{next.map(([id, labels]) => <Card key={id} s={byId[id]} sub={via(labels)} {...card(id)} />)}</div>
                 : <p className="muted small">Không có nút nào sang màn mới.</p>}
             </div>
           )}
           {from.length > 0 && (
             <div className="fs-part fs-rest">
               <h4>Cũng vào từ ({from.length})</h4>
-              <div className="fs-row" onKeyDown={cardKeys}>{from.map(([id, labels]) => <Card key={id} s={byId[id]} sub={via(labels)} open={openOf[id]} onPick={onPick} />)}</div>
+              <div className="fs-row" onKeyDown={cardKeys}>{from.map(([id, labels]) => <Card key={id} s={byId[id]} sub={via(labels)} {...card(id)} />)}</div>
             </div>
           )}
         </div>

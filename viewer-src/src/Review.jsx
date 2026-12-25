@@ -3,13 +3,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import Select from './Select.jsx';
 import Compare from './Compare.jsx';
 import { imageUrl } from './qcUtil.js';
-import { TYPES, fmtTime, regionStyle, reportedVersion } from './util.js';
+import { NO_CAPTURE, TYPES, fmtTime, regionStyle, reportedVersion } from './util.js';
 
-/** Lỗi trên ảnh QC: đặt cạnh ảnh thêm sau đó của cùng màn, hoặc ảnh app chụp. */
+/** Lỗi trên ảnh EVD: đặt cạnh ảnh thêm sau đó của cùng màn, hoặc ảnh app chụp. */
 function QcCompare({ n, image, screen, images }) {
   const later = images.filter((e) => e.type === 'image' && e.id !== image.id && image.screen && e.screen === image.screen && e.added > (n.created ?? '')).reverse();
   const list = [
-    ...later.map((e) => ({ key: e.id, label: `Ảnh QC ${e.id}${e.version ? ` · bản ${e.version}` : ''} · ${fmtTime(e.added)}`, url: imageUrl(e) })),
+    ...later.map((e) => ({ key: e.id, label: `EVD ${e.id}${e.version ? ` · bản ${e.version}` : ''} · ${fmtTime(e.added)}`, url: imageUrl(e) })),
     ...(screen?.shot ? [{ key: 'app', label: `Ảnh app chụp · ${fmtTime(screen.shot.capturedAt)}`, url: screen.shot.url }] : []),
   ];
   const [key, setKey] = useState(list[0]?.key);
@@ -24,7 +24,7 @@ function QcCompare({ n, image, screen, images }) {
   );
 }
 
-export default function Review({ note: n, screen, image, images, at, total, onStep, onDecide, onCapture, onClose }) {
+export default function Review({ note: n, screen, image, images, client, at, total, onStep, onDecide, onCapture, onClose }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,7 @@ export default function Review({ note: n, screen, image, images, at, total, onSt
           <button type="button" className="btn small" disabled={at === total - 1} onClick={() => onStep(1)}>Sau →</button>
         </>}
         <span className="spacer" />
-        {(!before || before.v === now) && screen?.path && <button type="button" className="btn" onClick={onCapture}>Chụp lại màn này…</button>}
+        {(!before || before.v === now) && screen?.path && <button type="button" className="btn" disabled={client} title={client ? NO_CAPTURE : undefined} onClick={onCapture}>Chụp lại màn này…</button>}
         {rejecting ? <>
           <button type="button" className="btn" onClick={() => setRejecting(false)}>Hủy</button>
           <button type="button" className="btn danger" disabled={busy} onClick={() => decide(false)}>{reason.trim() ? 'Trả lại task' : 'Trả lại, không ghi lý do'}</button>
@@ -88,7 +88,7 @@ export default function Review({ note: n, screen, image, images, at, total, onSt
       </div>
     </div>
   );
-  const title = `${n.id} · ${screen?.name ?? 'Ảnh QC'}`;
+  const title = `${n.id} · ${screen?.name ?? 'Ảnh EVD'}`;
   if (image || !screen.shot) {
     return (
       <div className="modal-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

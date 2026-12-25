@@ -6,16 +6,18 @@ export const fmtBytes = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)
 
 const ITEMS = {
   twins: ['Ảnh bị lưu trùng', 'Bản mới nhất đang được lưu hai lần. Dọn không mất gì.'],
+  webp: ['Ảnh PNG đổi sang WebP', 'Giữ nguyên từng điểm ảnh, nhẹ hơn khoảng một nửa. App Electron 0.5 không so được ảnh WebP.'],
+  pack: ['Log lỗi chưa nén', 'Nén lại, vẫn đọc được.'],
   versions: ['Ảnh cũ', 'Giữ lại ảnh mà task chưa xong còn cần để so trước/sau.'],
   logs: ['Log của màn chụp lỗi', 'Log và ảnh lúc lỗi. Kết quả của từng lượt chụp vẫn còn.'],
   temp: ['Tệp tạm', 'Tự tạo lại khi cần.'],
-  qc: ['Ảnh QC đã xong', 'Mọi lỗi trên ảnh đã đóng. Task vẫn còn nhưng không còn ảnh.'],
+  qc: ['EVD đã xong', 'Mọi lỗi trên ảnh đã đóng. Task vẫn còn nhưng không còn ảnh.'],
   unused: ['Ảnh không còn dùng', 'Của màn đã xóa khỏi bản đồ, hoặc tệp không có trong danh sách.'],
 };
 
 export default function StorageDialog({ base = '', name, onClose, onDone }) {
   const [opts, setOpts] = useState({ keep: 3, runs: 3 });
-  const [on, setOn] = useState({ twins: true, versions: true, logs: true, temp: true });
+  const [on, setOn] = useState({ twins: true, pack: true, versions: true, logs: true, temp: true });
   const [remember, setRemember] = useState(false);
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState(null);
@@ -28,7 +30,7 @@ export default function StorageDialog({ base = '', name, onClose, onDone }) {
     return () => { alive = false; };
   }, [base, opts]);
 
-  const items = plan ? Object.keys(ITEMS).filter((k) => on[k] && plan.items[k].count > 0) : [];
+  const items = plan ? Object.keys(ITEMS).filter((k) => on[k] && plan.items[k]?.count > 0) : [];
   const bytes = items.reduce((t, k) => t + plan.items[k].bytes, 0);
   const run = async () => {
     setBusy(true);
@@ -51,12 +53,12 @@ export default function StorageDialog({ base = '', name, onClose, onDone }) {
         <div className="cmp-head"><h2>Dọn dung lượng</h2><button className="close" type="button" aria-label="Đóng" onClick={onClose}>×</button></div>
         {!plan && !error && <p className="muted">Đang tính…</p>}
         {plan && <>
-          <p>{name} đang chiếm <b>{fmtBytes(plan.total)}</b> <span className="muted small">ảnh app chụp {fmtBytes(plan.parts.shots)}, log lượt chụp {fmtBytes(plan.parts.runs)}{plan.parts.qc ? `, ảnh QC ${fmtBytes(plan.parts.qc)}` : ''}</span></p>
+          <p>{name} đang chiếm <b>{fmtBytes(plan.total)}</b> <span className="muted small">ảnh app chụp {fmtBytes(plan.parts.shots)}, log lượt chụp {fmtBytes(plan.parts.runs)}{plan.parts.qc ? `, EVD ${fmtBytes(plan.parts.qc)}` : ''}</span></p>
           <div className="picks">
             {Object.entries(ITEMS).map(([k, [title, detail]]) => {
               const x = plan.items[k];
               const choice = k === 'versions' ? num('keep', [1, 2, 3, 5, 10], 'bản mỗi màn') : k === 'logs' ? num('runs', [0, 1, 3, 5, 10], 'lượt') : null;
-              if (!x.count && !choice) return null;
+              if (!x || (!x.count && !choice)) return null;
               return (
                 <div key={k} className={`pick${x.count ? '' : ' off'}`}>
                   <input id={`st-${k}`} type="checkbox" checked={Boolean(on[k]) && x.count > 0} disabled={!x.count} onChange={(e) => setOn({ ...on, [k]: e.target.checked })} />

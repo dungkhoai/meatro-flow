@@ -12,7 +12,6 @@ const effective = () => { const t = themeChoice(); return t === 'system' ? (medi
 
 function apply() {
   document.documentElement.dataset.theme = effective();
-  window.meatro?.setTheme?.(effective());
   for (const l of listeners) l();
 }
 export function setTheme(t) { store.set(KEY, t); apply(); }

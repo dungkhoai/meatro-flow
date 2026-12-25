@@ -35,6 +35,10 @@ impl AppView {
     /// Hỏi từng máy host xem đang chia sẻ project nào.
     pub fn refresh_hosts(&mut self, cx: &mut Context<Self>) {
         self.hosts_at = Some(std::time::Instant::now());
+        // Máy host có thể vừa được thêm hay bỏ trên bản web.
+        let mut old = std::mem::take(&mut self.hosts);
+        self.hosts = list_hosts().into_iter().map(|h| old.iter().position(|r| r.host == h).map(|k| old.swap_remove(k)).unwrap_or_else(|| Remote::new(h))).collect();
+        if !old.is_empty() { self.refresh_projects(cx); }
         for r in &mut self.hosts {
             if std::mem::replace(&mut r.busy, true) { continue; }
             let (h, h2) = (r.host.clone(), r.host.clone());

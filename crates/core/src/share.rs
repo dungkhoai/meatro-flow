@@ -114,6 +114,7 @@ impl Share {
         let resume = cfg.on && cfg.via == Via::Lan;
         cfg.on = false;
         let s = Arc::new(Self { svc, cfg: Mutex::new(cfg), run: Mutex::new(Run { status: Status::Off, server: None, tunnel: None, turn: 0 }), seen: Mutex::default(), on });
+        s.svc.set_share(&s);
         if resume { s.start(Via::Lan); }
         s
     }
@@ -135,6 +136,8 @@ impl Share {
     pub fn guests(&self) -> Vec<Guest> { self.cfg.lock().unwrap().guests.clone() }
     /// Client đang nối.
     pub fn online(&self, id: &str) -> bool { self.status() != Status::Off && self.seen.lock().unwrap().get(id).is_some_and(|t| t.elapsed() < ONLINE) }
+    /// Đang mở host thì có bao nhiêu client đang nối.
+    pub fn serving(&self) -> Option<usize> { matches!(self.status(), Status::On(_)).then(|| self.guests().iter().filter(|g| self.online(&g.id)).count()) }
     pub fn set_project(&self, id: &str, on: bool) -> Result<()> { self.change(|c| { c.projects.retain(|p| p != id); if on { c.projects.push(id.into()); } }) }
     pub fn invite(&self, name: &str) -> Result<Guest> {
         let name = take(name.trim(), 60);

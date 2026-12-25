@@ -29,7 +29,7 @@ export const Cmd = ({ cmd }) => <div className="cmd"><code>{cmd}</code><CopyButt
 export const RunChip = ({ status, children }) => <span className={`chip r-${status}`}>{children ?? RUN_STATUS[status] ?? status}</span>;
 
 /** Cắt đúng vùng task từ ảnh màn hình (để xem nhanh trên bảng task). */
-export function RegionCrop({ src, region, height = 64 }) {
+export function RegionCrop({ src, region, height: maxH = 64, width: maxW = Infinity }) {
   const [size, setSize] = useState(null);
   const pad = 0.15;
   const r = region;
@@ -37,8 +37,9 @@ export function RegionCrop({ src, region, height = 64 }) {
   const w = Math.min(1 - x, r.w * (1 + 2 * pad)), h = Math.min(1 - y, r.h * (1 + 6 * pad));
   let style = { visibility: 'hidden' };
   if (size) {
-    // Ảnh được phóng sao cho vùng cao đúng `height` px.
-    const scale = height / (h * size.h);
+    // Ảnh được phóng sao cho vùng vừa khung maxW × maxH.
+    const scale = Math.min(maxH / (h * size.h), maxW / (w * size.w));
+    const height = h * size.h * scale;
     const imgW = size.w * scale;
     style = { width: imgW, height: size.h * scale, transform: `translate(${-x * imgW}px, ${-y * size.h * scale}px)` };
     return (
@@ -47,7 +48,7 @@ export function RegionCrop({ src, region, height = 64 }) {
       </div>
     );
   }
-  return <div className="crop" style={{ height }}><img src={src} alt="" style={style} onLoad={(e) => setSize({ w: e.target.naturalWidth, h: e.target.naturalHeight })} /></div>;
+  return <div className="crop" style={{ height: maxH, width: Number.isFinite(maxW) ? maxW : undefined }}><img src={src} alt="" loading="lazy" style={style} onLoad={(e) => setSize({ w: e.target.naturalWidth, h: e.target.naturalHeight })} /></div>;
 }
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -66,6 +67,8 @@ export const Icon = {
   help: () => <svg viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="7.2" {...P} /><path d="M10 9.2v4.4M10 6.5v.1" {...P} /></svg>,
   close: () => <svg {...S16}><path d="M4 4l8 8M12 4l-8 8" {...Q} /></svg>,
   error: () => <svg {...S16}><circle cx="8" cy="8" r="6" {...Q} /><path d="M6 6l4 4M10 6l-4 4" {...Q} /></svg>,
+  monitor: () => <svg {...S16}><rect x="1.8" y="2.6" width="12.4" height="8.4" rx="1.2" {...Q} /><path d="M5.6 13.6h4.8M8 11v2.6" {...Q} /></svg>,
+  radio: () => <svg {...S16}><circle cx="8" cy="8" r="1.4" {...Q} /><path d="M5.2 10.8a4 4 0 0 1 0-5.6M10.8 5.2a4 4 0 0 1 0 5.6M3.2 12.8a6.8 6.8 0 0 1 0-9.6M12.8 3.2a6.8 6.8 0 0 1 0 9.6" {...Q} /></svg>,
   layoutSide: () => <svg {...S16}><rect x="2" y="2.8" width="12" height="10.4" rx="1.2" {...Q} /><path d="M6.4 2.8v10.4" {...Q} /></svg>,
   layoutPanel: () => <svg {...S16}><rect x="2" y="2.8" width="12" height="10.4" rx="1.2" {...Q} /><path d="M2 9.4h12" {...Q} /></svg>,
   flow: () => <svg viewBox="0 0 20 20" width="18" height="18"><rect x="2" y="3" width="5" height="6" rx="1.2" {...P} /><rect x="13" y="3" width="5" height="6" rx="1.2" {...P} /><rect x="13" y="12" width="5" height="6" rx="1.2" {...P} /><path d="M7 6h6M10 6v9h3" {...P} /></svg>,

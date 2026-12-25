@@ -3,17 +3,17 @@
 //! - `/`: trang chọn project; `/p/<id>/`: viewer của một project (URL trong viewer đều tương đối với đây)
 //! - `/p/<id>/api/...`, `/p/<id>/shots/...`, `/p/<id>/runs/...`
 //! - `/mcp`: cổng MCP cho agent (chỉ từ chính máy này)
-//! - `/api/info`, `/api/help`, `/api/projects`
+//! - `/api/info`, `/api/help`, `/api/projects`, và phần của trang đầu ở `web`
 use crate::hub::Hub;
 use crate::jobs::Request as JobRequest;
 use crate::kit::{VERSION, VIEWER, cli_file};
 use crate::proc::Signal;
 use crate::project::{NewNote, add_note, delete_note, edit, load_project, update_note};
-use crate::registry::{add_project, data_dir, get_project, list_projects, remove_project};
+use crate::registry::{data_dir, get_project, list_projects, remove_project};
 use crate::service::Service;
 use crate::util::*;
 use crate::versions::{diff_versions, read_run};
-use crate::{Result, bail, devices, graph, mcp, qc, storage};
+use crate::{Result, bail, devices, graph, mcp, qc, storage, web};
 use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
@@ -97,14 +97,14 @@ fn mime(name: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
-fn file(f: Option<PathBuf>) -> Response {
+pub(crate) fn file(f: Option<PathBuf>) -> Response {
     match f.filter(|f| f.is_file()).and_then(|f| Some((std::fs::read(&f).ok()?, mime(&f.to_string_lossy())))) { Some((d, m)) => send(200, d, m), None => not_found() }
 }
-fn viewer(path: &str) -> Response {
+pub(crate) fn viewer(path: &str) -> Response {
     match VIEWER.get_file(path) { Some(f) => send(200, Bytes::from_static(f.contents()), mime(path)), None if path == "index.html" => send(500, "Viewer chưa được build. Chạy: npm run build:viewer", "text/plain; charset=utf-8"), None => not_found() }
 }
 /// Ảnh/video bằng chứng: trả theo khoảng byte (Range) để video tua được, không nạp cả file vào bộ nhớ.
-fn media(h: &HeaderMap, f: Option<PathBuf>) -> Response {
+pub(crate) fn media(h: &HeaderMap, f: Option<PathBuf>) -> Response {
     let Some((f, (_, kind))) = f.filter(|f| f.is_file()).and_then(|f| { let m = qc::media_of(&f.to_string_lossy())?; Some((f, m)) }) else { return not_found() };
     let Ok(mut r) = std::fs::File::open(&f) else { return not_found() };
     let size = r.metadata().map_or(0, |m| m.len());
@@ -149,7 +149,7 @@ fn decode(s: &str) -> Option<String> {
 
 const LOCAL: [&str; 3] = ["localhost", "127.0.0.1", "[::1]"];
 fn host_name(h: &str) -> String { url::Url::parse(&format!("http://{h}")).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default() }
-pub(crate) struct Who { loopback: bool, local: bool, origin_ok: bool, agent: &'static str }
+pub(crate) struct Who { loopback: bool, pub(crate) local: bool, origin_ok: bool, agent: &'static str }
 impl Who {
     /// Người vào qua cổng chia sẻ: `share` đã kiểm tra token và chặn việc không được làm, phần còn lại coi như ngồi ở máy này.
     pub(crate) const GUEST: Self = Self { loopback: false, local: true, origin_ok: true, agent: "client" };
@@ -182,9 +182,13 @@ async fn handle(svc: Arc<Service>, names: Arc<[String]>, addr: SocketAddr, req: 
     }
     if h.method != Method::GET && !who.origin_ok { return error(403, "Yêu cầu từ trang web khác bị chặn."); }
     let q: HashMap<String, String> = url::form_urlencoded::parse(h.uri.query().unwrap_or("").as_bytes()).into_owned().collect();
+    let far = web::far(&path).is_some();
+    // Yêu cầu tới máy host mang token của người ngồi ở máy này.
+    if far && !who.local { return error(403, "Chỉ mở được project của máy host từ chính máy đã nối."); }
     let r = if h.method == Method::POST && path.starts_with("/p/") && path.ends_with("/api/qc") { upload(&path, q, body).await } else {
         match axum::body::to_bytes(body, 100_000).await {
             Err(_) => Err(crate::anyhow!("Body quá lớn.")),
+            Ok(b) if far => tokio::task::spawn_blocking(move || web::proxy(&h.method, &path, h.uri.query(), &q, &h.headers, &b)).await.unwrap_or_else(|_| Err(crate::anyhow!("Lỗi trong mflow (panic)."))),
             Ok(b) => tokio::task::spawn_blocking(move || route(&svc, &h.method, &path, &q, &h.headers, &b, &who)).await.unwrap_or_else(|_| Err(crate::anyhow!("Lỗi trong mflow (panic)."))),
         }
     };
@@ -194,12 +198,15 @@ async fn handle(svc: Arc<Service>, names: Arc<[String]>, addr: SocketAddr, req: 
 /// Ảnh/video QC tải lên: ghi thẳng ra đĩa, quá cỡ thì dừng ngay.
 pub(crate) async fn upload(path: &str, q: HashMap<String, String>, body: Body) -> Result<Response> {
     let id = path.trim_start_matches("/p/").split('/').next().unwrap_or("");
-    let Some(e) = get_project(id) else { return Ok(error(404, format!("Không có project {id}. Mở / để chọn project."))) };
-    let p = load_project(&e.root)?;
+    // Project của máy host: nhận vào file tạm rồi mới gửi đi.
+    let p = if web::far(path).is_some() { None } else {
+        let Some(e) = get_project(id) else { return Ok(error(404, format!("Không có project {id}. Mở / để chọn project."))) };
+        Some(load_project(&e.root)?)
+    };
     let g = |k: &str| q.get(k).filter(|v| !v.is_empty());
     let name = g("name").cloned().unwrap_or_default();
     let (video, _) = qc::check_name(&name)?;
-    let part = qc::upload_path(&p)?;
+    let part = match &p { Some(p) => qc::upload_path(p)?, None => std::env::temp_dir().join(format!("mflow-gui-{}.part", crate::remote::random(9))) };
     let w = async {
         use tokio::io::AsyncWriteExt;
         let mut f = tokio::fs::File::create(&part).await?;
@@ -213,6 +220,10 @@ pub(crate) async fn upload(path: &str, q: HashMap<String, String>, body: Body) -
         Ok(f.flush().await?)
     };
     if let Err(e) = w.await { let _ = std::fs::remove_file(&part); return Err(e); }
+    let Some(p) = p else {
+        let path = path.to_string();
+        return tokio::task::spawn_blocking(move || { let r = web::send_up(&path, &part, &q); let _ = std::fs::remove_file(&part); r }).await?;
+    };
     let from = g("from").map(|i| (i.clone(), g("t").and_then(|t| t.parse().ok()).unwrap_or(0.0)));
     let meta: Map<String, Value> = ["version", "screen", "author"].iter().filter_map(|k| Some((k.to_string(), json!(g(k)?)))).collect();
     let v = tokio::task::spawn_blocking(move || edit(&p.root, |p| qc::add_image(p, &part, qc::NewImage { name, meta: Value::Object(meta), from }))).await??;
@@ -260,6 +271,7 @@ pub(crate) fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap
     let read = || -> Result<Value> { if body.is_empty() { Ok(json!({})) } else { Ok(serde_json::from_slice(body)?) } };
     let ids = |v: &Value| v.arr("ids").iter().map(text_of).collect::<Vec<_>>();
     let m = method.as_str();
+    if let Some(r) = web::route(svc, method, path, q, body, who)? { return Ok(r); }
     match (m, path) {
         ("GET", "/api/info") => return Ok(reply(200, &json!({ "app": "meatro-flow", "version": VERSION, "jobs": svc.o.jobs, "mcp": "/mcp", "capturing": svc.capturing(), "local": who.local }))),
         ("GET", "/api/help") => return Ok(reply(200, &help(who.local))),
@@ -271,15 +283,10 @@ pub(crate) fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap
                 v["pending"] = svc.hub.pending(&e.id).iter().map(|m| compact(json!({ "id": m["id"], "kind": m["kind"], "text": m["text"], "count": m["count"], "agent": m["agent"] }))).collect();
                 v["job"] = svc.jobs(&e.id).iter().find(|j| j.active()).map_or(Value::Null, |j| j.to_json());
                 v["agents"] = json!(svc.hub.clients(&e.id));
+                web::place(e, &mut v);
                 v
             }).collect();
             return Ok(reply(200, &json!({ "projects": l, "canEdit": who.loopback, "jobs": svc.o.jobs })));
-        }
-        ("POST", "/api/projects") => {
-            if !who.loopback { return Ok(error(403, "Chỉ thêm project được từ chính máy chạy server.")); }
-            let e = add_project(Path::new(read()?.str("root").map(str::trim).filter(|r| !r.is_empty()).unwrap_or(".")))?;
-            svc.queue(&e);
-            return Ok(reply(201, &svc.summary(&e)));
         }
         ("DELETE", p) if p.starts_with("/api/projects/") => {
             if !who.loopback { return Ok(error(403, "Chỉ bỏ project được từ chính máy chạy server.")); }
@@ -315,6 +322,9 @@ pub(crate) fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap
             v["jobs"] = queue.iter().flat_map(|q| q.list()).map(|j| j.to_json()).collect();
             (v["jobsEnabled"], v["watch"]) = (json!(queue.is_some()), json!(queue.is_some() && svc.o.watch));
             v["agent"] = agent_state(&svc.hub, id, who.local);
+            v["opened"] = json!(queue.as_ref().and_then(|q| q.opened()));
+            // Đang mở host: mấy máy đang nối. Client không cần biết.
+            if who.agent != Who::GUEST.agent { v["hosting"] = json!(svc.share().and_then(|s| s.serving())); }
             reply(200, &v)
         }
         // Tin gửi agent là chỉ thị cho một chương trình sửa được code trên máy này: không nhận từ máy khác trong LAN.
@@ -363,6 +373,8 @@ pub(crate) fn route(svc: &Arc<Service>, method: &Method, path: &str, q: &HashMap
                 _ => not_found(),
             }
         }
+        // Dừng server dữ liệu mẫu của màn đang mở trên máy.
+        ("DELETE", "/api/opened") => { let Some(q) = queue else { return Ok(not_found()) }; q.close_opened(); return ok(json!({})); }
         ("GET", s) if s.starts_with("/shots/") => file(inside(data_dir(root).join("shots"), &s["/shots/".len()..])),
         ("GET", s) if s.starts_with("/runs/") => file(inside(data_dir(root).join("runs"), &s["/runs/".len()..])),
         ("GET", s) if s.starts_with("/api/runs/R-") => return ok(read_run(&load()?, &s["/api/runs/".len()..])?),

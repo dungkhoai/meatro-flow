@@ -10,16 +10,18 @@ export const HELP_TABS = { cli: 'Lệnh mflow', agent: 'Agent (MCP)', keys: 'Ph�
 
 const mod = KEYS.palette.replace(/P$/, '');
 const SHORTCUTS = [
-  ['Mọi nơi', [[KEYS.palette, 'Tìm màn, task, project'], [`${KEYS.commands} hoặc F1`, 'Chạy lệnh của app'], [KEYS.side, 'Ẩn/hiện thanh bên'], [KEYS.panel, 'Ẩn/hiện panel dưới (Vấn đề, Log chụp)'], ['Esc', 'Đóng hộp thoại, dropdown hoặc bỏ chọn màn']]],
-  ['Sơ đồ', [['← →', 'Lùi/tiến theo chuỗi màn. Có nhiều hướng thì chọn thẻ rồi Enter'], ['F', 'Thu sơ đồ vừa khung'], ['Enter ở ô lọc', 'Tới màn khớp đầu tiên']]],
-  ['Ảnh QC', [[`${mod}V`, 'Dán ảnh vừa chụp'], ['← →', 'Ảnh trước/sau']]],
-  ['Task', [[`${mod}Enter`, 'Lưu task đang viết'], ['Esc', 'Hủy'], ['← →', 'Task trước/sau khi kiểm tra lần lượt']]],
+  ['Mọi nơi', [[KEYS.palette, 'Tìm màn, task, ảnh EVD, project'], [`${KEYS.commands} hoặc F1`, 'Chạy lệnh của app'], [KEYS.side, 'Ẩn/hiện thanh bên'], [KEYS.panel, 'Ẩn/hiện panel dưới (Vấn đề, Log chụp)'], ['Esc', 'Đóng hộp thoại, dropdown hoặc bỏ chọn màn']]],
+  ['Sơ đồ', [['← →', 'Lùi/tiến theo chuỗi màn. Có nhiều hướng thì chọn thẻ rồi Enter'], ['Bấm trong chuỗi màn', 'Xem chi tiết và đưa sơ đồ tới màn đó, luồng giữ nguyên'], ['Bấm đúp trong chuỗi màn', 'Chuyển sang theo luồng của màn đó'], ['F', 'Thu sơ đồ vừa khung'], ['Enter ở ô lọc', 'Tới màn khớp đầu tiên']]],
+  ['EVD', [[`${mod}V`, 'Dán ảnh vừa chụp'], ['← →', 'Ảnh trước/sau']]],
+  ['Task', [['N', 'Thêm task (ở trang Task)'], [`${mod}Enter`, 'Lưu task đang viết'], ['Esc', 'Hủy'], ['← →', 'Task trước/sau, cả ở khung chi tiết và khi kiểm tra lần lượt']]],
   ['Nhắn agent', [['Enter', 'Gửi'], ['Shift+Enter', 'Xuống dòng']]],
 ];
 const TODO = [
-  ['Màn hình', [['Tìm đường tới một màn', 'Bấm màn trên Sơ đồ. Dải bên dưới hiện chuỗi màn dẫn tới nó và các màn đi tiếp.'], ['Ghi lỗi lên màn', 'Chọn màn, kéo trên ảnh ở khung bên phải để khoanh vùng rồi viết nội dung.'], ['So ảnh cũ và mới', 'Chọn màn, bấm một phiên bản ảnh cũ ở khung bên phải.'], ['Chụp lại', 'Nút Chụp lại ở góc phải. Android/iOS: dữ liệu app trên máy đang nối sẽ bị xóa.']]],
-  ['Ảnh QC', [['Thêm ảnh, video', 'Kéo thả, dán hoặc bấm Thêm ảnh/video. Điền Thêm vào bản để ảnh gom theo bản build.'], ['Ghi lỗi', 'Bấm ảnh, kéo trên ảnh để khoanh. Video thì dừng đúng lúc lỗi rồi lấy khung hình đó.'], ['Xem lỗi đã ghi', 'Lỗi trên ảnh QC nằm chung ở trang Task, lọc được theo bản build.']]],
-  ['Task', [['Kiểm tra task đã sửa', 'Trang Task, bấm Kiểm tra lần lượt: xem ảnh trước và sau, chọn Đạt hoặc Chưa đạt.'], ['Giao cho agent', 'Nối agent một lần (tab Agent), nhắn agent "Nhận việc từ app Meatro Flow", rồi giao việc ở trang Agent.']]],
+  ['Project', [['Tạo project', 'Trang Project, bấm Chọn thư mục source code. Dữ liệu nằm ngoài source.'], ['Nhiều worktree của một repo', 'Dùng chung một bộ dữ liệu, không cần thêm từng cái. Agent làm ở worktree nào thì build từ worktree đó.'], ['Chuyển project cũ ra ngoài source', 'Trang Project, bấm Chuyển ra ngoài source. Bản cũ giữ nguyên tới khi bạn bấm Xóa bản cũ trong source.']]],
+  ['Màn hình', [['Tìm đường tới một màn', 'Bấm màn trên Sơ đồ. Dải bên dưới hiện chuỗi màn dẫn tới nó và các màn đi tiếp.'], ['Ghi lỗi lên màn', 'Chọn màn, kéo trên ảnh ở khung bên phải để khoanh vùng rồi viết nội dung.'], ['So ảnh cũ và mới', 'Chọn màn, bấm một phiên bản ảnh cũ ở khung bên phải.'], ['Chụp lại', 'Nút Chụp lại ở góc phải. Android/iOS: dữ liệu app trên máy được chọn sẽ bị xóa.'], ['Mở màn trên máy', 'Chọn màn, bấm Mở trên máy: app chạy tới đúng màn đó với dữ liệu mẫu, không chụp ảnh.']]],
+  ['EVD', [['Thêm ảnh, video', 'Kéo thả, dán hoặc bấm Thêm ảnh/video. Điền Thêm vào bản để ảnh gom theo bản build.'], ['Ghi lỗi', 'Bấm ảnh, kéo trên ảnh để khoanh. Video thì dừng đúng lúc lỗi rồi lấy khung hình đó.'], ['Xem lỗi đã ghi', 'Lỗi trên ảnh EVD nằm chung ở trang Task, lọc được theo bản build.']]],
+  ['Task', [['Kiểm tra task đã sửa', 'Trang Task, bấm Kiểm tra lần lượt: xem ảnh trước và sau, chọn Đạt hoặc Chưa đạt.'], ['Đổi trạng thái', 'Dạng Bảng: kéo thẻ sang cột khác. Dạng Danh sách: chọn ở cột Trạng thái.'], ['Giao cho agent', 'Nối agent một lần (tab Agent), nhắn agent "Nhận việc từ app Meatro Flow", rồi giao việc ở trang Agent.']]],
+  ['Hai máy: host và client', [['Cho máy khác làm việc cùng', 'Trang Project, bấm Cho máy khác kết nối: chọn đường kết nối, bật host, chọn project, rồi Tạo link cho từng người.'], ['Nối tới máy host', 'Trang Project, bấm Nối tới máy host rồi dán link. Nối được nhiều máy; project của mỗi máy hiện thành một mục riêng.'], ['Chế độ client làm được gì', 'Mọi việc trên project được chia sẻ, trừ chụp lại và mở màn trên thiết bị: các nút đó bị tắt. Dữ liệu vẫn nằm ở máy host.'], ['Ngắt một người', 'Trong hộp thoại Cho máy khác kết nối, bấm Thu hồi: ngắt ngay và link cũ hết dùng được.']]],
   ['Lượt chụp', [['Vì sao màn lỗi', 'Mở lượt chụp, màn lỗi nằm trên cùng kèm bước lỗi. Bấm ảnh để xem lớn.'], ['Giảm dung lượng', 'Bấm Dọn dung lượng…, xem trước rồi mới xóa.']]],
 ];
 // Câu nhắn thường dùng; agent tự gọi đúng tool.
@@ -73,7 +75,7 @@ export default function HelpPage({ tab, onTab, screen = null, root = null }) {
   const todo = pick(TODO, hit);
   const count = { cli: cmds.length, agent: say.length + prompts.length + tools.length, keys: keys.length, app: todo.length };
   const win = /^[A-Za-z]:\\/.test(data?.cli?.file ?? '');
-  const alias = data?.cli && (win ? `function mflow { node "${data.cli.file}" @args }` : `alias mflow='node "${data.cli.file}"'`);
+  const alias = data?.cli && (win ? `function mflow { & "${data.cli.file}" @args }` : `alias mflow='${data.cli.file.includes(' ') ? `"${data.cli.file}"` : data.cli.file}'`);
 
   return (
     <div className="help">
@@ -88,7 +90,7 @@ export default function HelpPage({ tab, onTab, screen = null, root = null }) {
         {data && show('cli') && count.cli > 0 && <>
           {find ? <h2>{HELP_TABS.cli}</h2> : (
             <div className="help-intro">
-              <p>Chạy trong {win ? 'PowerShell' : 'terminal'}, ở thư mục app{root && <> (<code>{root}</code>)</>}. Nếu máy báo không có lệnh <code>mflow</code>, chạy dòng này trước (cần Node.js):</p>
+              <p>Chạy trong {win ? 'PowerShell' : 'terminal'}, ở thư mục app{root && <> (<code>{root}</code>)</>}. Nếu máy báo không có lệnh <code>mflow</code>, chạy dòng này trước:</p>
               {alias && <Cmd cmd={alias} />}
               {data.cli?.temporary && <p className="muted small">Dòng này dùng được tới khi bạn tắt app. Mở lại app thì vào đây copy lại.</p>}
               <dl>{data.common.map(([k, v]) => <React.Fragment key={k}><dt><code>{k}</code></dt><dd>{v}</dd></React.Fragment>)}</dl>

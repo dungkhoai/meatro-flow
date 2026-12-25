@@ -14,6 +14,7 @@ export default function NoteEditor({ draft, screen, onChange, onSave, onCancel, 
   const textRef = useRef(null);
 
   useEffect(() => { textRef.current?.focus(); }, [draft.noteId, draft.mode]);
+  useEffect(() => { setErr(null); }, [screen.id]);
 
   const save = async () => {
     if (!draft.text.trim()) { setErr('Nhập nội dung cần sửa.'); textRef.current?.focus(); return; }
@@ -67,7 +68,7 @@ export default function NoteEditor({ draft, screen, onChange, onSave, onCancel, 
             Xóa
           </button>
         )}
-        {draft.mode === 'edit' && draft.region && (
+        {(draft.mode === 'edit' || !compact) && draft.region && (
           <button className="btn small" type="button" onClick={() => onChange({ ...draft, region: null })}>Bỏ vùng</button>
         )}
         <span className="spacer" />

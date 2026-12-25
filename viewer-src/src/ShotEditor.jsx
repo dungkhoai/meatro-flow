@@ -16,8 +16,9 @@ function boxAround(p) {
  * - Kéo trên ảnh: khoanh vùng mới (hoặc vẽ lại vùng của task đang sửa). Bấm chỗ trống: khung mặc định.
  * - Bấm vào vùng đã có: mở popover sửa task đó.
  * - Popover nằm dưới vùng (hoặc trên, nếu vùng ở nửa dưới ảnh).
+ * lock: chỉ xem. bare: form nằm chỗ khác, không hiện popover.
  */
-export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onDelete, hoverId }) {
+export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onDelete, hoverId, lock = false, bare = false }) {
   const overlayRef = useRef(null);
   const [live, setLive] = useState(null);
   const drag = useRef(null);
@@ -38,7 +39,7 @@ export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onD
   };
 
   const onPointerDown = (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || lock) return;
     e.preventDefault();
     const hit = e.target.closest('[data-region]');
     drag.current = { start: pointIn(e), sx: e.clientX, sy: e.clientY, moved: false, hit: hit?.dataset.region ?? null };
@@ -87,7 +88,7 @@ export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onD
       <div className="shot-wrap">
         <img src={screen.shot.url} alt={`Ảnh màn ${screen.name}`} draggable="false" />
         <div
-          ref={overlayRef} className="overlay" title="Kéo hoặc bấm để khoanh vùng cần sửa"
+          ref={overlayRef} className={`overlay${lock ? ' lock' : ''}`} title={lock ? undefined : 'Kéo hoặc bấm để khoanh vùng cần sửa'}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         >
           {notes.filter((n) => n.region && n.id !== editingId).map((n) => (
@@ -101,13 +102,13 @@ export default function ShotEditor({ screen, notes, draft, setDraft, onSave, onD
           )}
           {live && <div className="region draft" style={regionStyle(live)}><span className="num">+</span></div>}
         </div>
-        {popRegion && !live && (
+        {popRegion && !live && !bare && (
           <div className={`popover ${below ? 'below' : 'above'}`} style={popStyle}>
             <NoteEditor draft={draft} screen={screen} onChange={setDraft} onSave={onSave} onCancel={() => setDraft(null)} onDelete={onDelete} compact />
           </div>
         )}
       </div>
-      {!draft && <p className="shot-tip muted small">Kéo trên ảnh để khoanh chỗ cần sửa</p>}
+      {!draft?.region && !lock && <p className="shot-tip muted small">Kéo trên ảnh để khoanh chỗ cần sửa</p>}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import Thumb from '../Thumb.jsx';
 import { RunChip } from '../Bits.jsx';
 import { CAPTURE_LABEL, captureState } from '../JobsUI.jsx';
-import { OPEN, fmtTime, plain } from '../util.js';
+import { NO_CAPTURE, OPEN, fmtTime, plain } from '../util.js';
 
 const FILTERS = {
   all: { label: 'Tất cả', test: () => true },
@@ -36,7 +36,7 @@ export default function ScreensPage({ initial, graph, search, selected, onSelect
           return <button key={k} type="button" className={`fchip${filter === k ? ' on' : ''}`} aria-pressed={filter === k} onClick={() => setFilter(k)}>{f.label} <b>{n}</b></button>;
         })}
         <span className="spacer" />
-        {(filter !== 'all' || q) && can.length > 0 && <button className="btn small" type="button" onClick={() => onCapture({ screens: can.map((s) => s.id) })}>Chụp lại {can.length} màn này…</button>}
+        {(filter !== 'all' || q) && can.length > 0 && <button className="btn small" type="button" disabled={Boolean(graph.client)} title={graph.client ? NO_CAPTURE : undefined} onClick={() => onCapture({ screens: can.map((s) => s.id) })}>Chụp lại {can.length} màn này…</button>}
       </div>
       {!list.length && <p className="muted">Không có màn nào khớp.</p>}
       {groups.map((g) => (

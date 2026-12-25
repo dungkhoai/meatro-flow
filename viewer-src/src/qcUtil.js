@@ -1,4 +1,4 @@
-// Dùng chung cho trang QC: tải file lên, gom nhóm, trạng thái của một ảnh.
+// Dùng chung cho trang EVD: tải file lên, gom nhóm, trạng thái của một ảnh.
 import { useEffect, useRef, useState } from 'react';
 import { fmtTime } from './util.js';
 
@@ -58,7 +58,7 @@ export function stateOf(notes) {
 
 export const GROUPS = { version: 'Bản build', screen: 'Màn hình', state: 'Tình trạng', day: 'Ngày thêm', author: 'Người thêm' };
 
-/** Gom ảnh theo cách QC chọn. Nhóm có ảnh mới nhất lên đầu; ảnh trong nhóm theo thứ tự thêm. */
+/** Gom ảnh theo cách đang chọn. Nhóm có ảnh mới nhất lên đầu; ảnh trong nhóm theo thứ tự thêm. */
 export function groupImages(images, notesOf, by, byId) {
   const m = new Map();
   for (const e of images) {

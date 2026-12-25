@@ -177,12 +177,12 @@ const ScreenNode = memo(({ data }) => {
   return <ScreenCard {...data} handles={<Handles slots={data.slots} />} />;
 });
 
-function ScreenCard({ screen: s, openNotes, dim, selected, orphan, cap, handles = null }) {
+function ScreenCard({ screen: s, openNotes, dim, selected, picked, orphan, cap, handles = null }) {
   const sharp = useContext(Sharp);
   const isState = Boolean(s.parent);
   const title = isState ? s.stateName : s.name;
   return (
-    <div data-sid={s.id} className={['card', isState && 'state', orphan && 'orphan', selected && 'selected', dim && 'dim'].filter(Boolean).join(' ')}>
+    <div data-sid={s.id} className={['card', isState && 'state', orphan && 'orphan', selected && 'selected', picked && 'picked', dim && 'dim'].filter(Boolean).join(' ')}>
       {handles}
       <div className="thumb">
         {s.shot ? <Thumb src={s.shot.url} alt={`Ảnh màn ${s.name}`} full={sharp} />
@@ -278,7 +278,8 @@ function matcher(search, onlyNotes, openCount) {
   };
 }
 
-export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, showBack, onSelect, apiRef }) {
+/** selected: màn đang theo (giữ chuỗi màn). now: màn đang xem ở khung chi tiết. fade: làm mờ các màn không liên quan. */
+export default function FlowCanvas({ graph, trail, selected, now, fade, search, onlyNotes, showBack, onSelect, apiRef }) {
   const rf = useReactFlow();
   const web = graph.app.platform === 'web';
   [NODE_W, NODE_H] = web ? DIMS.web : DIMS.phone;
@@ -291,7 +292,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
     return {
       danger: cssColor('--danger', '#d14343'), warn: cssColor('--warn', '#b7791f'), node: cssColor('--edge-back', '#c2c8d2'),
       surface: cssColor('--surface', '#fff'), mask: dark ? 'rgba(0,0,0,0.45)' : 'rgba(240,240,240,0.7)',
-      accent: cssColor('--accent', '#2f6fed'), edge: cssColor('--edge', '#98a2b3'), edgeBack: cssColor('--edge-back', '#c2c8d2'),
+      accent: cssColor('--accent', '#2f6fed'), pick: cssColor('--pick', '#c2187a'), edge: cssColor('--edge', '#98a2b3'), edgeBack: cssColor('--edge-back', '#c2c8d2'),
     };
   }, [theme]);
 
@@ -341,8 +342,8 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
   const nodes = useStable(useMemo(() => {
     if (!lay) return [];
     const card = (s) => ({
-      screen: s, openNotes: openCount[s.id] ?? 0, selected: selected === s.id, orphan: !reachable.has(s.id), cap: captureState(graph, s.id),
-      dim: !matches(s) || Boolean(focus && !focus.screens.has(s.id) && !focus.near.has(s.id)),
+      screen: s, openNotes: openCount[s.id] ?? 0, selected: selected === s.id, picked: now === s.id && now !== selected, orphan: !reachable.has(s.id), cap: captureState(graph, s.id),
+      dim: !matches(s) || Boolean(fade && focus && !focus.screens.has(s.id) && !focus.near.has(s.id)),
     });
     return graph.screens.filter((s) => !s.parent && lay.pos[s.id]).map((s) => {
       const members = membersOf(byId, s);
@@ -361,7 +362,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
           : { ...card(s), slots },
       };
     });
-  }, [lay, graph, byId, openCount, matches, selected, reachable, focus]));
+  }, [lay, graph, byId, openCount, matches, selected, now, fade, reachable, focus]));
 
   const edges = useStable(useMemo(() => {
     if (!lay) return [];
@@ -378,10 +379,10 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
         targetHandle: e.back ? 'in-bottom' : 'in',
         type: 'flow',
         markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: touches ? colors.accent : e.back ? colors.edgeBack : colors.edge },
-        data: { action: e.action, back: e.back, backSlot: e.backSlot ?? 0, route: e.route, hl: touches, dim: Boolean(selected) && !touches, fromName: byId[e.action.fromState ?? e.from].name, toName: byId[e.to].name },
+        data: { action: e.action, back: e.back, backSlot: e.backSlot ?? 0, route: e.route, hl: touches, dim: Boolean(fade && selected) && !touches, fromName: byId[e.action.fromState ?? e.from].name, toName: byId[e.to].name },
       };
     });
-  }, [lay, selected, byId, colors, showBack, focus]));
+  }, [lay, selected, fade, byId, colors, showBack, focus]));
 
   // API cho App: căn giữa một màn, vừa khung, nhảy tới kết quả tìm kiếm đầu tiên.
   useEffect(() => {
@@ -444,7 +445,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
       <Controls showInteractive={false} position="bottom-right" />
       <MiniMap
         pannable zoomable position="top-right"
-        nodeColor={(n) => (n.data.openNotes ? colors.danger : n.data.orphan ? colors.warn : colors.node)}
+        nodeColor={(n) => (selected && n.id === nodeOf(byId, selected) ? colors.accent : now && n.id === nodeOf(byId, now) ? colors.pick : n.data.openNotes ? colors.danger : n.data.orphan ? colors.warn : colors.node)}
         nodeStrokeWidth={0}
         bgColor={colors.surface}
         maskColor={colors.mask}

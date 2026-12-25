@@ -1,4 +1,4 @@
-// QC: lưới ảnh QC thêm vào, gom theo bản build (hoặc cách QC chọn). Bấm ảnh để mở chi tiết và khoanh lỗi;
+// EVD: lưới ảnh bằng chứng, gom theo bản build (hoặc cách khác). Bấm ảnh để mở chi tiết và khoanh lỗi;
 // lỗi khoanh ra là task trên bảng Task chung.
 import React, { useEffect, useRef, useState } from 'react';
 import Select from '../Select.jsx';

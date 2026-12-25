@@ -52,6 +52,16 @@ impl PartialEq for Host { fn eq(&self, o: &Self) -> bool { (&self.id, &self.name
 fn file() -> PathBuf { config_dir().join("hosts.json") }
 fn read() -> Vec<Value> { std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|v| v.arr("hosts").to_vec()).unwrap_or_default() }
 pub fn list_hosts() -> Vec<Arc<Host>> { read().iter().filter_map(|v| Some(Arc::new(Host::new(v.str("id")?, v.str("name")?, v.str("url")?, v.str("token")?, v.str("me").unwrap_or(""))))).collect() }
+/// Một máy host đã lưu. Giữ lại giữa các lần gọi để dùng tiếp kết nối đang mở.
+pub fn host(id: &str) -> Option<Arc<Host>> {
+    static KEPT: std::sync::Mutex<Vec<Arc<Host>>> = std::sync::Mutex::new(vec![]);
+    let now = list_hosts().into_iter().find(|h| h.id == id)?;
+    let mut l = KEPT.lock().unwrap();
+    if let Some(h) = l.iter().find(|h| **h == now) { return Some(h.clone()); }
+    l.retain(|h| h.id != id);
+    l.push(now.clone());
+    Some(now)
+}
 /// Bỏ máy host khỏi danh sách, kèm ảnh giữ tạm của nó.
 pub fn forget(id: &str) -> Result<()> {
     write_private(&file(), &json!({ "hosts": read().into_iter().filter(|h| h.str("id") != Some(id)).collect::<Vec<_>>() }))?;

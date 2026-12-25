@@ -13,6 +13,6 @@ export default defineConfig({
   build: { outDir: '../viewer', emptyOutDir: true, chunkSizeWarningLimit: 2000 },
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:4600', '^/p/[^/]+/(api|shots|runs)/': 'http://127.0.0.1:4600' },
+    proxy: { '/api': 'http://127.0.0.1:4600', '^/p/[^/]+/(api|shots|runs|qc)/': 'http://127.0.0.1:4600' },
   },
 });

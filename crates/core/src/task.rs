@@ -62,7 +62,7 @@ fn render_images(shot: &Path, region: &Value, out: &Path) -> Result<Map<String, 
     Ok(v.as_object().cloned().unwrap())
 }
 
-/// Ảnh QC của task: file gốc, và bản có khung đỏ + ảnh cắt nếu là PNG.
+/// Ảnh EVD của task: file gốc, và bản có khung đỏ + ảnh cắt nếu là PNG.
 fn qc_context(p: &Project, note: &Value) -> Value {
     let image = note.str("image").unwrap_or("");
     let Some((e, file)) = qc::find_image(p, image).map(|e| { let f = qc::image_file(p, &e); (e, f) }).filter(|x| x.1.exists()) else { return json!({ "id": image, "missing": true }) };

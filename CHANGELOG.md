@@ -1,5 +1,18 @@
 # Thay đổi
 
+## Chưa phát hành
+
+Bản web có đủ chức năng như app:
+
+- Trang đầu: tạo project bằng cách chọn thư mục source code, chuyển dữ liệu cũ ra ngoài source rồi xóa bản cũ, nối tới máy host và cho
+  máy khác kết nối. Mở được project của máy host ngay trên trình duyệt; token giữ ở server, không ra tới trang web.
+- Task: dạng danh sách sắp xếp được, khung chi tiết riêng cho task, form thêm task (phím `N`).
+- Sơ đồ: chuỗi màn xem lướt mà giữ nguyên luồng đang theo, bấm đúp để đổi luồng; làm mờ màn không liên quan là tùy chọn.
+- Mở màn trên thiết bị; trang Ảnh QC đổi tên thành EVD.
+- Trang Hướng dẫn trên web chỉ đúng lệnh `mflow` của bản Rust.
+
+App: máy host vừa thêm hoặc bỏ trên bản web hiện ra ở trang đầu mà không cần mở lại app.
+
 ## 0.6.0
 
 - **Meatro Flow R**: viết lại bằng Rust toàn bộ app desktop, CLI `mflow`, MCP, server mock và hàng đợi chụp. Giao diện gpui-kit, không còn Electron.

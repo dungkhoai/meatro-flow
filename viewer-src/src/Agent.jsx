@@ -1,7 +1,7 @@
 // Trao đổi với agent (Claude Code, Cursor…) nối vào app qua MCP: giao việc, trả lời câu hỏi, duyệt chụp.
 import React, { useEffect, useRef, useState } from 'react';
 import { Cmd, CopyButton } from './Bits.jsx';
-import { api, fmtTime } from './util.js';
+import { NO_CAPTURE, api, fmtTime } from './util.js';
 
 const mcpUrl = () => `http://127.0.0.1:${location.port || 80}/mcp`;
 
@@ -36,26 +36,26 @@ export function ConnectAgent({ root }) {
   );
 }
 
-function Approval({ m, onAnswer, busy }) {
+function Approval({ m, onAnswer, busy, client }) {
   const [device, setDevice] = useState(m.devices.length === 1 ? m.devices[0] : null); // nhiều máy thì phải tự chọn, tránh xóa nhầm máy
   const [remember, setRemember] = useState(false);
   const [names, setNames] = useState({});
-  useEffect(() => { api('api/devices').then((d) => setNames(Object.fromEntries(d.devices.map((x) => [x.id, x.name]))), () => {}); }, []);
+  useEffect(() => { if (!client) api('api/devices').then((d) => setNames(Object.fromEntries(d.devices.map((x) => [x.id, x.name]))), () => {}); }, []);
   const c = m.capture;
   return (
     <>
       <p><b>Xin chụp {m.count} màn</b>{c.build ? ', build và cài app trước' : ''}. Dữ liệu của app trên máy được chọn sẽ bị xóa.</p>
       {m.text && <p className="msg-text">{m.text}</p>}
       {c.screens && <p className="muted small">{c.screens.join(', ')}</p>}
-      <div className="msg-devices" role="radiogroup" aria-label="Chọn máy để chụp">
+      {!client && <><div className="msg-devices" role="radiogroup" aria-label="Chọn máy để chụp">
         {m.devices.length > 1 && <span className="muted small">Chọn máy:</span>}
         {m.devices.map((d) => (
           <label key={d} className="check"><input type="radio" name={`dev-${m.id}`} checked={device === d} onChange={() => setDevice(d)} /> {names[d] && names[d] !== d ? <>{names[d]} <code className="muted">{d}</code></> : <code>{d}</code>}</label>
         ))}
       </div>
-      <label className="check small"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Không hỏi lại cho máy này tới khi tắt app</label>
+      <label className="check small"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Không hỏi lại cho máy này tới khi tắt app</label></>}
       <div className="msg-actions">
-        <button type="button" className="btn primary" disabled={busy || !device} title={device ? undefined : 'Chọn máy trước'} onClick={() => onAnswer({ answer: device, remember })}>Cho phép chụp</button>
+        <button type="button" className="btn primary" disabled={busy || client || !device} title={client ? NO_CAPTURE : device ? undefined : 'Chọn máy trước'} onClick={() => onAnswer({ answer: device, remember })}>Cho phép chụp</button>
         <button type="button" className="btn" disabled={busy} onClick={() => onAnswer({ decline: true })}>Từ chối</button>
       </div>
     </>
@@ -98,7 +98,7 @@ function Message({ m, graph, byId, mutate, canWrite, onSelect }) {
         <b>{mine ? 'Bạn' : m.agent ?? 'Agent'}</b> · {fmtTime(m.at)}
         {screen && <> · <button type="button" className="link" onClick={() => onSelect(screen.id)}>{screen.name}</button></>}
       </header>
-      {waiting && m.kind === 'approval' && <Approval m={m} busy={busy} onAnswer={(b) => run('POST', b)} />}
+      {waiting && m.kind === 'approval' && <Approval m={m} busy={busy} client={Boolean(graph.client)} onAnswer={(b) => run('POST', b)} />}
       {waiting && m.kind === 'question' && <Question m={m} busy={busy} onAnswer={(b) => run('POST', b)} />}
       {!waiting && <>
         {m.kind === 'approval' && <p>Xin chụp {m.count} màn{m.text ? `: ${m.text}` : ''}</p>}
@@ -145,15 +145,17 @@ export default function AgentPage({ graph, byId, mutate, onSelect }) {
   };
   const waiting = clients.some((c) => c.waiting);
   const unread = messages.some((m) => m.from === 'user' && m.status === 'new');
-  const showHelp = help || (!clients.length && !messages.length);
+  // Agent của project này nối vào app ở máy host, không phải máy này.
+  const client = Boolean(graph.client);
+  const showHelp = !client && (help || (!clients.length && !messages.length));
 
   return (
     <div className="page agent-page">
       <div className="agent-bar">
         <span className="muted">{waiting ? `${clients.find((c) => c.waiting).name} đang chờ việc.` : clients.length ? 'Agent đang làm việc, tin nhắn được giữ tới khi agent nhận.' : 'Chưa có agent nào hoạt động trong 10 phút qua.'}</span>
         <span className="spacer" />
-        {allowed && canWrite && <span className="small">Được chụp trên <code>{allowed}</code> không cần hỏi <button type="button" className="btn small" onClick={() => mutate('api/agent/allow', 'DELETE')}>Thu hồi</button></span>}
-        <button type="button" className="btn small" aria-expanded={showHelp} onClick={() => setHelp(!showHelp)}>Cách kết nối</button>
+        {allowed && canWrite && !client && <span className="small">Được chụp trên <code>{allowed}</code> không cần hỏi <button type="button" className="btn small" onClick={() => mutate('api/agent/allow', 'DELETE')}>Thu hồi</button></span>}
+        {!client && <button type="button" className="btn small" aria-expanded={showHelp} onClick={() => setHelp(!showHelp)}>Cách kết nối</button>}
       </div>
       {showHelp && <section className="agent-help"><ConnectAgent root={graph.project.root} /></section>}
       <div className="msgs">
@@ -163,7 +165,7 @@ export default function AgentPage({ graph, byId, mutate, onSelect }) {
       </div>
       {canWrite ? (
         <form className="composer" onSubmit={send}>
-          {unread && !waiting && <p className="muted small">Agent chưa chờ việc nên chưa nhận tin. Mở agent trong thư mục app và nhắn: <b>Nhận việc từ app Meatro Flow</b>.</p>}
+          {unread && !waiting && <p className="muted small">{client ? 'Agent ở máy host chưa chờ việc nên chưa nhận tin. Tin được giữ tới khi agent nhận.' : <>Agent chưa chờ việc nên chưa nhận tin. Mở agent trong thư mục app và nhắn: <b>Nhận việc từ app Meatro Flow</b>.</>}</p>}
           {error && <p className="error-text small">{error}</p>}
           <div className="msg-reply">
             <textarea rows="2" value={text} onChange={(e) => setText(e.target.value)} placeholder="Nhắn cho agent…" aria-label="Nhắn cho agent"

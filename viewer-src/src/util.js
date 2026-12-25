@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 export const STATUS = { open: 'Mở', in_progress: 'Đang làm', review: 'Chờ kiểm tra', done: 'Xong' };
 export const TYPES = { bug: 'Lỗi', design: 'Thiết kế', copy: 'Nội dung chữ', question: 'Câu hỏi' };
 export const OPEN = new Set(['open', 'in_progress', 'review']);
@@ -14,7 +16,7 @@ export const store = {
 
 /** Câu dán vào agent: agent tự lấy ngữ cảnh và ảnh cắt qua MCP hoặc CLI. */
 export const agentPrompt = (n, s) =>
-  `Sửa task ${n.id} ${s?.id ? `trên màn "${s.name}" (${s.id})` : 'QC khoanh trên ảnh (chưa gắn màn)'}: ${n.text}\n` +
+  `Sửa task ${n.id} ${s?.id ? `trên màn "${s.name}" (${s.id})` : 'khoanh trên ảnh EVD (chưa gắn màn)'}: ${n.text}\n` +
   `Lấy vị trí trong code và ảnh vùng cần sửa bằng tool get_task của MCP meatro-flow (hoặc \`mflow task ${n.id}\`), sửa xong thì resolve_task (hoặc \`mflow resolve ${n.id} "<đã sửa gì>"\`).`;
 
 /** Clipboard API chỉ có trên https/localhost; mở qua IP LAN thì dùng cách cũ. */
@@ -39,7 +41,7 @@ export async function api(url, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error ?? 'Lỗi không rõ');
+  if (!res.ok) throw Object.assign(new Error(data.error ?? 'Lỗi không rõ'), { data });
   return data;
 }
 
@@ -61,6 +63,13 @@ export function reportedVersion(note, screen) {
 }
 
 // ---------- định tuyến bằng hash: #/trang/phụ?s=màn ----------
+/** Lựa chọn nhớ giữa các lần mở. */
+export function useStored(key, first) {
+  const [v, set] = useState(() => store.get(key) ?? first);
+  return [v, (x) => { set(x); store.set(key, x); }];
+}
+export const NO_CAPTURE = 'Chế độ client không chụp lại được';
+
 export const PAGES = ['flow', 'screens', 'tasks', 'runs', 'agent', 'qc', 'help', 'issues'];
 export function parseRoute(hash = location.hash) {
   const h = decodeURIComponent(hash.replace(/^#/, ''));

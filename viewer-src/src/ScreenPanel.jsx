@@ -5,7 +5,7 @@ import NoteEditor from './NoteEditor.jsx';
 import { AssignButton } from './Agent.jsx';
 import { CopyIcon, Cmd, RunChip } from './Bits.jsx';
 import { CAPTURE_LABEL, captureState } from './JobsUI.jsx';
-import { ACTIVE, OPEN, STATUS, TYPES, agentPrompt, fmtPct, fmtTime, isStale, noteNum, reportedVersion, store } from './util.js';
+import { ACTIVE, NO_CAPTURE, OPEN, STATUS, TYPES, agentPrompt, fmtPct, fmtTime, isStale, noteNum, reportedVersion, store } from './util.js';
 
 function Crumbs({ path, onSelect }) {
   if (!path) return <p className="error-text">Không có đường vào màn này. Thêm action trỏ tới nó hoặc khai báo deepLink.</p>;
@@ -75,7 +75,7 @@ export function NoteCard({ note: n, screen: s, graph, editing, onEdit, onHover, 
       <div className="note-text">{n.text}</div>
       {n.resolution && <div className="note-res">Đã sửa: {n.resolution}{n.resolvedBy ? ` · ${n.resolvedBy}` : ''}</div>}
       {el && <div className="muted">Tại: {el} <code>{n.element}</code></div>}
-      {onImage && n.image && <div><button type="button" className="link small" onClick={() => onImage(n.image)}>Khoanh trên ảnh QC {n.image}{n.build ? ` · bản ${n.build}` : ''}</button></div>}
+      {onImage && n.image && <div><button type="button" className="link small" onClick={() => onImage(n.image)}>Khoanh trên ảnh EVD {n.image}{n.build ? ` · bản ${n.build}` : ''}</button></div>}
       {isStale(n, s) && <div className="muted">Vùng này khoanh trên ảnh v{before?.v ?? 'cũ'}, màn hình đã được chụp lại sau đó.</div>}
       {n.status === 'review' && n.review && (
         <div className={`review-hint${n.review.regionChanged === false ? ' warn' : ''}`}>
@@ -116,7 +116,7 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
   const openNotes = notes.filter((n) => OPEN.has(n.status)).length;
 
   const startEdit = (n) => {
-    if (n.image) { onImage(n.image); return; } // vùng nằm trên ảnh QC, sửa ở đó
+    if (n.image) { onImage(n.image); return; } // vùng nằm trên ảnh EVD, sửa ở đó
     setDraft({ mode: 'edit', noteId: n.id, region: n.region ?? null, text: n.text, type: n.type, element: n.element ?? '', status: n.status });
     if (n.region) document.querySelector('.panel')?.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -139,6 +139,7 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
   // Popover nằm trên ảnh khi task có vùng; không có vùng thì form nằm trong thẻ task / cuối danh sách.
   const inlineEdit = draft && !draft.region;
   const cap = captureState(graph, s.id);
+  const client = Boolean(graph.client);
   const editorProps = { draft, screen: s, onChange: setDraft, onSave: save, onCancel: () => setDraft(null), onDelete: remove };
 
   return (
@@ -170,7 +171,8 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
           {s.stale && !cap && <span className="stale-chip" title={s.stale.join('\n')}>Cần chụp lại</span>}
           {cap && <span className={`stale-chip cap-${cap}`}>{cap === 'now' && <span className="spin" />} {CAPTURE_LABEL[cap]}</span>}
           <span className="spacer" />
-          {s.path && <button className={`btn small${s.stale || !s.shot ? ' primary' : ''}`} type="button" disabled={Boolean(cap)} onClick={() => onCapture({ screens: [s.id] })}>Chụp lại…</button>}
+          {s.path && <button className="btn small" type="button" disabled={client} title={client ? NO_CAPTURE : 'Chạy app tới màn này với dữ liệu mẫu, không chụp ảnh'} onClick={() => onCapture({ screens: [s.id], open: true })}>{graph.app.platform === 'web' ? 'Mở trên trình duyệt…' : 'Mở trên máy…'}</button>}
+          {s.path && <button className={`btn small${s.stale || !s.shot ? ' primary' : ''}`} type="button" disabled={client || Boolean(cap)} title={client ? NO_CAPTURE : undefined} onClick={() => onCapture({ screens: [s.id] })}>Chụp lại…</button>}
         </div>
 
         <h3>Task ({notes.length})</h3>
@@ -249,7 +251,7 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
         <h3>File code</h3>
         {s.files.length ? <ul className="rows">{s.files.map((f) => <li key={f}><code>{f}</code></li>)}</ul> : <p className="muted">Chưa khai báo.</p>}
         {s.actions.length > 0 && <><h3>Id của nút</h3><ul className="rows facts">{s.actions.map((a, i) => <li key={i}><span>{a.label}</span><code>{a.id}</code></li>)}</ul></>}
-        <h3>Dòng lệnh</h3>
+        <h3>Dòng lệnh{client && ' (chạy ở máy host)'}</h3>
         <Cmd cmd={`mflow show ${s.id}`} />
         <Cmd cmd={`mflow open ${s.id}`} />
         <Cmd cmd={`mflow capture ${s.id}`} />

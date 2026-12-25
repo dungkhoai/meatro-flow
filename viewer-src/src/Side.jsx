@@ -102,7 +102,7 @@ function TaskSide({ graph, byId, filter, setFilter }) {
   </>;
 }
 
-/** Các nhóm ảnh QC: bấm để chỉ xem một nhóm. */
+/** Các nhóm ảnh EVD: bấm để chỉ xem một nhóm. */
 function QcSide({ groups, notesOf, pick, setPick }) {
   if (!groups.length) return <p className="side-empty">Chưa có ảnh nào.</p>;
   const total = groups.reduce((t, g) => t + g.items.length, 0);
@@ -152,7 +152,7 @@ function AgentSide({ graph }) {
   </>;
 }
 
-const TITLES = { flow: 'Màn hình', screens: 'Màn hình', tasks: 'Lọc task', runs: 'Lượt chụp', agent: 'Agent', qc: 'Ảnh QC' };
+const TITLES = { flow: 'Màn hình', screens: 'Màn hình', tasks: 'Lọc task', runs: 'Lượt chụp', agent: 'Agent', qc: 'EVD' };
 
 export function SideBar({ page, graph, byId, sub, search, setSearch, selected, onSelect, onRun, onEnter, searchRef, taskFilter, setTaskFilter, qc }) {
   const searchable = ['flow', 'screens', 'tasks', 'qc'].includes(page);

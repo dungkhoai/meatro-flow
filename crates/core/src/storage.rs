@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0; // file tạm vừa ghi có thể đang được dùng
 pub const ITEMS: [(&str, &str); 8] = [
-    ("twins", "Bản trùng của ảnh mới nhất"), ("webp", "Ảnh PNG đổi được sang WebP"), ("pack", "Log lỗi chưa nén"), ("versions", "Bản ảnh cũ"), ("logs", "Log của màn chụp lỗi"), ("temp", "Tệp tạm"), ("qc", "Ảnh QC đã xong"), ("unused", "Ảnh không còn dùng"),
+    ("twins", "Bản trùng của ảnh mới nhất"), ("webp", "Ảnh PNG đổi được sang WebP"), ("pack", "Log lỗi chưa nén"), ("versions", "Bản ảnh cũ"), ("logs", "Log của màn chụp lỗi"), ("temp", "Tệp tạm"), ("qc", "Ảnh EVD đã xong"), ("unused", "Ảnh không còn dùng"),
 ];
 
 #[derive(Clone, Debug)]

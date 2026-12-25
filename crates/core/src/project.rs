@@ -492,7 +492,7 @@ pub struct NewNote {
     pub kind: Option<String>,
     pub author: Option<String>,
     pub region: Option<Value>,
-    /// Ảnh QC mà vùng được khoanh trên đó; khi đó `screen` bỏ trống được.
+    /// Ảnh EVD mà vùng được khoanh trên đó; khi đó `screen` bỏ trống được.
     pub image: Option<String>,
     pub build: Option<String>,
 }

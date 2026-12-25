@@ -5,6 +5,7 @@ use crate::jobs::{Changed, Config, Job, Lock, Mode, Queue, Request, watch};
 use crate::capture::Runner;
 use crate::project::{Project, load_project};
 use crate::registry::{Entry, add_project, config_dir, get_project, list_projects, locate};
+use crate::share::Share;
 use crate::util::*;
 use crate::versions::list_runs;
 use crate::{Result, bail, devices};
@@ -30,17 +31,20 @@ pub struct Options {
     pub on_message: Option<OnMessage>,
     pub on_jobs: Option<Changed>,
 }
-pub struct Service { pub hub: Hub, pub o: Options, lock: Arc<Lock>, queues: Mutex<HashMap<String, Arc<Queue>>> }
+pub struct Service { pub hub: Hub, pub o: Options, lock: Arc<Lock>, queues: Mutex<HashMap<String, Arc<Queue>>>, share: std::sync::OnceLock<std::sync::Weak<Share>> }
 
 /// Kết quả agent xin chụp: chạy luôn, hoặc chờ người dùng duyệt.
 pub enum Asked { Job(String), Message(String) }
 
 impl Service {
     pub fn new(o: Options) -> Arc<Self> {
-        let s = Arc::new(Self { hub: Hub::new(o.agent_dir.clone().unwrap_or_else(|| config_dir().join("agent")), o.on_message.clone()), o, lock: Arc::default(), queues: Mutex::default() });
+        let s = Arc::new(Self { hub: Hub::new(o.agent_dir.clone().unwrap_or_else(|| config_dir().join("agent")), o.on_message.clone()), o, lock: Arc::default(), queues: Mutex::default(), share: Default::default() });
         if s.o.watch { for p in list_projects() { if !p.missing() { s.queue(&p); } } }
         s
     }
+    /// Chế độ host của app này. None: chạy bằng `mflow serve`, không có chế độ host.
+    pub fn share(&self) -> Option<Arc<Share>> { self.share.get()?.upgrade() }
+    pub(crate) fn set_share(&self, s: &Arc<Share>) { let _ = self.share.set(Arc::downgrade(s)); }
     /// Hàng đợi của project; None khi đang tắt chụp. Mỗi project một hàng đợi, dùng chung thiết bị nên chạy lần lượt.
     pub fn queue(&self, e: &Entry) -> Option<Arc<Queue>> {
         if !self.o.jobs || e.host.is_some() { return None; }
