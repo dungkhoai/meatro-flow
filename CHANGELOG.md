@@ -1,18 +1,5 @@
 # Thay đổi
 
-## Chưa phát hành
-
-Bản web có đủ chức năng như app:
-
-- Trang đầu: tạo project bằng cách chọn thư mục source code, chuyển dữ liệu cũ ra ngoài source rồi xóa bản cũ, nối tới máy host và cho
-  máy khác kết nối. Mở được project của máy host ngay trên trình duyệt; token giữ ở server, không ra tới trang web.
-- Task: dạng danh sách sắp xếp được, khung chi tiết riêng cho task, form thêm task (phím `N`).
-- Sơ đồ: chuỗi màn xem lướt mà giữ nguyên luồng đang theo, bấm đúp để đổi luồng; làm mờ màn không liên quan là tùy chọn.
-- Mở màn trên thiết bị; trang Ảnh QC đổi tên thành EVD.
-- Trang Hướng dẫn trên web chỉ đúng lệnh `mflow` của bản Rust.
-
-App: máy host vừa thêm hoặc bỏ trên bản web hiện ra ở trang đầu mà không cần mở lại app.
-
 ## 0.6.0
 
 - **Meatro Flow R**: viết lại bằng Rust toàn bộ app desktop, CLI `mflow`, MCP, server mock và hàng đợi chụp. Giao diện gpui-kit, không còn Electron.
@@ -37,8 +24,13 @@ Lưu ý khi cài:
 - Bản macOS và Windows chưa ký số nên hệ điều hành sẽ cảnh báo ở lần mở đầu.
 - Lần chụp đầu và `mflow clean` đổi ảnh PNG sang WebP; bản Electron 0.5.0 không so sánh được ảnh WebP.
 
-Bản web:
+Bản web có đủ chức năng như app:
 
+- Trang đầu: tạo project bằng cách chọn thư mục source code, chuyển dữ liệu cũ ra ngoài source rồi xóa bản cũ, nối tới máy host và cho
+  máy khác kết nối. Mở được project của máy host ngay trên trình duyệt; token giữ ở server, không ra tới trang web.
+- Task: dạng danh sách sắp xếp được, khung chi tiết riêng cho task, form thêm task (phím `N`).
+- Sơ đồ: chuỗi màn xem lướt mà giữ nguyên luồng đang theo, bấm đúp để đổi luồng; làm mờ màn không liên quan là tùy chọn.
+- Mở màn trên thiết bị; trang Ảnh QC đổi tên thành EVD.
 - Sơ đồ màn hình hết lag với app lớn: thẻ dùng ảnh thu nhỏ (tạo ở luồng riêng, lưu lại cho lần mở sau), phóng to mới dùng ảnh gốc. Đo trên app 164 màn: kéo khi xem toàn cây từ 4 lên 60 hình/giây, RAM giao diện từ khoảng 930 xuống 330 MB.
 - Bố cục sơ đồ tính ở luồng riêng; chọn màn hoặc đổi task chỉ vẽ lại thẻ thay đổi.
 
