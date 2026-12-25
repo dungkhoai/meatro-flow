@@ -1,0 +1,57 @@
+mflow: bản đồ màn hình cho app Android, iOS và web, dùng Maestro
+
+Cách dùng: mflow <lệnh> [tham số] [--dir <thư mục app>]
+
+  init [--name <tên>]          Tạo project cho source code ở thư mục đang đứng; loại app và id tự đọc từ file build.
+                               Dữ liệu nằm ngoài source (~/.meatro-flow/projects/), các worktree dùng chung
+       --platform android|ios --app-id <id>, --platform web --url <http://localhost:5173>: khi không tự đọc được
+  where                        In thư mục dữ liệu của project
+  guide [<mục>]                Hướng dẫn cho agent dùng CLI (agent dùng MCP thì gọi tool guide)
+  validate [<màn...>] [--code] Kiểm tra bản đồ màn hình; --code đối chiếu id trong source code.
+                               Có <màn>: mọi lỗi + cảnh báo của riêng các màn đó (gọn cho app lớn)
+  status                       Tóm tắt: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ
+  show <màn>                   Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task
+  split [--by-group]           Tách khối screens: trong screens.yaml thành screens/<id>.yaml
+  path <màn>  [--yaml]         In đường đi tới màn hình (dạng chữ hoặc flow Maestro)
+  open <màn>  [--device <id>]  Chạy app tới màn hình đó rồi dừng để thao tác tay
+              [--record <bộ>]  (có app.mock) ghi API thật đi qua vào mocks/<bộ>/
+  mock                         Các bộ mock API, API trong mỗi bộ và subflow dùng nó
+  mock serve [--port N]        Chạy server mock để thử tay (app gọi <địa chỉ>/_mflow/<bộ>/...)
+  mock record <bộ> [--target <API thật>]   Server ghi: app gọi qua nó, response lưu vào bộ
+  capture <màn...> | --stale | --changed [--base <ref>] | --all   [--label "<tên lượt>"] [--build]
+                               Chạy tới từng màn, chụp ảnh, so với phiên bản trước. Mỗi lần là một lượt (run).
+                               --stale: chỉ màn cần chụp lại (sửa code sau lần chụp, chưa có ảnh, lượt trước lỗi,
+                               dev báo đã sửa). --all: chụp lại tất cả. --build: chạy app.build trước.
+                               Màn dọc đường được chụp chung một flow; cả lượt chỉ gọi Maestro một lần mỗi máy.
+                               [--device <id>] [--devices auto|id1,id2] chia flow cho nhiều máy chạy song song
+                               [--workers N] app web: N trình duyệt headless song song (mặc định 4)
+                               [--verbose] in cả log Maestro/build (mặc định chỉ in kết quả từng màn và dòng lỗi)
+                               [--dry-run] chỉ in màn nào sẽ chụp, gộp thành flow nào (không chạy Maestro)
+  runs [<R-id>]                Danh sách lượt chạy, hoặc chi tiết một lượt (màn nào đổi/lỗi)
+  versions <màn>               Các phiên bản ảnh của màn (v1, v2, ...) và lượt chạy tạo ra
+  diff <màn> [<vA>] [<vB>]     So 2 phiên bản (mặc định: bản trước với bản hiện tại),
+                               xuất ảnh diff tô đỏ vùng khác
+  note <màn> "<nội dung>" [--element <id nút>] [--region x,y,w,h] [--type bug|design|copy|question] [--author <tên>]
+                               --region: vùng khoanh trên ảnh, tỉ lệ 0..1 (vd 0.1,0.6,0.8,0.1)
+  notes [--screen <màn>] [--status <trạng thái>]
+  note-status <N-id> <open|in_progress|review|done>
+
+  Dành cho agent (thêm --json để nhận JSON):
+  task <N-id>                  Ngữ cảnh đầy đủ: nội dung, file:dòng trong code, đường đi,
+                               ảnh có khung vùng lỗi + ảnh cắt đúng vùng cần sửa
+  next [--screen <màn>] [--type <loại>]
+                               Task tiếp theo cần làm (đang làm trước, rồi mở; cũ trước)
+  resolve <N-id> "<đã sửa gì>" Ghi cách sửa, chuyển task sang review để người báo kiểm tra
+
+  graph [--out <file>]         Xuất JSON đầy đủ (màn, chuyển màn, ảnh, ghi chú, cảnh báo)
+  serve [--port 4600] [--host 127.0.0.1] [--jobs] [--watch] [--devices auto|id,...] [--workers N]
+                               Chạy lõi của app: web viewer cho mọi project trên máy (trang / để chọn project)
+                               và cổng MCP cho agent ở /mcp. App Meatro Flow tự chạy lệnh này.
+                               Chạy trong thư mục app thì app đó được thêm vào danh sách và mở sẵn.
+                               --jobs: cho phép bấm "Chụp lại" trên viewer (hàng đợi job; các project chụp lần lượt);
+                               --watch: tự chụp màn bị ảnh hưởng mỗi khi sửa code (build trước nếu có app.build)
+  clean [--keep 3] [--runs 3] [--only twins,webp,pack,versions,logs,temp,qc,unused] [--yes]
+                               Giảm dung lượng dữ liệu: giữ N bản ảnh mỗi màn, log lỗi của N lượt. Không có --yes thì chỉ xem
+  projects [add <thư mục> | move <id> [--yes] | remove <id|thư mục>]
+                               Danh sách project mà viewer cho chọn (lưu ở ~/.config/meatro-flow/projects.json).
+                               move: chuyển .mflow/ cũ trong source ra thư mục chung; thêm --yes để xóa bản cũ

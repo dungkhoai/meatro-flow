@@ -1,0 +1,67 @@
+# Bản Rust (Meatro Flow R): test, build, mở thử và đóng gói trên từng hệ điều hành.
+name: Meatro Flow R
+
+on:
+  push:
+    branches: [rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04 để bản cài chạy được cả trên máy có glibc cũ.
+          - { name: linux, os: ubuntu-22.04 }
+          - { name: mac-arm64, os: macos-latest }
+          - { name: mac-x64, os: macos-15-intel }
+          - { name: windows, os: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Thư viện hệ thống
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libxcb1-dev libfontconfig-dev libvulkan1 mesa-vulkan-drivers xvfb
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: rust-${{ matrix.name }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo build --release --locked --workspace
+      - run: cargo test --release --locked --workspace
+      - name: Mở thử app
+        if: runner.os != 'Linux'
+        run: packaging/smoke.sh
+      - name: Mở thử app
+        if: runner.os == 'Linux'
+        run: xvfb-run -a packaging/smoke.sh
+      - name: Đóng gói
+        run: |
+          case "$RUNNER_OS" in
+            Linux) packaging/linux.sh ;;
+            macOS) packaging/mac.sh ;;
+            Windows) . packaging/version.sh; MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/DVersion=$VERSION" packaging/windows.iss ;;
+          esac
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: target/dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

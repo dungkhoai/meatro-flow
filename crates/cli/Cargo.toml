@@ -1,0 +1,17 @@
+[package]
+name = "mflow-cli"
+description = "Lệnh mflow."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mflow"
+path = "src/main.rs"
+
+[dependencies]
+mflow-core = { path = "../core" }
+serde_json.workspace = true
+regex = "1"
+ctrlc = { version = "3.5", features = ["termination"] }

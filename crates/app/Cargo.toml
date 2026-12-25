@@ -1,0 +1,22 @@
+[package]
+name = "meatro-flow-r"
+description = "Meatro Flow R: app quản lý bản đồ màn hình (giao diện gpui-kit)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mflow-core = { path = "../core" }
+gpui-kit = "1.1"
+serde_json.workspace = true
+image = { version = "0.25", default-features = false }
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+
+[features]
+# Lái giao diện bằng lệnh để kiểm tra: GPUI_KIT_DRIVER=stdin meatro-flow-r
+driver = ["gpui-kit/driver"]
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

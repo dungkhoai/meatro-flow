@@ -2,6 +2,17 @@
 
 ## Chưa phát hành
 
+- **Meatro Flow R**: viết lại bằng Rust toàn bộ app desktop, CLI `mflow`, MCP, server mock và hàng đợi chụp. Giao diện gpui-kit, không còn Electron.
+- **Dữ liệu nằm ngoài source code** (`~/.meatro-flow/projects/`), mọi worktree và bản clone của một repo dùng chung. Tạo project chỉ cần
+  chọn hoặc kéo thư mục source. Project cũ chuyển bằng nút trên trang đầu hoặc `mflow projects move`.
+- MCP thêm `read_file`, `write_file` để agent sửa bản đồ; `mflow where` in thư mục dữ liệu.
+- Form thêm task riêng (`Ctrl+N`), bảng task có dạng danh sách; trang Ảnh QC đổi tên thành EVD.
+- Ảnh chụp lưu dạng WebP không mất dữ liệu, mỗi bản một file, không còn bản trùng; `mflow clean` đổi ảnh PNG cũ và nén log lỗi.
+- Không mất dữ liệu khi app, CLI và agent cùng ghi: khóa file chung, đang chụp thì không dọn hay chuyển dữ liệu, file YAML hỏng thì báo lỗi
+  chứ không ghi đè. Ảnh JPEG, GIF của EVD hiện đúng chiều, khoanh được và có ảnh cắt cho agent.
+- Server chỉ nhận yêu cầu gọi bằng localhost, địa chỉ IP hoặc tên máy này, chặn trang web lạ trỏ tên miền về máy.
+- Đóng gói `.deb`, `.tar.gz`, `.dmg` và bộ cài Windows trong `packaging/`.
+
 - Sơ đồ màn hình hết lag với app lớn: thẻ dùng ảnh thu nhỏ (tạo ở luồng riêng, lưu lại cho lần mở sau), phóng to mới dùng ảnh gốc. Đo trên app 164 màn: kéo khi xem toàn cây từ 4 lên 60 hình/giây, RAM giao diện từ khoảng 930 xuống 330 MB.
 - Bố cục sơ đồ tính ở luồng riêng; chọn màn hoặc đổi task chỉ vẽ lại thẻ thay đổi.
 

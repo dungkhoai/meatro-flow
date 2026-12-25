@@ -1,0 +1,32 @@
+[package]
+name = "mflow-core"
+description = "Lõi của Meatro Flow: bản đồ màn hình, đường đi Maestro, ảnh, task, hàng đợi chụp, server và MCP."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng = "0.10"
+indexmap = "2"
+regex = "1"
+sha1 = "0.10"
+chrono = "0.4"
+unicode-normalization = "0.1"
+url = "2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "gif"] }
+png = "0.18"
+flate2 = "1"
+webp = { version = "0.3", default-features = false }
+include_dir = "0.7"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "sync", "fs", "io-util"] }
+futures-util = { version = "0.3", default-features = false }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+base64 = "0.22"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

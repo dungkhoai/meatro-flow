@@ -58,43 +58,62 @@ từ màn gốc tới nó sáng lên, panel bên phải có ảnh lớn, task, c
 
 ## App desktop
 
-App Meatro Flow quản lý mọi project trên máy ở một nơi. Dữ liệu của từng project vẫn nằm trong `.mflow/` của repo đó;
+App **Meatro Flow R** quản lý mọi project trên máy ở một nơi. Dữ liệu nằm ngoài source code (xem *Dữ liệu ở đâu* bên dưới);
 project chỉ làm việc với app qua **MCP** (agent) hoặc **CLI** `mflow` (terminal, CI), không phải chép skill vào repo.
+App, CLI, server mock và MCP đều viết bằng Rust, dùng chung một lõi (`crates/core`); giao diện dùng gpui-kit.
 
-**Tải bản cài** ở [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest):
-
-| Máy | File | Lần mở đầu |
-|---|---|---|
-| Mac chip M (Apple Silicon) | `…-mac-arm64.dmg` | Kéo vào Applications, mở app, macOS chặn thì vào System Settings → Privacy & Security → **Open Anyway** |
-| Mac chip Intel | `…-mac-x64.dmg` | như trên |
-| Windows 10/11 | `…-win-x64.exe` | SmartScreen hiện ra thì bấm **More info → Run anyway** |
-| Linux | `…-linux-x86_64.AppImage` hoặc `…-linux-amd64.deb` | AppImage: `chmod +x` rồi chạy |
-
-macOS và Windows cảnh báo vì app chưa ký bằng chứng chỉ trả phí của Apple/Microsoft. Chụp màn hình cần cài thêm
-[Maestro](https://maestro.dev) (cần Java 17+) và `adb` cho Android, Xcode cho iOS. Xem màn, task, ảnh QC thì không cần.
-
-Chạy từ mã nguồn:
+Chạy từ mã nguồn (cần [Rust](https://rustup.rs); `rust-toolchain.toml` tự chọn đúng bản):
 
 ```bash
-npm install && npm --prefix app install
-npm run app          # chạy thử từ mã nguồn
-npm run build:app    # đóng gói cho hệ điều hành đang dùng, ra app/dist/
+# Ubuntu/Debian: sudo apt install libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libxcb1-dev libfontconfig-dev
+cargo run --release -p meatro-flow-r     # mở app
+cargo build --release                    # target/release/{meatro-flow-r,mflow}
+cargo test                               # test lõi, CLI, app
 ```
 
-Phát hành: tăng `version` trong `package.json`, ghi CHANGELOG, `npm run build && npm run build:kit`, commit, rồi đẩy tag `v<version>`.
-GitHub Actions (`.github/workflows/app.yml`) chạy test, đóng gói và mở thử app trên cả ba hệ điều hành rồi mới tạo Release.
+Đóng gói cho hệ điều hành đang dùng, ra `target/dist/` (sau `cargo build --release`):
+
+| Máy | Lệnh | Ra file |
+|---|---|---|
+| Linux | `packaging/linux.sh` | `.deb`, và `.tar.gz` có `install.sh` cài vào `~/.local` |
+| macOS | `packaging/mac.sh` | `.dmg` (chữ ký tạm: lần đầu vào System Settings → Privacy & Security → **Open Anyway**) |
+| Windows | `iscc /DVersion=<version> packaging\windows.iss` | bộ cài `.exe` (SmartScreen: **More info → Run anyway**) |
+
+`.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều hành mỗi khi đẩy nhánh `rust`.
+Chụp màn hình cần cài thêm [Maestro](https://maestro.dev) (cần Java 17+) và `adb` cho Android, Xcode cho iOS.
+Lấy khung hình từ video QC cần `ffmpeg`. Xem màn, task, ảnh QC thì không cần gì thêm.
 
 - **Trang đầu**: mọi project và việc đang chờ bạn (câu hỏi của agent, xin chụp, task chờ kiểm tra, lượt chụp lỗi).
 - **Trang Agent** của mỗi project: nhắn việc, giao task, trả lời câu hỏi, duyệt lượt chụp và chọn máy.
-- **Trong project**: thanh bên là cây màn hình (`↻` = cần chụp lại, `!` = lượt gần nhất lỗi), panel dưới có Vấn đề và Output.
-  `Ctrl+P` tìm màn/task/project, `Ctrl+Shift+P` chạy lệnh, `Ctrl+B` ẩn thanh bên, `Ctrl+J` ẩn panel. Đổi theme ở góc phải
-  thanh trạng thái.
-- Đóng cửa sổ thì app vẫn chạy ở khay hệ thống để agent nối được. Thoát hẳn bằng menu ở khay.
-- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này.
+- **Trong project**: thanh bên là cây màn hình (chấm vàng = cần chụp lại, đỏ = lượt gần nhất lỗi), panel dưới có Vấn đề và Log chụp.
+  `Ctrl+P` tìm màn/task/project, `Ctrl+Shift+P` chạy lệnh, `Ctrl+B` ẩn thanh bên, `Ctrl+J` ẩn panel (macOS: `Cmd`). Đổi theme
+  ở góc phải thanh trạng thái.
+- Đóng cửa sổ là thoát app, agent mất kết nối tới khi mở lại. Đang chụp thì app hỏi trước khi thoát.
+- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này. Cổng bận, ví dụ bản Electron cũ
+  đang mở, thì dùng cổng trống kế tiếp và ghi rõ ở trang Hướng dẫn.
+- Ảnh chụp lưu dạng WebP không mất dữ liệu; lần chụp đầu đổi luôn ảnh PNG cũ của project. Bản Electron 0.5.0 không so sánh
+  được ảnh WebP, nên đã chụp bằng bản Rust thì đừng quay lại bản cũ cho project đó.
+
+### Dữ liệu ở đâu
+
+Dữ liệu của mỗi project nằm ở `~/.meatro-flow/projects/<id>/`, không ghi gì vào source code. Đổi chỗ bằng biến `MFLOW_DATA_DIR`.
+
+- **Tạo project**: kéo thư mục source code vào trang đầu, hoặc bấm *Chọn thư mục source code…*. App tự đọc loại app
+  (Android, iOS, web), id và tên từ file build; đọc không ra mới hỏi. Terminal: `mflow init`, hoặc `meatro-flow-r <thư mục>`.
+- **Worktree và bản clone** của cùng một repo (cùng `origin` hoặc cùng `.git`) dùng chung một bộ dữ liệu. Agent làm ở worktree
+  nào thì code được đọc và build từ worktree đó. Monorepo: mỗi thư mục app là một project.
+- **Project cũ** còn `.mflow/` trong source vẫn dùng được tại chỗ. Trang đầu có nút *Chuyển ra ngoài source…*
+  (`mflow projects move <id>`): chép, so lại từng file rồi mới dùng bản mới. Bản trong source giữ nguyên tới khi bạn bấm
+  *Xóa bản cũ trong source…*.
+- Agent sửa bản đồ bằng tool MCP `read_file`, `write_file`; terminal dùng `mflow where` để biết thư mục.
+- Dữ liệu không còn đi theo git: máy khác hoặc đồng nghiệp không tự thấy, sao lưu thì chép thư mục trên. Bản Electron 0.5.0
+  và CLI cũ không đọc được project đã chuyển.
+
+Tài liệu bên dưới viết `.mflow/…` là nói thư mục dữ liệu này.
 
 ### Nối agent qua MCP
 
-App phải đang mở. Chạy một lần cho mọi project:
+App phải đang mở. Chạy một lần cho mọi project (đúng địa chỉ ở trang đầu của app):
 
 ```bash
 claude mcp add --transport http --scope user meatro-flow http://127.0.0.1:4610/mcp   # Claude Code
@@ -415,7 +434,7 @@ Cấu hình (đều tùy chọn):
 app:
   shotIgnore: [{ x: 0, y: 0, w: 1, h: 0.045 }]   # vùng bỏ qua khi so ảnh (mặc định: thanh trạng thái)
   shotThreshold: 0.001                           # > 0.1% pixel khác thì là phiên bản mới
-  keepVersions: 30                               # số phiên bản giữ lại mỗi màn
+  keepVersions: 5                                # số phiên bản giữ lại mỗi màn (bản mà task đang mở cần thì luôn giữ)
   keepRunArtifacts: 10                           # giữ log màn lỗi của bao nhiêu lượt chụp
 ```
 
@@ -440,18 +459,20 @@ bằng ô *Thêm project* hoặc `mflow projects add <thư mục>`. Đã có ser
 
 Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục App desktop):
 
-- **Màn hình, Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên, phần còn lại mờ đi, và
-  dải **Chuỗi màn** hiện ở dưới: các màn dẫn tới nó, các màn đi tiếp được kèm nút phải bấm, các màn khác cũng dẫn vào. Bấm
-  thẻ hoặc dùng ←/→ để đi dọc luồng, chuỗi nối dài theo.
+- **Màn hình, Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên (tick
+  *Làm mờ màn không liên quan* để làm mờ phần còn lại), và dải **Chuỗi màn** hiện ở dưới: các màn dẫn tới nó, các màn đi tiếp được kèm nút phải bấm, các màn khác cũng dẫn vào. Bấm
+  một màn trong chuỗi (hoặc ←/→) thì khung chi tiết đổi và sơ đồ chạy tới màn đó, luồng đang theo giữ nguyên;
+  bấm đúp để chuyển sang luồng của màn đó.
   Màn có trạng thái là một cụm viền tím, các trạng thái xếp hàng ngang.
 - **Màn hình, Lưới**: danh sách theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
-- **Ảnh QC**: lưới ảnh/video QC thêm từ bản build đang test (chọn file, kéo thả, `Ctrl+V`), gom theo bản build, màn hình,
-  tình trạng, ngày hoặc người thêm. Bấm ảnh rồi kéo để khoanh lỗi, ←/→ để sang ảnh khác. Video: dừng đúng lúc lỗi, bấm
-  *Khoanh lỗi ở khung hình này*. Lỗi vào thẳng bảng Task.
-- **Task**: bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, ảnh cắt đúng vùng lỗi.
+- **Task**: nút **Thêm task** (`Ctrl+N`) mở form chọn màn, ghi nội dung và khoanh vùng nếu cần. Bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, bấm thẻ để mở chi tiết, ảnh cắt đúng vùng lỗi. Có thêm dạng **Danh sách**: mỗi task một dòng,
+  bấm tiêu đề cột để sắp xếp, bấm ô trạng thái để đổi.
   Cột Chờ kiểm tra cho QC: **Kiểm tra** mở ảnh lúc báo cạnh ảnh mới, chấm **Đạt** hoặc **Chưa đạt** kèm lý do;
   **Kiểm tra lần lượt** đi hết cả cột bằng phím ←/→.
   Hệ thống tự cho biết vùng task có thay đổi hay không. Copy danh sách dạng Markdown để dán Jira/Slack.
+- **EVD** (ảnh QC): lưới ảnh/video QC thêm từ bản build đang test (chọn file, kéo thả, `Ctrl+V`), gom theo bản build, màn hình,
+  tình trạng, ngày hoặc người thêm. Bấm ảnh rồi kéo để khoanh lỗi, ←/→ để sang ảnh khác. Video: dừng đúng lúc lỗi, bấm
+  *Khoanh lỗi ở khung hình này*. Lỗi vào thẳng bảng Task.
 - **Lượt chụp**: từng lượt với màn đổi (ảnh trước → sau), màn lỗi (step lỗi, ảnh lúc dừng, nút **Tạo task**).
 - **Hướng dẫn** (ⓘ): mọi lệnh `mflow` kèm ví dụ copy được, câu nhắn cho agent, phím tắt, cách làm từng việc. Có ô tìm.
 - **Vấn đề** (panel dưới, `Ctrl+J`): kết quả `validate --code` và lỗi đường đi gần nhất.
@@ -478,7 +499,9 @@ Mọi lệnh đọc dữ liệu có `--json` (`validate`, `path`, `notes`, `task
 `mflow task` còn trả ảnh lúc báo (nếu màn đã được chụp lại) và lệnh `mflow diff` để so.
 Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
 
-## Cấu trúc .mflow trong app
+## Cấu trúc thư mục dữ liệu
+
+"commit" bên dưới chỉ áp dụng cho project cũ còn để `.mflow/` trong source.
 
 ```
 .mflow/

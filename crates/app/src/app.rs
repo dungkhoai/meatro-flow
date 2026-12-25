@@ -1,0 +1,525 @@
+//! Trạng thái của cửa sổ: project đang mở, trang, ảnh trong bộ nhớ, và việc chạy nền (đọc, ghi, chụp, nghe agent).
+use crate::flow::Flow;
+use crate::data::{Data, Filter, group_of, picture, stamp};
+use crate::modal::Modal;
+use crate::panel::Draft;
+use crate::store::Store;
+use crate::ui::*;
+use futures_channel::mpsc::UnboundedReceiver;
+use futures_util::StreamExt;
+use gpui_kit::component::WindowExt;
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::*;
+use mflow_core::Result;
+use mflow_core::jobs::{Job, Mode, Request};
+use mflow_core::project::{Project, edit};
+use mflow_core::registry::{Entry, config_dir, list_projects};
+use mflow_core::service::Service;
+use mflow_core::util::{Json, mtime_ms};
+use serde_json::Value;
+use std::cell::Cell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// Báo từ lõi (chạy ở luồng khác) sang giao diện.
+pub enum Ev { Jobs, Message(String, Value) }
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Page { Home, Screens, Tasks, Runs, Qc, Agent, Help }
+#[derive(Clone, Copy, PartialEq)]
+pub enum Tab { Task, Path, Dev }
+#[derive(Clone, Copy, PartialEq)]
+pub enum Bottom { Problems, Log }
+
+/// Một dòng của lưới: tên nhóm hoặc một hàng thẻ.
+pub enum Row { Group(String, usize), Cards(Vec<usize>) }
+/// Một dòng của cây màn hình: nhóm (tên, số màn, đang mở) hoặc màn (chỉ số, có trạng thái con, đang mở).
+pub enum Side { Group(String, usize, bool), Screen(usize, bool, bool) }
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Pane { Side, Panel, Bottom }
+/// Việc đang làm khi giữ chuột.
+pub enum Drag {
+    /// Khoanh vùng trên ảnh: điểm đầu, điểm hiện tại (0..1), đã kéo chưa.
+    Region { from: (f32, f32), to: (f32, f32), moved: bool },
+    Pan(Point<Pixels>, bool),
+    Resize(Pane, f32, f32),
+    Slide,
+    /// Kéo trên bản đồ thu nhỏ.
+    Map,
+}
+
+struct Pic { img: Option<Arc<RenderImage>>, bytes: usize, used: u64, failed: bool }
+const PIC_LIMIT: usize = 220 << 20;
+
+pub struct AppView {
+    pub svc: Arc<Service>,
+    pub port: Option<u16>,
+    pub store: Store,
+    pub projects: Vec<Entry>,
+    /// Tóm tắt từng project cho trang đầu.
+    pub summaries: HashMap<String, Value>,
+    pub current: Option<Entry>,
+    pub data: Option<Arc<Data>>,
+    pub error: Option<String>,
+    loading: bool,
+    again: bool,
+    stamp: u64,
+    projects_at: Option<f64>,
+    pub page: Page,
+    pub search: Entity<InputState>,
+    pub clear_search: bool,
+    /// Bộ lọc của trang Lưới. Sơ đồ có bộ lọc riêng: `only_tasks`, `show_back`. `group` dùng chung cho cả hai.
+    pub filter: Filter,
+    pub only_tasks: bool,
+    pub show_back: bool,
+    /// Chọn một màn thì làm mờ các màn không liên quan.
+    pub fade: bool,
+    pub group: Option<String>,
+    /// Sơ đồ chỉ gồm các màn của `group`.
+    pub group_flow: Option<Arc<Flow>>,
+    pub group_pick: Option<crate::screens::GroupPick>,
+    /// Vừa bấm trúng thẻ trên sơ đồ (để nền sơ đồ không coi là bấm ra ngoài).
+    pub hit: bool,
+    pub task_filter: HashMap<&'static str, String>,
+    /// Trang Task: xem dạng danh sách thay vì bảng, cột đang sắp (giảm dần hay không) và các task đang hiện.
+    pub task_list: bool,
+    pub task_sort: Option<(&'static str, bool)>,
+    pub task_rows: Vec<usize>,
+    /// Task đang mở ở khung chi tiết của trang Task.
+    pub task_open: Option<String>,
+    pub task_scroll: UniformListScrollHandle,
+    pub closed: HashSet<String>,
+    /// Màn đang mở ở khung chi tiết.
+    pub selected: Option<String>,
+    /// Màn mà sơ đồ và dải chuỗi màn đang theo. Khác `selected` khi xem lướt các màn trong chuỗi.
+    pub anchor: Option<String>,
+    pub trail: Vec<String>,
+    pub tab: Tab,
+    pub flow_view: bool,
+    pub flow_at: crate::screens::FlowAt,
+    pub map_at: Rc<Cell<crate::screens::MapAt>>,
+    pub rows: Vec<Row>,
+    pub side: Vec<Side>,
+    pub cols: usize,
+    pub grid: ListState,
+    pub side_scroll: UniformListScrollHandle,
+    pub panel_scroll: ScrollHandle,
+    pics: HashMap<String, Pic>,
+    pic_bytes: usize,
+    frame: u64,
+    pub focus: FocusHandle,
+    pub draft: Option<Draft>,
+    /// Form thêm task ở trang Task; phần nội dung nằm trong `draft`.
+    pub task_form: Option<crate::tasks::TaskForm>,
+    pub hover_note: Option<String>,
+    pub drag: Option<Drag>,
+    pub shot_box: Rc<Cell<Bounds<Pixels>>>,
+    /// Bề rộng thật của trang giữa, đo lúc vẽ (cửa sổ còn có viền bóng).
+    pub room: Rc<Cell<f32>>,
+    pub qc: crate::qc::Qc,
+    pub run_id: Option<String>,
+    pub run: Option<Arc<Value>>,
+    pub run_filter: Option<&'static str>,
+    /// Lưới kết quả của lượt đang xem: các hàng (chỉ số trong `results`) và dấu để biết khi nào phải xếp lại.
+    pub run_rows: Vec<Vec<usize>>,
+    pub run_key: String,
+    pub run_list: ListState,
+    pub made: HashMap<String, String>,
+    pub jobs: Vec<Job>,
+    pub opened: Option<String>,
+    pub agent: crate::agent::Agent,
+    pub composer: Entity<TextareaState>,
+    pub help: crate::help::Help,
+    pub bottom: Option<Bottom>,
+    pub log_scroll: ScrollHandle,
+    pub log_job: Option<String>,
+    pub side_open: bool,
+    pub modal: Option<Modal>,
+    pub toast: Option<(String, bool, u64)>,
+    toast_n: u64,
+    /// Màn cần mở ngay khi đọc xong project.
+    want: Option<String>,
+}
+
+impl AppView {
+    pub fn new(svc: Arc<Service>, port: Option<u16>, mut events: UnboundedReceiver<Ev>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Lọc màn, id, nút"));
+        cx.subscribe_in(&search, window, |v: &mut Self, _, e: &InputEvent, w, cx| match e {
+            InputEvent::Change => v.refresh_rows(cx),
+            InputEvent::PressEnter { .. } if v.page == Page::Screens => if let (Some(Side::Screen(i, ..)), Some(d)) = (v.side.iter().find(|s| matches!(s, Side::Screen(..))), v.data.clone()) { v.select(d.screens[*i].str("id").unwrap_or(""), w, cx); },
+            _ => {}
+        }).detach();
+        let composer = cx.new(|cx| TextareaState::new(window, cx).placeholder("Nhắn cho agent… (Enter để gửi, Shift+Enter xuống dòng)").rows(2).submit_on_enter(true));
+        cx.subscribe_in(&composer, window, |v: &mut Self, _, e: &InputEvent, w, cx| if matches!(e, InputEvent::PressEnter { shift: false, .. }) { v.send_message(w, cx); }).detach();
+        // Ô nhập đang giữ focus bị gỡ khỏi màn (lưu xong, đóng hộp thoại): đưa focus về khung chính để phím tắt vẫn chạy.
+        cx.on_focus_lost(window, |v, w, cx| w.focus(&v.focus, cx)).detach();
+        let store = Store::open();
+        let help = crate::help::Help::new(window, cx);
+        let mut v = Self {
+            svc, port, projects: list_projects(), summaries: HashMap::new(), current: None, data: None, error: None, loading: false, again: false, stamp: 0, projects_at: None, page: Page::Home, search, clear_search: false, filter: Filter::All, only_tasks: false, show_back: false, fade: store.str("fade") == Some("on"), group: None, group_flow: None, group_pick: None, hit: false, task_filter: HashMap::new(), task_list: store.str("tasks") == Some("list"), task_sort: None, task_rows: vec![], task_open: None, task_scroll: UniformListScrollHandle::new(), closed: HashSet::new(),
+            selected: None, anchor: None, trail: vec![], tab: match store.str("tab") { Some("path") => Tab::Path, Some("dev") => Tab::Dev, _ => Tab::Task }, flow_view: store.str("view") != Some("grid"), flow_at: Default::default(), map_at: Rc::new(Cell::new((Bounds::default(), 0., 0., 1.))), rows: vec![], side: vec![], cols: 0,
+            grid: ListState::new(0, ListAlignment::Top, px(400.)), side_scroll: UniformListScrollHandle::new(), panel_scroll: ScrollHandle::new(), pics: HashMap::new(), pic_bytes: 0, frame: 0, focus: cx.focus_handle(), draft: None, task_form: None, hover_note: None, drag: None,
+            shot_box: Rc::default(), room: Rc::new(Cell::new(900.)), qc: crate::qc::Qc::new(store.str("qcBy")), run_id: None, run: None, run_filter: None, run_rows: vec![], run_key: String::new(), run_list: ListState::new(0, ListAlignment::Top, px(400.)), made: HashMap::new(), jobs: vec![], opened: None, agent: Default::default(), composer, help, bottom: None, log_scroll: ScrollHandle::new(), log_job: None,
+            side_open: store.str("side") != Some("off"), modal: None, toast: None, toast_n: 0, want: std::env::args().nth(2), store,
+        };
+        // Lõi báo có job hoặc tin mới. Log chụp về dồn dập nên gom lại, vẽ tối đa vài lần mỗi giây.
+        cx.spawn_in(window, async move |this, cx| {
+            while let Some(e) = events.next().await {
+                let mut l = vec![e];
+                while let Ok(e) = events.try_recv() { l.push(e); }
+                if this.update_in(cx, |v, w, cx| v.on_events(l, w, cx)).is_err() { return; }
+                cx.background_executor().timer(Duration::from_millis(120)).await;
+            }
+        }).detach();
+        // File trên đĩa đổi (CLI, agent, git pull) thì đọc lại.
+        cx.spawn_in(window, async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_millis(1500)).await;
+            let Ok(root) = this.update(cx, |v, _| v.current.as_ref().map(|e| e.root.clone())) else { return };
+            let (s, at, show) = cx.background_spawn(async move {
+                let show = config_dir().join("app-r.show");
+                (root.map(|r| stamp(&r)), mtime_ms(&config_dir().join("projects.json")), show.exists() && std::fs::remove_file(show).is_ok())
+            }).await;
+            if this.update_in(cx, |v, w, cx| {
+                if show { w.activate_window(); }
+                if at != v.projects_at { v.projects_at = at; v.refresh_projects(cx); } else if v.page == Page::Home { v.refresh_summaries(cx); }
+                if let Some(s) = s && s != v.stamp { let first = v.stamp == 0; v.stamp = s; if !first { v.load(cx); } }
+                v.agent_tick(cx);
+            }).is_err() { return; }
+        }).detach();
+        // `meatro-flow-r <thư mục source>`: mở hoặc tạo project từ thư mục đó.
+        let arg = std::env::args().nth(1);
+        let folder = arg.as_deref().map(mflow_core::util::absolute).filter(|d| d.is_dir());
+        if let Some(d) = &folder { v.add_folder(d.clone(), window, cx); window.focus(&v.focus, cx); return v; }
+        let want = arg.or_else(|| v.store.str("project").map(str::to_string));
+        let first = want.and_then(|w| v.projects.iter().find(|p| !p.missing() && p.id.starts_with(&w)).cloned());
+        match first { Some(e) => v.open_project(e, cx), None => v.refresh_summaries(cx) }
+        window.focus(&v.focus, cx);
+        v
+    }
+
+    fn on_events(&mut self, l: Vec<Ev>, window: &mut Window, cx: &mut Context<Self>) {
+        for e in l {
+            let Ev::Message(project, m) = e else { continue };
+            // Báo của hệ điều hành khi app không ở trước mặt.
+            if m.str("from") == Some("agent") && m.str("status").is_none_or(|s| s == "pending") {
+                let name = self.projects.iter().find(|p| p.id == project).map_or("", |p| &p.name).to_string();
+                if !window.is_window_active() { notify(&m, &name); window.request_attention(); }
+                else if self.page != Page::Agent || self.current.as_ref().is_none_or(|c| c.id != project) { self.say(format!("{} ({name}): {}", m.str("agent").unwrap_or("Agent"), crate::agent::brief(&m)), true, cx); }
+            }
+        }
+        self.refresh_jobs(cx);
+        self.agent_tick(cx);
+        if self.page == Page::Home { self.refresh_summaries(cx); }
+    }
+    pub fn refresh_jobs(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = &self.current else { return };
+        let new = self.svc.jobs(&e.id);
+        self.opened = self.svc.queue(e).and_then(|q| q.opened());
+        let done: Vec<String> = new.iter().filter(|j| !j.active() && self.jobs.iter().any(|o| o.id == j.id && o.active())).map(|j| match j.status {
+            "failed" => format!("{} lỗi: {}", j.id, j.error.as_deref().unwrap_or("xem Log chụp")),
+            "cancelled" => format!("Đã hủy {}", j.id),
+            _ if j.mode == Mode::Open => "Đã mở màn trên máy".into(),
+            _ => { let (d, f) = j.progress.as_ref().map_or((0, 0), |p| (count(p, "/done"), count(p, "/failed"))); format!("Chụp xong {d} màn{}", if f > 0 { format!(", {f} màn lỗi") } else { String::new() }) }
+        }).collect();
+        let bad = new.iter().any(|j| j.status == "failed" && self.jobs.iter().any(|o| o.id == j.id && o.active()));
+        self.jobs = new;
+        if !done.is_empty() { self.say(done.join(" · "), !bad, cx); self.load(cx); }
+        cx.notify();
+    }
+    pub fn running(&self) -> Option<&Job> { self.jobs.iter().find(|j| j.status == "running") }
+    /// Trạng thái chụp của một màn trong hàng đợi.
+    pub fn capturing(&self, id: &str) -> Option<&'static str> {
+        let has = |l: &Option<Vec<String>>| l.as_ref().is_some_and(|l| l.iter().any(|x| x == id));
+        if let Some(j) = self.running().filter(|j| j.mode != Mode::Open) {
+            if has(&j.pending) && j.progress.as_ref().is_some_and(|p| p.arr("current").iter().any(|x| x.as_str() == Some(id))) { return Some("đang chụp…"); }
+            if has(&j.pending) || (j.pending.is_none() && has(&j.screens)) { return Some("chờ chụp"); }
+        }
+        let stale = self.data.as_ref().and_then(|d| d.screen(id)).is_some_and(|s| !s["stale"].is_null());
+        self.jobs.iter().any(|j| j.status == "queued" && (j.mode == Mode::All || has(&j.screens) || (j.mode == Mode::Stale && stale))).then_some("trong hàng đợi")
+    }
+
+    // ---------- project ----------
+    pub fn refresh_projects(&mut self, cx: &mut Context<Self>) {
+        self.projects = list_projects();
+        if let Some(c) = &self.current && !self.projects.iter().any(|p| p.id == c.id) { self.close_project(cx); }
+        self.refresh_summaries(cx);
+        cx.notify();
+    }
+    pub fn refresh_summaries(&mut self, cx: &mut Context<Self>) {
+        let (l, svc) = (self.projects.clone(), self.svc.clone());
+        let job = cx.background_spawn(async move { l.iter().map(|e| (e.id.clone(), svc.summary(e))).collect::<HashMap<_, _>>() });
+        cx.spawn(async move |this, cx| { let r = job.await; this.update(cx, |v, cx| if v.summaries != r { v.summaries = r; cx.notify(); }).ok(); }).detach();
+    }
+    fn close_project(&mut self, cx: &mut Context<Self>) {
+        self.save_fields(cx);
+        self.clear_search = true; // chữ đang tìm là của project cũ
+        for (_, p) in self.pics.drain() { if let Some(p) = p.img { cx.drop_image(p, None); } }
+        self.pic_bytes = 0;
+        (self.current, self.data, self.error, self.selected, self.filter, self.stamp) = (None, None, None, None, Filter::All, 0);
+        (self.run_id, self.run, self.run_filter, self.draft, self.modal, self.log_job) = (None, None, None, None, None, None);
+        (self.jobs, self.opened, self.flow_at) = (vec![], None, Default::default());
+        (self.group, self.group_flow, self.group_pick, self.only_tasks) = (None, None, None, false);
+        (self.anchor, self.task_open, self.task_form) = (None, None, None);
+        self.trail.clear(); self.task_filter.clear(); self.made.clear();
+        self.qc.reset();
+        self.agent.reset();
+        self.page = Page::Home;
+    }
+    pub fn open_project(&mut self, e: Entry, cx: &mut Context<Self>) {
+        self.close_project(cx);
+        self.store.set("project", e.id.clone());
+        self.closed = self.store.list(&format!("closed.{}", e.id)).into_iter().collect();
+        (self.current, self.page) = (Some(e), Page::Screens);
+        self.load(cx);
+        self.refresh_jobs(cx);
+        self.agent_tick(cx);
+    }
+    pub fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(e) = &self.current else { return };
+        if self.loading { self.again = true; return; }
+        self.loading = true;
+        let (id, root) = (e.id.clone(), e.root.clone());
+        let job = cx.background_spawn(async move { (stamp(&root), Data::load(&root).map_err(|e| e.to_string())) });
+        cx.spawn(async move |this, cx| {
+            let (at, r) = job.await;
+            this.update(cx, |v, cx| {
+                v.loading = false;
+                if v.current.as_ref().is_some_and(|c| c.id == id) {
+                    match r { Ok(d) => {
+                        if let Some(w) = v.want.take().filter(|w| d.screen(w).is_some()) { v.trail = d.trail(&[], "", &w); v.anchor = Some(w.clone()); v.selected = Some(w); }
+                        if v.anchor.as_ref().is_some_and(|s| d.screen(s).is_none()) { v.anchor = None; v.selected = None; v.trail.clear(); }
+                        if v.selected.as_ref().is_some_and(|s| d.screen(s).is_none()) { v.selected = v.anchor.clone(); }
+                        v.trail.retain(|s| d.screen(s).is_some());
+                        (v.data, v.error, v.stamp) = (Some(d), None, at);
+                        v.refresh_group();
+                    } Err(e) => (v.error, v.stamp) = (Some(e), at) }
+                    v.refresh_rows(cx);
+                    if v.page == Page::Runs { v.load_run(cx); }
+                } else { v.again = true; }
+                if std::mem::take(&mut v.again) { v.load(cx); }
+            }).ok();
+        }).detach();
+    }
+    pub fn query(&self, cx: &App) -> String { self.search.read(cx).value().to_string() }
+    pub fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+        let (mut rows, mut side) = (vec![], vec![]);
+        if let (Some(d), Page::Screens) = (&self.data, self.page) {
+            let q = self.query(cx);
+            let found = d.find(&q);
+            let narrow = !q.trim().is_empty(); // đang tìm thì mở hết cây
+            let mut groups: Vec<(&str, Vec<usize>)> = vec![];
+            for i in &found {
+                let g = group_of(&d.screens[*i]);
+                match groups.iter_mut().find(|x| x.0 == g) { Some(x) => x.1.push(*i), None => groups.push((g, vec![*i])) }
+            }
+            for (g, l) in groups {
+                let open = narrow || !self.closed.contains(&format!("g:{g}"));
+                side.push(Side::Group(g.into(), l.iter().filter(|i| d.screens[**i].str("parent").is_none()).count(), open));
+                if open { for i in &l {
+                    let s = &d.screens[*i];
+                    if s.str("parent").is_some_and(|p| !narrow && self.closed.contains(p)) { continue; }
+                    side.push(Side::Screen(*i, !narrow && !s.arr("states").is_empty(), !self.closed.contains(s.str("id").unwrap_or(""))));
+                } }
+                if self.group.as_deref().is_some_and(|x| x != g) { continue; }
+                let l: Vec<usize> = l.into_iter().filter(|i| d.test(&d.screens[*i], self.filter)).collect();
+                if l.is_empty() { continue; }
+                rows.push(Row::Group(g.into(), l.len()));
+                rows.extend(l.chunks(self.cols.max(1)).map(|c| Row::Cards(c.to_vec())));
+            }
+        }
+        // Giữ chỗ đang cuộn khi số dòng không đổi (đọc lại dữ liệu).
+        if self.grid.item_count() == rows.len() { let at = self.grid.logical_scroll_top(); self.grid.reset(rows.len()); self.grid.scroll_to(at); } else { self.grid.reset(rows.len()); }
+        (self.rows, self.side) = (rows, side);
+        cx.notify();
+    }
+    pub fn toggle(&mut self, key: String, cx: &mut Context<Self>) {
+        if !self.closed.remove(&key) { self.closed.insert(key); }
+        if let Some(e) = &self.current { let mut l: Vec<String> = self.closed.iter().cloned().collect(); l.sort(); self.store.set(&format!("closed.{}", e.id), l); }
+        self.refresh_rows(cx);
+    }
+
+    // ---------- đi lại ----------
+    pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        if self.page == page { return; }
+        self.page = page;
+        self.draft = None;
+        self.search.update(cx, |s, cx| {
+            s.set_value("", window, cx);
+            s.set_placeholder(match page { Page::Tasks => "Tìm trong nội dung task", Page::Qc => "Tìm ghi chú, màn, lỗi", _ => "Lọc màn, id, nút" }, window, cx);
+        });
+        if page == Page::Runs { self.load_run(cx); }
+        if page == Page::Home { self.refresh_summaries(cx); }
+        self.agent_tick(cx);
+        self.refresh_rows(cx);
+        window.focus(&self.focus, cx);
+    }
+    pub fn select(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = self.data.clone() else { return };
+        if d.screen(id).is_none() { return; }
+        self.go(Page::Screens, window, cx);
+        self.trail = d.trail(&self.trail, self.anchor.as_deref().unwrap_or(""), id);
+        self.anchor = Some(id.into());
+        self.show_detail(id);
+        // Mở nhóm và màn cha đang thu gọn để thấy màn vừa chọn.
+        let s = d.screen(id).unwrap();
+        // Màn nằm ngoài nhóm đang xem thì chuyển sang nhóm của nó.
+        if self.group.as_deref().is_some_and(|g| g != group_of(s)) { self.set_group(Some(group_of(s).into()), cx); }
+        let (g, p) = (format!("g:{}", group_of(s)), s.str("parent").unwrap_or(""));
+        let hidden = [self.closed.remove(&g), self.closed.remove(p)];
+        if hidden.contains(&true) { self.refresh_rows(cx); }
+        if let Some(k) = self.side.iter().position(|x| matches!(x, Side::Screen(i, ..) if d.screens[*i].str("id") == Some(id))) { self.side_scroll.scroll_to_item(k, ScrollStrategy::Nearest); }
+        if self.flow_view { self.flow_reveal(&d, id); }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+    fn show_detail(&mut self, id: &str) {
+        if self.selected.as_deref() != Some(id) { self.draft = None; self.panel_scroll.set_offset(point(px(0.), px(0.))); }
+        self.selected = Some(id.into());
+    }
+    /// Xem lướt một màn trong chuỗi: đổi khung chi tiết và đưa sơ đồ tới màn đó, luồng đang theo giữ nguyên.
+    pub fn peek(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(d) = self.data.clone().filter(|d| d.screen(id).is_some()) else { return };
+        if self.anchor.is_none() || !self.flow_view { return self.select(id, window, cx); }
+        self.show_detail(id);
+        if let Some(k) = self.side.iter().position(|x| matches!(x, Side::Screen(i, ..) if d.screens[*i].str("id") == Some(id))) { self.side_scroll.scroll_to_item(k, ScrollStrategy::Nearest); }
+        self.flow_center(&d, id);
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+    pub fn unselect(&mut self, cx: &mut Context<Self>) { (self.selected, self.anchor, self.draft) = (None, None, None); self.trail.clear(); cx.notify(); }
+    pub fn step(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        match (self.page, &self.modal) {
+            (_, Some(_)) => self.modal_step(by, window, cx),
+            (Page::Qc, _) => self.qc_step(by, window, cx),
+            (Page::Tasks, _) => self.task_step(by, window, cx),
+            (Page::Screens, _) => {
+                let (Some(at), Some(d)) = (self.selected.clone(), self.data.clone()) else { return };
+                // Trong chuỗi thì chỉ xem lướt; đi quá cuối chuỗi mới nối dài luồng.
+                let here = |s: &str| self.trail.iter().position(|x| x == s);
+                // Đang xem một màn ngoài chuỗi (ở mục Đi tiếp, Cũng vào từ): lùi là về màn đang theo.
+                let to = match here(&at) { Some(k) => k.checked_add_signed(by), None if by < 0 => self.anchor.as_deref().and_then(here), None => None };
+                if let Some(id) = to.and_then(|k| self.trail.get(k).cloned()) { return self.peek(&id, window, cx); }
+                let n = d.next(&at);
+                if by > 0 && n.len() == 1 { let id = n[0].0.clone(); self.select(&at, window, cx); self.select(&id, window, cx); }
+            }
+            _ => {}
+        }
+    }
+    /// Esc: đóng lớp trên cùng.
+    pub fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.modal.is_some() { self.modal_cancel(window, cx); }
+        else if self.draft.take().is_some() || self.drag.take().is_some() {}
+        else if window.has_focused_input(cx) { self.search.update(cx, |s, cx| s.set_value("", window, cx)); }
+        else if self.page == Page::Qc && self.qc.open.is_some() { self.open_image(None, window, cx); }
+        else if self.page == Page::Tasks { self.task_open = None; }
+        else { self.unselect(cx); }
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    // ---------- ghi ----------
+    pub fn say(&mut self, s: impl Into<String>, ok: bool, cx: &mut Context<Self>) {
+        self.toast_n += 1;
+        let n = self.toast_n;
+        self.toast = Some((s.into(), ok, n));
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(if ok { 4 } else { 9 })).await;
+            this.update(cx, |v, cx| if v.toast.as_ref().is_some_and(|t| t.2 == n) { v.toast = None; cx.notify(); }).ok();
+        }).detach();
+        cx.notify();
+    }
+    /// Chạy `job` ở luồng nền rồi báo kết quả về giao diện.
+    pub fn act<T: Send + 'static>(&mut self, cx: &mut Context<Self>, job: impl FnOnce() -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
+        let t = cx.background_spawn(async move { job() });
+        cx.spawn(async move |this, cx| { let r = t.await; this.update(cx, |v, cx| { done(v, r, cx); cx.notify(); }).ok(); }).detach();
+    }
+    /// Sửa dữ liệu của project đang mở; lỗi thì hiện ra, xong thì đọc lại.
+    pub fn change<T: Send + 'static>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Project) -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
+        let Some(e) = &self.current else { return };
+        let root = e.root.clone();
+        self.act(cx, move || edit(&root, f), move |v, r, cx| { let ok = r.is_ok(); done(v, r, cx); if ok { v.load(cx); } });
+    }
+    pub fn patch_note(&mut self, id: &str, patch: Value, cx: &mut Context<Self>) {
+        let id = id.to_string();
+        self.change(cx, move |p| mflow_core::project::update_note(p, &id, &patch), |v, r, cx| if let Err(e) = r { v.say(e.to_string(), false, cx); });
+    }
+    /// Xếp lượt chụp (hoặc mở màn). Lỗi trả về để hộp thoại hiện ra.
+    pub fn enqueue(&mut self, r: Request, cx: &mut Context<Self>) {
+        let (Some(e), svc) = (self.current.clone(), self.svc.clone()) else { return };
+        let open = r.mode == Mode::Open;
+        self.act(cx, move || svc.enqueue(&e, r), move |v, r, cx| match r {
+            Ok((j, merged, _)) => {
+                if matches!(v.modal, Some(crate::modal::Modal::Capture(_))) { v.modal = None; }
+                v.log_job = Some(j.id.clone());
+                v.say(if merged { format!("Đã gộp vào lượt đang chờ ({})", j.id) } else if open { format!("Đang mở màn trên máy ({})", j.id) } else { format!("Đã xếp lượt chụp {}", j.id) }, true, cx);
+                v.refresh_jobs(cx);
+            }
+            Err(e) => if matches!(v.modal, Some(crate::modal::Modal::Capture(_))) { v.modal_error(e.to_string(), cx) } else { v.say(e.to_string(), false, cx) },
+        });
+    }
+    pub fn cancel_job(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(q) = self.current.as_ref().and_then(|e| self.svc.queue(e)) else { return };
+        if let Err(e) = q.cancel(id) { self.say(e.to_string(), false, cx); }
+        self.refresh_jobs(cx);
+    }
+    pub fn copy(&mut self, s: impl Into<String>, cx: &mut Context<Self>) { cx.write_to_clipboard(ClipboardItem::new_string(s.into())); self.say("Đã copy", true, cx); }
+
+    // ---------- ảnh ----------
+    /// Ảnh đã thu nhỏ còn cạnh dài `max`, giải nén ở luồng nền; lần đầu trả None rồi tự vẽ lại khi xong.
+    pub fn pic(&mut self, url: &str, max: usize, cx: &mut Context<Self>) -> Option<Arc<RenderImage>> {
+        let key = format!("{max}|{url}");
+        if let Some(p) = self.pics.get_mut(&key) { p.used = self.frame; return p.img.clone(); }
+        let file = self.data.as_ref()?.file(url);
+        self.read_pic(key, move || picture(&file, max), cx);
+        None
+    }
+    fn read_pic(&mut self, key: String, read: impl FnOnce() -> Option<image::Frame> + Send + 'static, cx: &mut Context<Self>) {
+        self.pics.insert(key.clone(), Pic { img: None, bytes: 0, used: self.frame, failed: false });
+        let job = cx.background_spawn(async move { read() });
+        cx.spawn(async move |this, cx| {
+            let f = job.await;
+            this.update(cx, |v, cx| {
+                let Some(p) = v.pics.get_mut(&key) else { return };
+                match f { Some(f) => { p.bytes = f.buffer().as_raw().len(); v.pic_bytes += p.bytes; p.img = Some(Arc::new(RenderImage::new(vec![f]))); } None => p.failed = true }
+                v.trim_pics(cx);
+                cx.notify();
+            }).ok();
+        }).detach();
+    }
+    /// Quá mức thì bỏ ảnh lâu không dùng, giữ ảnh đang hiện.
+    fn trim_pics(&mut self, cx: &mut Context<Self>) {
+        if self.pic_bytes <= PIC_LIMIT { return; }
+        let mut old: Vec<(u64, String)> = self.pics.iter().filter(|(_, p)| p.img.is_some() && p.used + 2 < self.frame).map(|(k, p)| (p.used, k.clone())).collect();
+        old.sort();
+        for (_, k) in old {
+            if self.pic_bytes <= PIC_LIMIT * 3 / 4 { break; }
+            if let Some(p) = self.pics.remove(&k) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
+        }
+    }
+    pub fn pic_failed(&self, url: &str, max: usize) -> bool { self.pics.get(&format!("{max}|{url}")).is_some_and(|p| p.failed) }
+    /// Bỏ ảnh khỏi bộ nhớ khi file cùng tên vừa được ghi lại.
+    pub fn forget_pic(&mut self, url: &str, max: usize, cx: &mut Context<Self>) {
+        if let Some(p) = self.pics.remove(&format!("{max}|{url}")) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
+    }
+    pub fn next_frame(&mut self) { self.frame += 1; }
+    pub fn thumb(&mut self, url: Option<&str>, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
+        let b = div().flex_none().w(px(w)).h(px(h)).overflow_hidden().bg(CHROME).flex().items_center().justify_center().text_size(px(11.));
+        match url {
+            Some(u) => match self.pic(u, 480, cx) { Some(p) => b.child(img(p).size_full().object_fit(ObjectFit::Contain)), None if self.pic_failed(u, 480) => b.child(text("Thiếu file ảnh", MUTED)), None => b },
+            None => b.child(text("Chưa có ảnh", MUTED)),
+        }
+    }
+}
+
+/// Báo của hệ điều hành. Chỉ để gọi người dùng quay lại app, không hiện được thì thôi.
+fn notify(m: &Value, project: &str) {
+    let kind = match m.str("kind") { Some("approval") => "Agent xin chụp", Some("question") => "Agent hỏi", _ => "Agent báo" };
+    let (title, body) = (format!("{kind} · {project}"), crate::agent::brief(m));
+    let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
+    let r = if cfg!(target_os = "macos") { mflow_core::util::command("osascript").args(["-e", &format!("display notification {} with title {}", quote(&body), quote(&title))]).spawn() }
+        else if cfg!(target_os = "linux") { mflow_core::util::command("notify-send").args(["-a", crate::NAME, "--", &title, &body]).spawn() } else { return };
+    if let Ok(mut c) = r { std::thread::spawn(move || c.wait()); }
+}

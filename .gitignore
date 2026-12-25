@@ -3,3 +3,6 @@ node_modules/
 *.log
 app/kit/
 app/dist/
+
+# Bản Rust
+target/
