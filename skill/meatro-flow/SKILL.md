@@ -1,8 +1,3 @@
----
-name: meatro-flow
-description: Giữ bản đồ màn hình (.mflow/screens.yaml + .mflow/screens/<màn>.yaml) khớp với code app Android/iOS native hoặc app web. Dùng khi tạo, sửa, đổi tên hoặc xóa một màn hình, trang/route, dialog, bottom sheet, modal; khi thêm hoặc đổi nút, tab, ô danh sách gây chuyển màn; khi đổi navigation, deep link, điều kiện vào màn (đăng nhập, dữ liệu); khi người dùng báo lỗi hoặc muốn ghi chú trên một màn hình; khi cần chụp lại ảnh màn hình, mở app tới một màn, hoặc hỏi "màn X vào từ đâu". Chỉ áp dụng cho repo có thư mục .mflow/.
----
-
 # Meatro Flow
 
 Repo này dùng Meatro Flow: mỗi màn hình có id cố định, mỗi nút chuyển màn được khai báo trong bản đồ màn hình
@@ -23,11 +18,6 @@ Repo cũ còn khối `screens:` trong screens.yaml vẫn chạy; đề xuất `m
 Cú pháp đầy đủ: `references/screens-yaml.md`.
 Mẫu code: chỉ đọc file của nền tảng đang dùng (`app.platform`): `references/android.md`, `ios.md` hoặc `web.md`.
 Đọc reference khi cần đến, không đọc hết trước.
-
-<!-- mflow-cli -->
-Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì hỏi người dùng đường dẫn: app
-Meatro Flow R kèm sẵn lệnh này, trang Hướng dẫn trong app ghi đúng dòng cần chạy. Không tự cài gói lạ.
-<!-- /mflow-cli -->
 
 ## Khi tạo màn hình mới
 

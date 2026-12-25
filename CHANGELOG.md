@@ -13,6 +13,7 @@
 - Server chỉ nhận yêu cầu gọi bằng localhost, địa chỉ IP hoặc tên máy này, chặn trang web lạ trỏ tên miền về máy.
 - Trang Lượt chụp: thẻ màn lỗi không còn tràn ra ngoài khi đường đi dài.
 - Bản web vẫn còn: mở http://127.0.0.1:4610 khi app đang chạy, hoặc `mflow serve`. Mã nguồn app Electron và CLI viết bằng JS đã bỏ khỏi repo.
+- **Plugin Claude Code** dùng `mflow` đi kèm app thay cho CLI viết bằng JS; hướng dẫn lấy từ `mflow guide` nên luôn khớp bản đã cài. Cần cài app trước.
 - Đóng gói `.deb`, `.tar.gz`, `.dmg` và bộ cài Windows trong `packaging/`.
 - **Làm việc giữa hai máy**: máy có project bật chế độ host và gửi link; máy khác nối vào (chế độ client) là xem và sửa được task, EVD,
   nhắn agent trên project đó. Nối qua mạng nội bộ, Cloudflare hoặc ngrok; mỗi người một token, thu hồi riêng được. Client nối được nhiều

@@ -1,3 +1,31 @@
 #!/bin/sh
-# Lệnh mflow của plugin meatro-flow (Claude Code đưa thư mục bin/ vào PATH).
-exec node "$(dirname "$0")/../dist/mflow.mjs" "$@"
+# Lệnh mflow của plugin: chuyển sang mflow đi kèm app Meatro Flow R đã cài trên máy.
+# Đặt MFLOW_BIN để chỉ thẳng tới file mflow khác.
+
+# Chỉ nhận file chạy thật. Script (#!) là plugin này, bản plugin khác hoặc CLI JS cũ.
+ok() { [ -f "$1" ] && [ -x "$1" ] && [ "$(head -c 2 "$1" 2>/dev/null | tr -d '\0')" != '#!' ]; }
+
+if [ -n "$MFLOW_BIN" ]; then
+  ok "$MFLOW_BIN" || { echo "MFLOW_BIN không phải file mflow chạy được: $MFLOW_BIN" >&2; exit 127; }
+  exec "$MFLOW_BIN" "$@"
+fi
+for f in \
+  "/usr/lib/meatro-flow-r/mflow" \
+  "$HOME/.local/share/meatro-flow-r/mflow" \
+  "/Applications/Meatro Flow R.app/Contents/MacOS/mflow" \
+  "$HOME/Applications/Meatro Flow R.app/Contents/MacOS/mflow" \
+  "$LOCALAPPDATA/Programs/Meatro Flow R/mflow.exe" \
+  "$PROGRAMFILES/Meatro Flow R/mflow.exe"
+do
+  ok "$f" && exec "$f" "$@"
+done
+IFS=:
+for d in $PATH; do
+  for f in "$d/mflow" "$d/mflow.exe"; do ok "$f" && exec "$f" "$@"; done
+done
+cat >&2 <<'M'
+Chưa có lệnh mflow trên máy này. Plugin dùng mflow đi kèm app Meatro Flow R:
+  1. Cài app: https://github.com/dungkhoai/meatro-flow/releases/latest
+  2. Chạy lại lệnh. Đã cài ở chỗ khác thì đặt MFLOW_BIN=<đường dẫn tới mflow>.
+M
+exit 127

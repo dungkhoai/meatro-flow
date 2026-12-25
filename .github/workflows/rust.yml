@@ -37,7 +37,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Tag phải khớp version
         if: startsWith(github.ref, 'refs/tags/')
-        run: . packaging/version.sh; test "$GITHUB_REF_NAME" = "v$VERSION"
+        run: |
+          . packaging/version.sh
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          grep -q "\"version\": \"$VERSION\"" plugins/meatro-flow/.claude-plugin/plugin.json
       - name: Thư viện hệ thống
         if: runner.os == 'Linux'
         run: |

@@ -9,14 +9,10 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 pub static VIEWER: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../viewer");
 static SKILL: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../skill/meatro-flow");
-static COMMANDS: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../plugin-src/skills");
 static SDK: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../sdk");
 
 pub fn skill(file: &str) -> Option<&'static str> {
     SKILL.get_file(file)?.contents_utf8()
-}
-pub fn command_doc(file: &str) -> Option<&'static str> {
-    COMMANDS.get_file(file)?.contents_utf8()
 }
 
 /// Thư mục dữ liệu của app trên máy này.

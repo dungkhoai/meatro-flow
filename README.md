@@ -127,6 +127,30 @@ Cursor và agent khác: xem mục "Kết nối agent" ở trang đầu của app
 
 Agent chỉ có CLI: `mflow guide` in cùng nội dung hướng dẫn.
 
+### Plugin Claude Code
+
+Dành cho người làm việc trong Claude Code bằng lệnh `mflow`, không cần mở app. Plugin dùng `mflow` đi kèm app, nên
+[cài app](#cài-đặt) trước; để `mflow` ở chỗ khác thì đặt biến `MFLOW_BIN`.
+
+```
+/plugin marketplace add dungkhoai/meatro-flow
+/plugin install meatro-flow@meatro-tools
+# một bước (Claude Code 2.1.275+):
+/plugin install meatro-flow --marketplace dungkhoai/meatro-flow
+```
+
+| Lệnh | Việc |
+| --- | --- |
+| `/meatro-flow:setup` | Tích hợp vào app đang mở: tạo project, thêm SDK, tìm màn và nút trong code, khai báo, validate |
+| `/meatro-flow:capture [màn…\|--stale\|--all]` | Chụp lại (mặc định màn cần chụp lại), hỏi trước khi xóa dữ liệu app |
+| `/meatro-flow:fix [N-id\|next]` | Sửa task: ảnh vùng lỗi, `file:dòng`, sửa, chụp lại, diff, resolve |
+| `/meatro-flow:viewer [--jobs]` | Mở bản web |
+| `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
+
+Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình, giữ bản đồ khớp code. Đang dùng plugin 0.5.0 trở xuống thì cập nhật:
+`claude plugin marketplace update meatro-tools`, rồi `claude plugin update meatro-flow@meatro-tools`. Bản cũ mang CLI viết bằng JS, không đọc
+được project có dữ liệu ngoài source.
+
 ### Làm việc giữa hai máy
 
 Máy có project và thiết bị là **máy host**, máy kia là **client**. Cả hai chạy Meatro Flow R.
@@ -490,11 +514,11 @@ App, CLI, MCP và server mock viết bằng Rust, dùng chung một lõi; giao d
 | `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
 | `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
 | `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` cho web (React, Vue, Svelte, Angular, JS thuần), không phụ thuộc gì |
-| `skill/meatro-flow/`, `plugin-src/skills/` | Hướng dẫn cho agent, nhúng vào tool `guide` của MCP và `mflow guide` |
+| `skill/meatro-flow/` | Hướng dẫn cho agent, nhúng vào tool `guide` của MCP và `mflow guide` |
 | `templates/` | File mẫu cho `mflow init` |
 | `examples/` | App mẫu: `shop` (Android, 13 màn + 4 trạng thái), `web-shop` (web chạy thật) |
 | `packaging/` | Đóng gói cho ba hệ điều hành |
-| `plugins/`, `.claude-plugin/` | Plugin Claude Code bản cũ, xem bên dưới |
+| `plugins/`, `.claude-plugin/` | Plugin Claude Code (chỉ có skill và script gọi `mflow` đã cài) và marketplace |
 | `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |
 
 Cần [Rust](https://rustup.rs); `rust-toolchain.toml` tự chọn đúng bản.
@@ -517,15 +541,6 @@ npm install
 mflow serve --dir examples/shop    # server API ở cổng 4600
 npm run dev:viewer                 # Vite ở 5173, proxy /api và /p/<id>/api… sang 4600 (mở /p/<id>/)
 npm run build:viewer               # build ra viewer/ (nhớ commit), rồi build lại app và mflow
-```
-
-### Plugin Claude Code (bản cũ)
-
-Plugin `meatro-flow@meatro-tools` vẫn cài được, nhưng dừng ở bản 0.5.0 và mang theo lệnh `mflow` cũ viết bằng JS: không đọc được
-project có dữ liệu ngoài source, không so được ảnh WebP. Đã cài app thì dùng MCP và gỡ plugin:
-
-```
-claude plugin uninstall meatro-flow@meatro-tools
 ```
 
 ## Chưa có trong bản này
