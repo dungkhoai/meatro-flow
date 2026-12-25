@@ -75,7 +75,7 @@ impl AppView {
             let all = r.arr("results");
             let cards: Vec<_> = l.iter().filter_map(|i| all.get(*i)).map(|x| v.result_card(&d, &r, x, &failed, cx)).collect();
             // Hàng cuối thiếu ô thì chừa chỗ để các ô vẫn thẳng cột.
-            div().flex().gap(px(12.)).px(px(14.)).pt(px(12.)).children(cards).children((l.len()..cols).map(|_| div().flex_1().min_w_0())).into_any_element()
+            div().flex().w_full().gap(px(12.)).px(px(14.)).pt(px(12.)).children(cards).children((l.len()..cols).map(|_| div().flex_1().min_w_0())).into_any_element()
         })).flex_1().min_h_0();
         col().flex_1().min_w_0().min_h_0().child(b.border_b_1().border_color(LINE)).child(grid).into_any_element()
     }

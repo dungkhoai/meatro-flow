@@ -25,8 +25,8 @@ Mẫu code: chỉ đọc file của nền tảng đang dùng (`app.platform`): `
 Đọc reference khi cần đến, không đọc hết trước.
 
 <!-- mflow-cli -->
-Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì chạy qua npx từ repo kit
-(`npx mflow …` nếu app đã cài kit làm devDependency), không tự cài gói lạ.
+Lệnh `mflow` là CLI của Meatro Flow. Không có trên PATH thì hỏi người dùng đường dẫn: app
+Meatro Flow R kèm sẵn lệnh này, trang Hướng dẫn trong app ghi đúng dòng cần chạy. Không tự cài gói lạ.
 <!-- /mflow-cli -->
 
 ## Khi tạo màn hình mới

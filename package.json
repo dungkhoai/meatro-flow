@@ -1,45 +1,21 @@
 {
-  "name": "meatro-flow",
-  "version": "0.5.0",
-  "description": "Bản đồ màn hình cho app Android, iOS và web: app desktop quản lý mọi project, agent làm việc qua MCP hoặc CLI.",
+  "name": "meatro-flow-viewer",
+  "version": "0.6.0",
+  "private": true,
+  "description": "Bản web của Meatro Flow: mã nguồn ở viewer-src/, bản build ở viewer/ được nhúng vào app và lệnh mflow.",
   "type": "module",
-  "bin": {
-    "mflow": "cli/mflow.mjs"
-  },
-  "files": [
-    "cli",
-    "viewer",
-    "skill",
-    "plugin-src",
-    "sdk",
-    "templates"
-  ],
   "scripts": {
-    "demo": "node cli/mflow.mjs serve --dir examples/shop",
     "build:viewer": "vite build --config viewer-src/vite.config.js",
-    "dev:viewer": "vite --config viewer-src/vite.config.js",
-    "test": "node --test test/*.test.mjs",
-    "build:plugin": "node scripts/build-plugin.mjs",
-    "build": "npm run build:viewer && npm run build:plugin",
-    "build:kit": "node scripts/build-kit.mjs",
-    "app": "npm run build:kit && npm --prefix app start",
-    "smoke:app": "node scripts/smoke-app.mjs",
-    "build:app": "npm run build:viewer && npm run build:kit && npm --prefix app run dist"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.3",
-    "pngjs": "^7.0.0",
-    "yaml": "^2.6.0"
+    "dev:viewer": "vite --config viewer-src/vite.config.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "license": "MIT",
   "devDependencies": {
     "@vitejs/plugin-react": "^4.7.0",
     "@xyflow/react": "^12.12.1",
     "elkjs": "^0.9.3",
-    "esbuild": "^0.25.12",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "vite": "^6.4.6"

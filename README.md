@@ -1,88 +1,81 @@
 # Meatro Flow
 
 Bản đồ toàn bộ màn hình của app Android, iOS và web: mỗi màn có ảnh chụp thật, mỗi mũi tên
-cho biết nút nào mở màn nào. Mỗi màn hình có sẵn đường đi Maestro, nên **một lệnh là chụp lại
+cho biết nút nào mở màn nào. Mỗi màn hình có sẵn đường đi [Maestro](https://maestro.dev), nên **một lệnh là chụp lại
 đúng màn đó**, và mỗi task sửa lỗi gắn vào màn hình kèm cách đi tới nó.
-
-```
-mflow capture checkout     # chạy app tới màn Thanh toán, chụp ảnh, so với phiên bản trước
-mflow capture --stale      # chỉ chụp màn cần chụp lại (sửa code sau lần chụp, lượt trước lỗi…)
-mflow serve --jobs --watch # viewer có nút "Chụp lại", tự chụp mỗi khi sửa code
-mflow capture cart@has_item # chụp một trạng thái của màn (giỏ có hàng, mã giảm giá sai, chưa có đơn…)
-mflow open checkout        # chạy tới màn đó rồi dừng để bạn thao tác
-mflow note checkout "Nút Đặt hàng bị bàn phím che" --element btn_pay
-mflow runs                 # các lượt chạy: màn nào đổi, màn nào lỗi đường đi
-mflow diff checkout        # so phiên bản trước với hiện tại, ảnh diff tô đỏ
-mflow serve                # web viewer: sơ đồ, danh sách màn, bảng task, lượt chạy
-```
-
-## Ảnh chụp
-
-Viewer chạy trên app mẫu `examples/shop` (`npm run demo`). Ảnh màn hình app trong demo là ảnh minh họa.
-
-**Sơ đồ màn hình**: mỗi thẻ là ảnh chụp thật của màn, mũi tên là nút chuyển màn. Bấm một màn thì đường đi
-từ màn gốc tới nó sáng lên, panel bên phải có ảnh lớn, task, cách tới màn, phiên bản ảnh.
 
 ![Sơ đồ màn hình, đường đi tới màn Thanh toán](docs/images/flow.png)
 
-**Trạng thái của màn**: giỏ trống / có hàng / mã giảm giá sai nằm chung một cụm, xếp hàng ngang. Panel có hàng
-ảnh các trạng thái, bấm để xem và ghi task cho từng trạng thái.
+Có ba cách dùng, chung một bộ dữ liệu:
+
+- **App Meatro Flow R** cho Linux, macOS, Windows: quản lý mọi project trên máy.
+- **Lệnh `mflow`** cho terminal và CI, kèm **bản web** (`mflow serve`) xem bằng trình duyệt.
+- **MCP** để agent (Claude Code, Codex, Cursor…) đọc bản đồ, sửa task và xin chụp lại.
+
+## Cài đặt
+
+Tải ở trang [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest). App đã kèm lệnh `mflow`, không cần Node.
+
+| Máy | File | Cài |
+|---|---|---|
+| Ubuntu, Debian | `…-linux-amd64.deb` | `sudo apt install ./Meatro-Flow-R-*-linux-amd64.deb` |
+| Linux khác | `…-linux-amd64.tar.gz` | giải nén rồi chạy `./install.sh`, cài vào `~/.local` |
+| macOS (Apple Silicon, Intel) | `…-mac-arm64.dmg`, `…-mac-x86_64.dmg` | kéo vào Applications. Lần đầu: System Settings → Privacy & Security → **Open Anyway** |
+| Windows | `…-win-x64.exe` | chạy bộ cài. SmartScreen: **More info → Run anyway** |
+
+Bản macOS và Windows chưa ký số nên có cảnh báo ở lần mở đầu. File `SHA256SUMS.txt` để đối chiếu file tải về.
+Bản `.deb` có sẵn lệnh `mflow`; máy khác thì trang **Hướng dẫn** trong app ghi sẵn dòng lệnh để dùng `mflow`.
+
+Chụp màn hình cần thêm [Maestro](https://maestro.dev) (Java 17+), và `adb` cho Android hoặc Xcode cho iOS. App web chỉ cần
+Maestro. Lấy khung hình từ video cần `ffmpeg`. Xem màn, task, EVD thì không cần gì thêm.
+
+## Ảnh chụp
+
+Chụp từ app với project mẫu `examples/shop`. Ảnh màn hình bên trong là ảnh minh họa.
+
+**Trang đầu**: mọi project trên máy, việc đang chờ bạn, cách nối agent.
+
+![Trang đầu với danh sách project](docs/images/home.png)
+
+**Trạng thái của màn**: giỏ trống, có hàng, mã giảm giá sai nằm chung một cụm. Khung bên phải có hàng ảnh các trạng thái,
+bấm để xem và ghi task cho từng trạng thái.
 
 ![Cụm trạng thái của màn Giỏ hàng](docs/images/states.png)
 
-**Khoanh vùng cần sửa**: kéo hoặc bấm lên ảnh, ô nhập hiện ngay cạnh vùng. Bấm vào vùng đã có để sửa.
+**Khoanh vùng cần sửa**: kéo lên ảnh, ô nhập hiện ngay cạnh vùng. Bấm vào vùng đã có để sửa.
 
-<img src="docs/images/region.png" alt="Khoanh vùng và tạo task trên ảnh màn hình" width="420">
+<img src="docs/images/region.png" alt="Khoanh vùng và tạo task trên ảnh màn hình" width="430">
 
-**Danh sách màn**: lọc nhanh màn cần chụp lại, đổi ở lượt gần nhất, lỗi đường đi, có task mở.
+**Lưới màn hình**: lọc nhanh màn cần chụp lại, đổi ở lượt gần nhất, lỗi đường đi, có task mở.
 
-![Danh sách màn hình theo nhóm](docs/images/screens.png)
+![Lưới màn hình theo nhóm](docs/images/screens.png)
 
-**Bảng task**: kéo thả đổi trạng thái, ảnh cắt đúng vùng lỗi. Cột *Chờ kiểm tra* cho QC: Trước / sau, Đạt, Chưa đạt.
+**Bảng task**: kéo thả đổi trạng thái, ảnh cắt đúng vùng lỗi. Cột *Chờ kiểm tra* mở ảnh trước và sau để chấm Đạt hoặc Chưa đạt.
 
-![Bảng task cho dev và QC](docs/images/tasks.png)
+![Bảng task](docs/images/tasks.png)
 
-**So sánh phiên bản**: song song, trượt, hoặc ảnh khác biệt. Khung cam là vùng thay đổi, khung đỏ là vùng task.
+**EVD**: ảnh và video chụp từ bản build đang test, gom theo bản build. Khoanh lỗi ngay trên ảnh, lỗi vào thẳng bảng task.
+
+![Lưới ảnh EVD theo bản build](docs/images/evd.png)
+
+**So sánh phiên bản**: song song, trượt, hoặc ảnh khác biệt. Khung cam là vùng thay đổi.
 
 ![So sánh trước và sau khi sửa](docs/images/compare.png)
 
 ![Ảnh khác biệt theo pixel](docs/images/compare-diff.png)
 
-**Lượt chạy**: mỗi lần chụp là một lượt; màn lỗi cho biết step Maestro lỗi và kẹt ở nút nào, có nút Tạo task.
+**Lượt chụp**: màn nào đổi, màn nào lỗi. Màn lỗi cho biết bước Maestro lỗi và kẹt ở nút nào, có nút Tạo task.
 
-![Lượt chạy với màn lỗi đường đi](docs/images/runs.png)
+![Lượt chụp với màn lỗi đường đi](docs/images/runs.png)
 
-**Job chụp từ viewer** (`mflow serve --jobs`): tiến độ, flow đang chạy, log Maestro, hủy được.
+**Làm việc giữa hai máy**: chia sẻ project cho máy khác qua mạng nội bộ, Cloudflare hoặc ngrok.
 
-![Job chụp lại đang chạy](docs/images/jobs.png)
+<img src="docs/images/host.png" alt="Hộp Cho máy khác kết nối" width="620">
 
 ## App desktop
 
 App **Meatro Flow R** quản lý mọi project trên máy ở một nơi. Dữ liệu nằm ngoài source code (xem *Dữ liệu ở đâu* bên dưới);
 project chỉ làm việc với app qua **MCP** (agent) hoặc **CLI** `mflow` (terminal, CI), không phải chép skill vào repo.
-App, CLI, server mock và MCP đều viết bằng Rust, dùng chung một lõi (`crates/core`); giao diện dùng gpui-kit.
-
-Chạy từ mã nguồn (cần [Rust](https://rustup.rs); `rust-toolchain.toml` tự chọn đúng bản):
-
-```bash
-# Ubuntu/Debian: sudo apt install libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libxcb1-dev libfontconfig-dev
-cargo run --release -p meatro-flow-r     # mở app
-cargo build --release                    # target/release/{meatro-flow-r,mflow}
-cargo test                               # test lõi, CLI, app
-```
-
-Đóng gói cho hệ điều hành đang dùng, ra `target/dist/` (sau `cargo build --release`):
-
-| Máy | Lệnh | Ra file |
-|---|---|---|
-| Linux | `packaging/linux.sh` | `.deb`, và `.tar.gz` có `install.sh` cài vào `~/.local` |
-| macOS | `packaging/mac.sh` | `.dmg` (chữ ký tạm: lần đầu vào System Settings → Privacy & Security → **Open Anyway**) |
-| Windows | `iscc /DVersion=<version> packaging\windows.iss` | bộ cài `.exe` (SmartScreen: **More info → Run anyway**) |
-
-`.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều hành mỗi khi đẩy nhánh `main`; đẩy tag `v*` thì tạo thêm
-GitHub Release. Bản Electron cũ (`app/`) chỉ còn build ở nhánh `app`.
-Chụp màn hình cần cài thêm [Maestro](https://maestro.dev) (cần Java 17+) và `adb` cho Android, Xcode cho iOS.
-Lấy khung hình từ video QC cần `ffmpeg`. Xem màn, task, ảnh QC thì không cần gì thêm.
 
 - **Trang đầu**: mọi project và việc đang chờ bạn (câu hỏi của agent, xin chụp, task chờ kiểm tra, lượt chụp lỗi).
 - **Trang Agent** của mỗi project: nhắn việc, giao task, trả lời câu hỏi, duyệt lượt chụp và chọn máy.
@@ -90,8 +83,8 @@ Lấy khung hình từ video QC cần `ffmpeg`. Xem màn, task, ảnh QC thì kh
   `Ctrl+P` tìm màn/task/project, `Ctrl+Shift+P` chạy lệnh, `Ctrl+B` ẩn thanh bên, `Ctrl+J` ẩn panel (macOS: `Cmd`). Đổi theme
   ở góc phải thanh trạng thái.
 - Đóng cửa sổ là thoát app, agent mất kết nối tới khi mở lại. Đang chụp thì app hỏi trước khi thoát.
-- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này. Cổng bận, ví dụ bản Electron cũ
-  đang mở, thì dùng cổng trống kế tiếp và ghi rõ ở trang Hướng dẫn.
+- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này. Mở http://127.0.0.1:4610 bằng
+  trình duyệt là có bản web. Cổng bận thì app dùng cổng trống kế tiếp và ghi rõ ở trang Hướng dẫn.
 - Ảnh chụp lưu dạng WebP không mất dữ liệu; lần chụp đầu đổi luôn ảnh PNG cũ của project. Bản Electron 0.5.0 không so sánh
   được ảnh WebP, nên đã chụp bằng bản Rust thì đừng quay lại bản cũ cho project đó.
 
@@ -152,69 +145,16 @@ Máy có project và thiết bị là **máy host**, máy kia là **client**. C�
 - Dữ liệu nằm ở máy host. Client chỉ giữ tạm ảnh đã xem (tối đa khoảng 500 MB).
 - Mạng nội bộ đang bật lúc tắt app thì lần sau tự bật lại. Cloudflare và ngrok thì phải bấm bật.
 
-## Cài làm plugin Claude Code
-
-Repo này kiêm marketplace (`.claude-plugin/marketplace.json`), plugin nằm ở `plugins/meatro-flow/`:
-lệnh `mflow` (đã bundle, không cần `npm install`), skill, viewer, SDK và template.
-
-```
-/plugin marketplace add dungkhoai/meatro-flow   # hoặc đường dẫn local: /plugin marketplace add ./meatro-flow
-/plugin install meatro-flow@meatro-tools
-# một bước (Claude Code 2.1.275+):
-/plugin install meatro-flow --marketplace dungkhoai/meatro-flow
-```
-
-Bật plugin xong, `mflow` có trên PATH của Claude, và có thêm các lệnh:
-
-| Lệnh | Việc |
-| --- | --- |
-| `/meatro-flow:setup` | Tích hợp vào app đang mở: init `.mflow/`, thêm SDK, tìm màn và nút trong code, khai báo, validate |
-| `/meatro-flow:capture [màn…\|--stale\|--all]` | Chụp lại (mặc định màn cần chụp lại), hỏi trước khi xóa dữ liệu app |
-| `/meatro-flow:fix [N-id\|next]` | Sửa task: ảnh vùng lỗi, `file:dòng`, sửa, chụp lại, diff, resolve |
-| `/meatro-flow:viewer [--jobs]` | Mở web viewer |
-| `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
-
-Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình (giữ bản đồ màn hình khớp code).
-
-**Cài theo project.** Chạy trong thư mục app (Claude Code lấy thư mục gốc repo git làm project):
-
-| Phạm vi | Lệnh | Ghi vào |
-| --- | --- | --- |
-| Chỉ mình bạn, chỉ app này | `claude plugin install meatro-flow@meatro-tools --scope local` | `.claude/settings.local.json` (không commit) |
-| Cả team của app | `claude plugin install meatro-flow@meatro-tools --scope project` | `.claude/settings.json` (commit), mỗi người vẫn cài một lần |
-| Mọi project của bạn | `claude plugin install meatro-flow@meatro-tools` | cấu hình user |
-
-Trong Claude Code ở terminal, `/plugin install` cũng hỏi phạm vi. Muốn plugin chỉ bật ở app đã chọn thì gỡ bản
-user: `claude plugin uninstall meatro-flow@meatro-tools --scope user`.
-
-Sửa mã nguồn kit thì build lại plugin: `npm run build` (viewer + plugin), rồi commit `plugins/meatro-flow/`.
-
-## Bộ base gồm gì
-
-| Thư mục | Nội dung |
-| --- | --- |
-| `cli/` | Lệnh `mflow`: validate, path, open, capture, runs, versions, diff, note, task, graph, serve |
-| `viewer-src/` | Mã nguồn web viewer: React + React Flow, bố cục tự động bằng elkjs |
-| `viewer/` | Bản build của viewer (commit sẵn, `mflow serve` dùng trực tiếp) |
-| `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
-| `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
-| `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` cho web (React, Vue, Svelte, Angular, JS thuần), không phụ thuộc gì |
-| `skill/meatro-flow/` | Claude Code skill: khi Claude code màn hình sẽ tự gắn id, cập nhật file của màn trong `.mflow/screens/`, chạy validate |
-| `plugin-src/` | Lệnh riêng của plugin (`/meatro-flow:setup`, `capture`, `fix`, `viewer`, `status`) |
-| `plugins/meatro-flow/` | Plugin đã đóng gói (sinh bởi `npm run build:plugin`, commit để cài qua marketplace) |
-| `templates/` | File mẫu cho `mflow init` |
-| `examples/shop/` | App Android mẫu (13 màn + 4 trạng thái) để xem thử viewer |
-| `examples/web-shop/` | App web mẫu chạy thật (JS thuần + SDK web), chụp bằng Maestro web |
-| `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |
-
 ## Xem thử ngay
 
+Tải mã nguồn về rồi mở project mẫu bằng lệnh `mflow` đã cài:
+
 ```
-npm install
-npm run demo               # mở http://127.0.0.1:4600 với app mẫu examples/shop
+git clone https://github.com/dungkhoai/meatro-flow && cd meatro-flow
+mflow serve --dir examples/shop      # bản web ở http://127.0.0.1:4600; hoặc kéo thư mục examples/shop vào app
 ```
 
-App web chụp thật bằng Maestro (không cần thiết bị):
+App web chụp thật bằng Maestro, không cần thiết bị (app mẫu cần Node để chạy):
 
 ```
 node examples/web-shop/serve.mjs &                               # app ở http://localhost:5180
@@ -224,19 +164,17 @@ mflow serve --dir examples/web-shop
 
 ## Tích hợp vào một app
 
-Yêu cầu: Node 18+, [Maestro](https://maestro.dev), emulator/thiết bị Android hoặc iOS Simulator (cần macOS).
-App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang chạy.
+Cách nhanh nhất: nối agent qua MCP, mở agent trong thư mục app và nhắn "tạo bản đồ màn hình cho app này bằng Meatro Flow".
+Làm tay thì theo các bước sau.
 
-1. **Cài CLI** (chọn một):
-   - `npm install -D <đường dẫn hoặc git url tới meatro-flow>` rồi dùng `npx mflow ...`
-   - hoặc `npm link` trong thư mục meatro-flow để có lệnh `mflow` global.
-2. **Khởi tạo** trong thư mục gốc của app:
+1. **Cài app** từ [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest), có kèm lệnh `mflow`.
+2. **Tạo project**: kéo thư mục source code vào trang đầu của app, hoặc chạy trong thư mục đó:
    ```
-   mflow init --platform android --app-id com.yourcompany.app --name "Tên app"
-   mflow init --platform web --url http://localhost:5173 --name "Tên app"   # app web
+   mflow init                                                    # tự đọc loại app và id từ file build
+   mflow init --platform android --app-id com.yourcompany.app    # khi không tự đọc được
+   mflow init --platform web --url http://localhost:5173
    ```
-   Lệnh tạo `.mflow/` (screens.yaml, screens/home.yaml, notes.yaml, subflows/login.yaml, .gitignore) và cài skill vào
-   `.claude/skills/meatro-flow/`.
+   Không ghi gì vào source code. `mflow where` in ra thư mục dữ liệu vừa tạo.
 3. **Thêm SDK**
    - Android: copy `sdk/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt` vào module app
      (hoặc thêm `sdk/android/meatroflow` làm module). App dùng View XML thì không cần SDK, chỉ đặt id.
@@ -244,8 +182,8 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
    - Web: copy `sdk/web/meatroflow.js` (và `.d.ts`) vào `src/`, rồi `<main {...mflowScreen('cart')}>`.
      SDK gắn thuộc tính HTML `id` vì Maestro web đọc `id` trước `aria-label`/`data-testid`. Seed và
      `app.launchArgs` đi qua query URL. Chi tiết: `skill/meatro-flow/references/web.md`.
-4. **Gắn id và khai báo màn hình**: theo `CONVENTIONS.md`. Dùng Claude Code thì skill tự làm phần này
-   mỗi khi tạo hoặc sửa màn hình. Màn cũ có thể nhờ Claude: "gắn mflow cho toàn bộ màn hình hiện có".
+4. **Gắn id và khai báo màn hình**: theo `CONVENTIONS.md`, hoặc nhờ agent: "gắn mflow cho toàn bộ màn hình hiện có".
+   Agent đọc cách làm bằng tool `guide` (CLI: `mflow guide`).
 5. **Kiểm tra và chụp**:
    ```
    mflow validate --code
@@ -257,8 +195,10 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 
 | Lệnh | Việc nó làm |
 | --- | --- |
-| `mflow init --platform android\|ios --app-id <id>` | Tạo `.mflow/` và cài skill |
+| `mflow init [--platform android\|ios --app-id <id>]` | Tạo project cho source code đang đứng, dữ liệu nằm ngoài source |
 | `mflow init --platform web --url <url>` | Như trên, cho app web |
+| `mflow where` | In thư mục dữ liệu của project |
+| `mflow guide [<mục>]` | Hướng dẫn cho agent chỉ dùng CLI |
 | `mflow validate [<màn...>] [--code]` | Kiểm tra bản đồ màn hình; `--code` đối chiếu id trong source. Có `<màn>`: mọi lỗi + cảnh báo của riêng màn đó. Lỗi kèm file khai báo |
 | `mflow status` | Tóm tắt gọn: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ |
 | `mflow show <màn>` | Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, API/mock đã dùng, ảnh, task |
@@ -283,7 +223,7 @@ App web chỉ cần Maestro (tự tải Chromium) và dev server/staging đang c
 | `mflow clean [--keep 3] [--runs 3] [--only <mục>] [--yes]` | Dọn dung lượng: ảnh trùng, ảnh cũ, log màn lỗi, tệp tạm. Không có `--yes` thì chỉ in ra sẽ xóa gì |
 | `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON (cho viewer/công cụ; agent dùng `status`/`show` cho gọn) |
 | `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
-| `mflow projects [add <thư mục> \| remove <id>]` | Danh sách project để chọn trên viewer |
+| `mflow projects [add <thư mục> \| move <id> \| remove <id>]` | Danh sách project; `move` chuyển `.mflow/` cũ trong source ra ngoài |
 
 ## Mỗi màn một file
 
@@ -388,7 +328,7 @@ khai báo (vd `./gradlew installDebug`). Job điều khiển thiết bị và x�
 ## Mock API
 
 Ảnh chụp với API thật đổi theo tồn kho, giờ, trạng thái đơn; mỗi lượt lại thành phiên bản mới. Bật `app.mock`
-thì lúc chụp mflow tự chạy một server mock, app gọi nó thay cho API thật, dữ liệu lấy từ file JSON trong repo:
+thì lúc chụp mflow tự chạy một server mock, app gọi nó thay cho API thật, dữ liệu lấy từ file JSON của project:
 
 ```
 .mflow/mocks/
@@ -432,19 +372,18 @@ từng màn. Ảnh chỉ thành **phiên bản mới** (v1, v2, …) khi khác b
 thái nên giờ/pin đổi không tạo bản mới. Màn chạy lỗi giữ lại output Maestro (step lỗi, ảnh lúc dừng) và
 cho biết kẹt ở nút nào trên màn nào.
 
-Ảnh lưu trong `.mflow/shots/`:
+Ảnh lưu trong `.mflow/shots/`, dạng WebP không mất dữ liệu, mỗi phiên bản đúng một file:
 
 ```
 shots/
   index.json                         # mỗi màn: danh sách phiên bản (v, hash, file, giờ chụp, lượt, commit, % khác)
-  cart.png                           # ảnh mới nhất, đường dẫn cố định
+  cart.webp                          # ảnh mới nhất, đường dẫn cố định
   versions/cart/                     # các bản trước đó
-    cart_20261207-120301_v001.png    # <màn>_<giờ chụp UTC, giống id lượt chạy>_vNNN.png
+    cart_20261207-120301_v001.webp   # <màn>_<giờ chụp UTC, giống id lượt chạy>_vNNN.webp
 ```
 
 Xếp theo tên file là theo thời gian. Task lưu hash ảnh lúc báo, nên *Trước / sau* và `mflow diff` tìm đúng phiên
-bản qua `index.json`, không phụ thuộc tên file. Ảnh kiểu tên cũ (`v001-<hash>.png`) được đổi tên ở lần `capture`
-kế tiếp.
+bản qua `index.json`, không phụ thuộc tên file. Ảnh PNG của bản cũ vẫn đọc được, và được đổi sang WebP ở lần chụp kế tiếp.
 
 Cấu hình (đều tùy chọn):
 
@@ -468,15 +407,15 @@ shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # banner tự chạy, giờ đ�
 Lượt chụp hoặc cạnh project ở trang đầu. Ảnh mà task chưa xong còn cần để so trước/sau luôn được giữ. Ảnh QC đã xong và ảnh
 của màn đã xóa khỏi bản đồ chỉ bị dọn khi chọn riêng.
 
-## Viewer
+## Các trang
 
-Một server cho mọi app trên máy: mở http://localhost:4600/ để **chọn project** (thẻ mỗi app: số màn, task mở,
-chờ QC, lượt chụp gần nhất), hoặc bấm tên app ở góc trái thanh trạng thái (hay `Ctrl+P`) để đổi nhanh. Danh sách lưu ở
-`~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó, thêm tay
-bằng ô *Thêm project* hoặc `mflow projects add <thư mục>`. Đã có server chạy ở cổng 4600 thì `mflow serve`
+App và bản web có cùng các trang (trên web, trang EVD vẫn mang tên cũ *Ảnh QC*; phần làm việc giữa hai máy chỉ có trong app).
+**Bản web** dùng khi máy không mở được app, hoặc để xem nhanh bằng trình duyệt: đang mở app thì
+vào http://127.0.0.1:4610, không thì chạy `mflow serve` rồi vào http://127.0.0.1:4600. Danh sách project dùng chung, lưu ở
+`~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó. Đã có server chạy ở cổng 4600 thì `mflow serve`
 ở app khác chỉ thêm app vào server đó. Với `--jobs`, job của các project chụp lần lượt vì dùng chung thiết bị.
 
-Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục App desktop):
+Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục *App desktop*):
 
 - **Màn hình, Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên (tick
   *Làm mờ màn không liên quan* để làm mờ phần còn lại), và dải **Chuỗi màn** hiện ở dưới: các màn dẫn tới nó, các màn đi tiếp được kèm nút phải bấm, các màn khác cũng dẫn vào. Bấm
@@ -501,7 +440,8 @@ hoặc ảnh khác biệt.
 
 ## Agent sửa task
 
-QA khoanh vùng lỗi trên viewer → bấm **Copy cho agent** → dán vào Claude Code. Skill hướng dẫn agent:
+Khoanh vùng lỗi rồi bấm **Giao cho agent**: agent đang nối qua MCP nhận việc ngay. Hoặc bấm nút copy và dán vào agent.
+Agent chỉ có CLI thì làm theo thứ tự:
 
 ```
 mflow task N-1          # nội dung + file:dòng + đường đi + ảnh
@@ -530,27 +470,66 @@ Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
   notes.yaml          # ghi chú và task (commit)
   subflows/           # flow Maestro dùng chung: login, seed dữ liệu (commit)
   shots/              # ảnh mới nhất + index.json (commit)
-    versions/<màn>/   # các bản trước: <màn>_<YYYYMMDD-HHMMSS>_vNNN.png, giờ UTC (mặc định không commit, xem .gitignore)
+    versions/<màn>/   # các bản trước: <màn>_<YYYYMMDD-HHMMSS>_vNNN.webp, giờ UTC (mặc định không commit, xem .gitignore)
   qc/                 # ảnh/video QC thêm: images.yaml + files/ (commit nếu cả team cần xem, video có thể nặng)
   runs/               # R-*.json: kết quả từng lượt chạy (commit)
     R-*/<màn>/        # output Maestro của màn lỗi (không commit)
   generated/          # flow Maestro, ảnh task, ảnh diff sinh tự động (không commit)
 ```
 
-## Phát triển viewer
+## Mã nguồn
+
+App, CLI, MCP và server mock viết bằng Rust, dùng chung một lõi; giao diện app dùng gpui-kit. Bản web là React.
+
+| Thư mục | Nội dung |
+| --- | --- |
+| `crates/core/` | Lõi: bản đồ màn, chụp, so ảnh, task, server HTTP + MCP, mock, host/client |
+| `crates/cli/` | Lệnh `mflow` |
+| `crates/app/` | App desktop `meatro-flow-r` |
+| `viewer-src/`, `viewer/` | Bản web: mã nguồn React và bản build. Bản build được nhúng vào app và `mflow` |
+| `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
+| `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
+| `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` cho web (React, Vue, Svelte, Angular, JS thuần), không phụ thuộc gì |
+| `skill/meatro-flow/`, `plugin-src/skills/` | Hướng dẫn cho agent, nhúng vào tool `guide` của MCP và `mflow guide` |
+| `templates/` | File mẫu cho `mflow init` |
+| `examples/` | App mẫu: `shop` (Android, 13 màn + 4 trạng thái), `web-shop` (web chạy thật) |
+| `packaging/` | Đóng gói cho ba hệ điều hành |
+| `plugins/`, `.claude-plugin/` | Plugin Claude Code bản cũ, xem bên dưới |
+| `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |
+
+Cần [Rust](https://rustup.rs); `rust-toolchain.toml` tự chọn đúng bản.
+
+```bash
+# Ubuntu/Debian: sudo apt install libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libxcb1-dev libfontconfig-dev
+cargo run --release -p meatro-flow-r     # mở app
+cargo build --release --workspace        # target/release/{meatro-flow-r,mflow}
+cargo test --workspace                   # test lõi, CLI, app
+```
+
+Đóng gói ra `target/dist/` sau khi build release: `packaging/linux.sh`, `packaging/mac.sh`, hoặc
+`iscc /DVersion=<version> packaging\windows.iss`. `.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều
+hành mỗi khi đẩy nhánh `main`; đẩy tag `v*` thì tạo thêm GitHub Release.
+
+Sửa bản web (cần Node 20+):
 
 ```
-npm run demo            # server API ở cổng 4600
-npm run dev:viewer      # Vite dev server ở 5173, proxy /api và /p/<id>/api… sang 4600 (mở /p/<id>/)
-npm run build:viewer    # build ra viewer/ (nhớ commit)
+npm install
+mflow serve --dir examples/shop    # server API ở cổng 4600
+npm run dev:viewer                 # Vite ở 5173, proxy /api và /p/<id>/api… sang 4600 (mở /p/<id>/)
+npm run build:viewer               # build ra viewer/ (nhớ commit), rồi build lại app và mflow
 ```
 
-Trên viewer: bấm vào màn để xem chi tiết; **bấm hoặc kéo lên ảnh** để khoanh vùng, ô nhập hiện ngay
-cạnh vùng; **bấm vào vùng đã có** để sửa nội dung, trạng thái, vẽ lại vùng hoặc xóa task.
-Ctrl+Enter lưu, Esc hủy.
+### Plugin Claude Code (bản cũ)
+
+Plugin `meatro-flow@meatro-tools` vẫn cài được, nhưng dừng ở bản 0.5.0 và mang theo lệnh `mflow` cũ viết bằng JS: không đọc được
+project có dữ liệu ngoài source, không so được ảnh WebP. Đã cài app thì dùng MCP và gỡ plugin:
+
+```
+claude plugin uninstall meatro-flow@meatro-tools
+```
 
 ## Chưa có trong bản này
 
 Theo lộ trình trong tài liệu thiết kế: `mflow scan` (đọc code tự sinh screens.yaml), `verify` và
 `explore` (kiểm chứng/khám phá chuyển màn khi chạy), vùng bấm trên ảnh,
-server dùng chung cho team, đồng bộ Jira/GitHub Issues.
+đồng bộ Jira/GitHub Issues.

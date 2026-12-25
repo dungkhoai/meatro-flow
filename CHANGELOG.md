@@ -11,6 +11,8 @@
 - Không mất dữ liệu khi app, CLI và agent cùng ghi: khóa file chung, đang chụp thì không dọn hay chuyển dữ liệu, file YAML hỏng thì báo lỗi
   chứ không ghi đè. Ảnh JPEG, GIF của EVD hiện đúng chiều, khoanh được và có ảnh cắt cho agent.
 - Server chỉ nhận yêu cầu gọi bằng localhost, địa chỉ IP hoặc tên máy này, chặn trang web lạ trỏ tên miền về máy.
+- Trang Lượt chụp: thẻ màn lỗi không còn tràn ra ngoài khi đường đi dài.
+- Bản web vẫn còn: mở http://127.0.0.1:4610 khi app đang chạy, hoặc `mflow serve`. Mã nguồn app Electron và CLI viết bằng JS đã bỏ khỏi repo.
 - Đóng gói `.deb`, `.tar.gz`, `.dmg` và bộ cài Windows trong `packaging/`.
 - **Làm việc giữa hai máy**: máy có project bật chế độ host và gửi link; máy khác nối vào (chế độ client) là xem và sửa được task, EVD,
   nhắn agent trên project đó. Nối qua mạng nội bộ, Cloudflare hoặc ngrok; mỗi người một token, thu hồi riêng được. Client nối được nhiều
@@ -21,7 +23,7 @@ Lưu ý khi cài:
 - Bản macOS và Windows chưa ký số nên hệ điều hành sẽ cảnh báo ở lần mở đầu.
 - Lần chụp đầu và `mflow clean` đổi ảnh PNG sang WebP; bản Electron 0.5.0 không so sánh được ảnh WebP.
 
-Bản Electron (mã nguồn cũ, không có trong bộ cài này):
+Bản web:
 
 - Sơ đồ màn hình hết lag với app lớn: thẻ dùng ảnh thu nhỏ (tạo ở luồng riêng, lưu lại cho lần mở sau), phóng to mới dùng ảnh gốc. Đo trên app 164 màn: kéo khi xem toàn cây từ 4 lên 60 hình/giây, RAM giao diện từ khoảng 930 xuống 330 MB.
 - Bố cục sơ đồ tính ở luồng riêng; chọn màn hoặc đổi task chỉ vẽ lại thẻ thay đổi.
