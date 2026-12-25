@@ -1,10 +1,12 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
+import React, { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ReactFlow, Background, Controls, MiniMap, Handle, Position, BaseEdge, EdgeLabelRenderer, MarkerType, useReactFlow,
+  ReactFlow, Background, Controls, MiniMap, Handle, Position, BaseEdge, EdgeLabelRenderer, MarkerType, useReactFlow, useStore,
   getBezierPath, getSmoothStepPath,
 } from '@xyflow/react';
 import { useTheme } from './theme.js';
-import ELK from 'elkjs/lib/elk.bundled.js';
+import ELK from 'elkjs/lib/elk-api.js';
+import elkWorker from 'elkjs/lib/elk-worker.min.js?url';
+import Thumb from './Thumb.jsx';
 import { hopOf } from './FlowStrip.jsx';
 import { captureState } from './JobsUI.jsx';
 import { OPEN, plain } from './util.js';
@@ -13,7 +15,12 @@ import { OPEN, plain } from './util.js';
 const DIMS = { phone: [180, 368], web: [300, 240] };
 let [NODE_W, NODE_H] = DIMS.phone;
 const GAP = 12; // khoảng giữa các thẻ trạng thái trong một cụm (.cluster)
-const elk = new ELK();
+const elk = new ELK({ workerUrl: elkWorker }); // tính bố cục ở luồng riêng, không chặn giao diện
+
+// Phóng quá cỡ ảnh thu nhỏ thì dùng ảnh gốc; thu quá nhỏ thì chữ không đọc được nên khỏi vẽ.
+const SHARP_ZOOM = 1.8;
+const FAR_ZOOM = 0.3;
+const Sharp = createContext(false);
 
 // ---------- cụm trạng thái ----------
 // Màn có trạng thái (trống / có dữ liệu / đang lọc...) là MỘT node: thẻ mặc định + thẻ từng trạng thái xếp hàng ngang.
@@ -171,13 +178,14 @@ const ScreenNode = memo(({ data }) => {
 });
 
 function ScreenCard({ screen: s, openNotes, dim, selected, orphan, cap, handles = null }) {
+  const sharp = useContext(Sharp);
   const isState = Boolean(s.parent);
   const title = isState ? s.stateName : s.name;
   return (
     <div data-sid={s.id} className={['card', isState && 'state', orphan && 'orphan', selected && 'selected', dim && 'dim'].filter(Boolean).join(' ')}>
       {handles}
       <div className="thumb">
-        {s.shot ? <img src={s.shot.url} alt={`Ảnh màn ${s.name}`} loading="lazy" draggable="false" />
+        {s.shot ? <Thumb src={s.shot.url} alt={`Ảnh màn ${s.name}`} full={sharp} />
           : <div className="ph"><b>{title}</b>Chưa có ảnh</div>}
       </div>
       {cap ? <span className="badge-changed capturing">{cap === 'now' ? 'đang chụp…' : 'chờ chụp'}</span>
@@ -211,7 +219,7 @@ function roundedPath(points, r = 12) {
  * Đi tới: theo đường ELK (qua khe giữa các thẻ), nhãn nút đặt ngay cạnh điểm ra của thẻ nguồn.
  * Quay về: vòng ngắn bên dưới hai thẻ, nhãn ở giữa.
  */
-function FlowEdge({ id, data, markerEnd, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }) {
+const FlowEdge = memo(({ id, data, markerEnd, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition }) => {
   let path, label;
   if (data.back) {
     const [p, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14, offset: 22 + data.backSlot * 14 });
@@ -238,6 +246,24 @@ function FlowEdge({ id, data, markerEnd, sourceX, sourceY, targetX, targetY, sou
       </EdgeLabelRenderer>
     </>
   );
+});
+
+/** So hai giá trị thuần (node, cạnh của sơ đồ); `screen` và `route` chỉ so tham chiếu cho nhanh. */
+function same(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => (k === 'screen' || k === 'route' || k === 'action' ? a[k] === b[k] : same(a[k], b[k])));
+}
+/** Giữ nguyên object của phần tử không đổi để React Flow chỉ vẽ lại phần tử đổi (chọn một màn, thêm một task...). */
+function useStable(list) {
+  const prev = useRef(new Map());
+  return useMemo(() => {
+    const next = new Map();
+    const out = list.map((x) => { const old = prev.current.get(x.id); const keep = old && same(old, x) ? old : x; next.set(x.id, keep); return keep; });
+    prev.current = next;
+    return out;
+  }, [list]);
 }
 
 const nodeTypes = { screen: ScreenNode };
@@ -257,6 +283,8 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
   const web = graph.app.platform === 'web';
   [NODE_W, NODE_H] = web ? DIMS.web : DIMS.phone;
   const [lay, setLay] = useState(null);
+  const sharp = useStore((s) => s.transform[2] * window.devicePixelRatio > SHARP_ZOOM);
+  const far = useStore((s) => s.transform[2] < FAR_ZOOM);
   const theme = useTheme();
   const colors = useMemo(() => {
     const dark = theme === 'dark';
@@ -310,7 +338,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
     return { screens, near, pathEdges };
   }, [selected, byId, graph, trail]);
 
-  const nodes = useMemo(() => {
+  const nodes = useStable(useMemo(() => {
     if (!lay) return [];
     const card = (s) => ({
       screen: s, openNotes: openCount[s.id] ?? 0, selected: selected === s.id, orphan: !reachable.has(s.id), cap: captureState(graph, s.id),
@@ -333,9 +361,9 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
           : { ...card(s), slots },
       };
     });
-  }, [lay, graph, byId, openCount, matches, selected, reachable, focus]);
+  }, [lay, graph, byId, openCount, matches, selected, reachable, focus]));
 
-  const edges = useMemo(() => {
+  const edges = useStable(useMemo(() => {
     if (!lay) return [];
     const onPath = (e) => Boolean(focus?.pathEdges.has(`${e.from}>${e.action.id}>${e.to}`));
     const selNode = selected && nodeOf(byId, selected);
@@ -353,7 +381,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
         data: { action: e.action, back: e.back, backSlot: e.backSlot ?? 0, route: e.route, hl: touches, dim: Boolean(selected) && !touches, fromName: byId[e.action.fromState ?? e.from].name, toName: byId[e.to].name },
       };
     });
-  }, [lay, selected, byId, colors, showBack, focus]);
+  }, [lay, selected, byId, colors, showBack, focus]));
 
   // API cho App: căn giữa một màn, vừa khung, nhảy tới kết quả tìm kiếm đầu tiên.
   useEffect(() => {
@@ -396,6 +424,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
   }, [lay, fitted, selected, rf, apiRef, byId]);
 
   return (
+    <Sharp.Provider value={sharp}>
     <ReactFlow
       nodes={nodes}
       edges={edges}
@@ -403,7 +432,7 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
       edgeTypes={edgeTypes}
       onNodeClick={(e, n) => onSelect(e.target.closest?.('[data-sid]')?.dataset.sid ?? n.id)}
       onPaneClick={() => onSelect(null)}
-      className={web ? 'flow-web' : undefined}
+      className={[web && 'flow-web', far && 'far'].filter(Boolean).join(' ')}
       nodesConnectable={false}
       elementsSelectable={false}
       minZoom={0.04}
@@ -427,5 +456,6 @@ export default function FlowCanvas({ graph, trail, selected, search, onlyNotes, 
         {graph.screens.some((s) => s.parent) && <span><i className="state-dot" /> trạng thái của màn</span>}
       </div>
     </ReactFlow>
+    </Sharp.Provider>
   );
 }

@@ -1,5 +1,10 @@
 # Thay đổi
 
+## Chưa phát hành
+
+- Sơ đồ màn hình hết lag với app lớn: thẻ dùng ảnh thu nhỏ (tạo ở luồng riêng, lưu lại cho lần mở sau), phóng to mới dùng ảnh gốc. Đo trên app 164 màn: kéo khi xem toàn cây từ 4 lên 60 hình/giây, RAM giao diện từ khoảng 930 xuống 330 MB.
+- Bố cục sơ đồ tính ở luồng riêng; chọn màn hoặc đổi task chỉ vẽ lại thẻ thay đổi.
+
 ## 0.5.0
 
 - **App desktop** (Electron) gom mọi project về một nơi: trang đầu có việc đang chờ ở mọi project, chạy ở khay hệ thống,

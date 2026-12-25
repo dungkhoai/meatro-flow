@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import Thumb from '../Thumb.jsx';
 import { RunChip } from '../Bits.jsx';
 import { CAPTURE_LABEL, captureState } from '../JobsUI.jsx';
 import { OPEN, fmtTime, plain } from '../util.js';
@@ -47,7 +48,7 @@ export default function ScreensPage({ initial, graph, search, selected, onSelect
               return (
                 <button key={s.id} type="button" className={`scard${selected === s.id ? ' selected' : ''}`} onClick={() => onSelect(s.id)}>
                   <div className="sthumb">
-                    {s.shot ? <img src={s.shot.url} alt="" loading="lazy" draggable="false" /> : <span className="muted small">Chưa có ảnh</span>}
+                    {s.shot ? <Thumb src={s.shot.url} /> : <span className="muted small">Chưa có ảnh</span>}
                     {open[s.id] > 0 && <span className="badge-notes">{open[s.id]}</span>}
                   </div>
                   <div className="sbody">

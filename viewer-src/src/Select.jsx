@@ -1,5 +1,6 @@
 // Dropdown có ô tìm. Danh sách ngắn thì dùng luôn <select> của trình duyệt.
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Thumb from './Thumb.jsx';
 import { createPortal } from 'react-dom';
 import { Icon } from './Bits.jsx';
 import { plain } from './util.js';
@@ -108,7 +109,7 @@ function List({ anchor, value, options, label, placeholder, onClose, onPick }) {
         {list.map((o, k) => (
           <div key={o.value} id={`${id}-${k}`} role="option" aria-selected={o.value === value} className={`pal-item sel-item${k === at ? ' on' : ''}${o.img === undefined ? '' : ' has-img'}`} title={o.label}
             onPointerMove={() => k !== at && setCur(k)} onClick={() => onPick(o.value)}>
-            {o.img !== undefined && <span className="sel-img">{o.img && <img src={o.img} alt="" loading="lazy" draggable="false" />}</span>}
+            {o.img !== undefined && <span className="sel-img">{o.img && <Thumb src={o.img} />}</span>}
             <span className="pal-label">{o.label}</span><span className="spacer" />{o.detail && <span className="pal-detail">{o.detail}</span>}
             {o.value === value && <span className="sel-tick" aria-hidden="true">✓</span>}
           </div>

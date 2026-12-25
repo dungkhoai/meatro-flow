@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Thumb from './Thumb.jsx';
 import ShotEditor from './ShotEditor.jsx';
 import NoteEditor from './NoteEditor.jsx';
 import { AssignButton } from './Agent.jsx';
@@ -43,7 +44,7 @@ function StateStrip({ graph, screen: s, byId, onSelect }) {
           return (
             <button key={m.id} type="button" className={`vthumb sthumb-state${m.id === s.id ? ' cur' : ''}`} onClick={() => onSelect(m.id, { center: true })}
               title={m.parent ? `${m.stateName}${m.description ? ` · ${m.description}` : ''}` : (base.defaultState ?? 'Mặc định')}>
-              {m.shot ? <img src={m.shot.url} alt={m.stateName ?? m.name} loading="lazy" draggable="false" /> : <span className="vph muted">Chưa có ảnh</span>}
+              {m.shot ? <Thumb src={m.shot.url} alt={m.stateName ?? m.name} /> : <span className="vph muted">Chưa có ảnh</span>}
               {k > 0 && <span className="badge-notes">{k}</span>}
               <b className="ellipsis">{m.parent ? m.stateName : (base.defaultState ?? 'Mặc định')}</b>
               <span className={`small ${failed ? 'error-text' : 'muted'} ellipsis`}>{failed ? 'lỗi đường đi' : m.parent ? `@${m.state}` : 'mặc định'}</span>
@@ -198,7 +199,7 @@ export default function ScreenPanel({ graph, screen: s, byId, onSelect, mutate, 
                   <button key={x.v} type="button" className={`vthumb${i === 0 ? ' cur' : ''}`}
                     title={prev ? `So bản ${prev.v} với bản ${x.v}` : `So bản ${x.v} với bản hiện tại`}
                     onClick={() => (prev ? onCompare(s.id, prev.v, x.v) : onCompare(s.id, x.v, s.shot.v))}>
-                    <img src={x.url} alt={`v${x.v}`} loading="lazy" draggable="false" />
+                    <Thumb src={x.url} alt={`v${x.v}`} />
                     <b>Bản {x.v}{i === 0 ? ' · mới nhất' : ''}</b>
                     <span className="muted">{fmtTime(x.capturedAt)}</span>
                     <span className="muted">{x.diff ? `khác ${fmtPct(x.diff.ratio)}` : 'bản đầu'}</span>

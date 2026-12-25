@@ -2,6 +2,7 @@
 // Bấm (hoặc ←/→) để đi dọc theo luồng, không phải kéo sơ đồ hay tìm trên cây.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './Bits.jsx';
+import Thumb from './Thumb.jsx';
 import { OPEN } from './util.js';
 
 /** Nút của một màn; trạng thái không khai báo nút riêng thì dùng nút của màn cha. */
@@ -49,7 +50,7 @@ function Card({ s, sub, cur, onPick, open }) {
   return (
     <button type="button" className={`fcard${cur ? ' cur' : ''}`} aria-current={cur || undefined} title={sub ? `${s.name}\n${sub.startsWith('“') ? 'Bấm ' : ''}${sub}` : s.name} onClick={() => onPick(s.id)}>
       <span className="fcard-shot">
-        {s.shot ? <img src={s.shot.url} alt="" loading="lazy" draggable="false" /> : <span className="muted small">Chưa có ảnh</span>}
+        {s.shot ? <Thumb src={s.shot.url} /> : <span className="muted small">Chưa có ảnh</span>}
         {open > 0 && <span className="badge-notes" title={`${open} task mở`}>{open}</span>}
       </span>
       <b className="ellipsis">{s.name}</b>

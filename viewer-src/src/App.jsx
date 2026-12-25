@@ -25,6 +25,13 @@ const TITLES = { flow: 'Sơ đồ', screens: 'Lưới', tasks: 'Task', runs: 'L�
 const isMap = (page) => page === 'flow' || page === 'screens'; // hai cách xem của cùng trang Màn hình
 const narrow = () => matchMedia('(max-width: 760px)').matches;
 
+/** Màn không đổi thì giữ object cũ, để sơ đồ chỉ vẽ lại thẻ đổi khi dữ liệu tải lại vài giây một lần. */
+function keepScreens(old, next) {
+  if (!old) return next;
+  const had = new Map(old.screens.map((s) => [s.id, s]));
+  return { ...next, screens: next.screens.map((s) => (had.has(s.id) && JSON.stringify(had.get(s.id)) === JSON.stringify(s) ? had.get(s.id) : s)) };
+}
+
 export default function App() {
   const [graph, setGraph] = useState(null);
   const [error, setError] = useState(null);
@@ -64,7 +71,7 @@ export default function App() {
       setError(null);
       if (text === raw.current) return;
       raw.current = text;
-      setGraph(JSON.parse(text));
+      setGraph((old) => keepScreens(old, JSON.parse(text)));
     } catch (e) {
       setError(e.message);
     }
