@@ -53,7 +53,7 @@ jobs:
             target
           key: rust-${{ matrix.name }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: cargo build --release --locked --workspace
-      - run: cargo test --release --locked --workspace
+      - run: cargo test --release --locked --workspace --no-fail-fast
       - name: Mở thử app
         if: runner.os != 'Linux'
         run: packaging/smoke.sh

@@ -426,12 +426,14 @@ pub(crate) fn read_list(file: &Path, key: &str) -> Result<Vec<Value>> {
         _ => bail!("{} sai dạng: cần danh sách nằm dưới khóa \"{key}:\".", file.display()),
     }
 }
+/// Mở file để khóa. Phải có quyền đọc: Windows không khóa được file chỉ mở để ghi nối.
+pub(crate) fn open_lock(f: &Path) -> Option<std::fs::File> { std::fs::File::options().create(true).read(true).append(true).open(f).ok() }
 /// File khóa của một thư mục dữ liệu, để trong `generated/` (không commit, tạo lại được). App, CLI và `mflow serve` cùng dùng.
 fn lock_file(dir: &Path, kind: &str) -> Option<std::fs::File> {
     if !dir.is_dir() { return None; }
     let d = dir.join("generated");
     std::fs::create_dir_all(&d).ok()?;
-    std::fs::File::options().create(true).append(true).open(d.join(format!(".{kind}.lock"))).ok()
+    open_lock(&d.join(format!(".{kind}.lock")))
 }
 pub(crate) struct EditLock { _file: Option<std::fs::File>, _here: std::sync::MutexGuard<'static, ()> }
 /// Mọi thao tác ghi dữ liệu project đi lần lượt, giữa các luồng lẫn giữa các chương trình.

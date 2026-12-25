@@ -113,7 +113,7 @@ fn change<T>(f: impl FnOnce(&mut Vec<Value>) -> Result<T>) -> Result<T> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     std::fs::create_dir_all(config_dir())?;
-    let guard = std::fs::File::options().create(true).append(true).open(config_dir().join("projects.lock")).ok();
+    let guard = crate::project::open_lock(&config_dir().join("projects.lock"));
     let _file = guard.filter(|f| f.lock().is_ok()); // app và CLI cùng sửa danh sách
     let (file, mut l) = (config_dir().join("projects.json"), read());
     // File có mà không đúng dạng: dừng, đừng ghi đè mất danh sách.
