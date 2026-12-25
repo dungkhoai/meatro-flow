@@ -79,7 +79,8 @@ cargo test                               # test lõi, CLI, app
 | macOS | `packaging/mac.sh` | `.dmg` (chữ ký tạm: lần đầu vào System Settings → Privacy & Security → **Open Anyway**) |
 | Windows | `iscc /DVersion=<version> packaging\windows.iss` | bộ cài `.exe` (SmartScreen: **More info → Run anyway**) |
 
-`.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều hành mỗi khi đẩy nhánh `rust`.
+`.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều hành mỗi khi đẩy nhánh `main`; đẩy tag `v*` thì tạo thêm
+GitHub Release. Bản Electron cũ (`app/`) chỉ còn build ở nhánh `app`.
 Chụp màn hình cần cài thêm [Maestro](https://maestro.dev) (cần Java 17+) và `adb` cho Android, Xcode cho iOS.
 Lấy khung hình từ video QC cần `ffmpeg`. Xem màn, task, ảnh QC thì không cần gì thêm.
 

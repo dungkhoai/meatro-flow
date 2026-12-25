@@ -1,9 +1,12 @@
 # Bản Rust (Meatro Flow R): test, build, mở thử và đóng gói trên từng hệ điều hành.
+# Đẩy tag v* thì tạo thêm GitHub Release kèm bản cài.
 name: Meatro Flow R
 
 on:
   push:
-    branches: [rust]
+    branches: [main, rust]
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +14,7 @@ permissions:
 
 concurrency:
   group: rust-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
@@ -32,6 +35,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
+      - name: Tag phải khớp version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: . packaging/version.sh; test "$GITHUB_REF_NAME" = "v$VERSION"
       - name: Thư viện hệ thống
         if: runner.os == 'Linux'
         run: |
@@ -65,3 +71,24 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Tạo Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=($2==v);next} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          (cd files && sha256sum * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Meatro Flow $GITHUB_REF_NAME" --notes-file notes.md
