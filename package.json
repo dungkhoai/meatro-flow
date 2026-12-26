@@ -1,6 +1,6 @@
 {
   "name": "meatro-flow-viewer",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Bản web của Meatro Flow: mã nguồn ở viewer-src/, bản build ở viewer/ được nhúng vào app và lệnh mflow.",
   "type": "module",

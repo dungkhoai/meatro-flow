@@ -1,6 +1,14 @@
 # Thay đổi
 
-## Chưa phát hành
+## 0.7.0
+
+- **English by default**: the app, `mflow`, MCP, the agent guide, the plugin and the files created by `mflow init`. The app and `mflow` also
+  come in Vietnamese: click the language in the status bar, or run `mflow lang vi`. The app switches at once, no restart needed.
+- The README is in English (`README.md`), with a Vietnamese version in `README.vi.md`. The sample apps and screenshots are in English too.
+- The web viewer's interface is still Vietnamese only; error messages from the server follow the language you chose.
+- The macOS and Windows builds are not signed, so the system warns you the first time you open them.
+
+Tiếng Việt:
 
 - **Mặc định tiếng Anh**: app, `mflow`, MCP, hướng dẫn cho agent, plugin và file mẫu của `mflow init` đều bằng tiếng Anh. App và `mflow`
   đổi sang tiếng Việt được: bấm tên ngôn ngữ ở thanh trạng thái, hoặc `mflow lang vi`. App đổi ngay, không cần mở lại.

@@ -1,4 +1,4 @@
-; Bộ cài Windows (Inno Setup). Dùng: cargo build --release rồi: iscc /DVersion=0.6.0 packaging\windows.iss
+; Bộ cài Windows (Inno Setup). Dùng: cargo build --release rồi: iscc /DVersion=0.7.0 packaging\windows.iss
 [Setup]
 AppId=dev.meatroflow.app-r
 AppName=Meatro Flow R

@@ -4521,7 +4521,7 @@ dependencies = [
 
 [[package]]
 name = "meatro-flow-r"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -4558,7 +4558,7 @@ dependencies = [
 
 [[package]]
 name = "mflow-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ctrlc",
  "mflow-core",
@@ -4568,7 +4568,7 @@ dependencies = [
 
 [[package]]
 name = "mflow-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "anyhow",
  "axum",
