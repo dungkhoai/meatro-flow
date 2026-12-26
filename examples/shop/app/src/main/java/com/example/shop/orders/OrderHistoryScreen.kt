@@ -1,4 +1,4 @@
-// Mã minh họa cho ví dụ meatro-flow (không build được độc lập).
+// Sample code for the meatro-flow example (does not build on its own).
 package com.example.shop.orders
 
 import androidx.compose.foundation.layout.Column
@@ -12,7 +12,7 @@ fun OrderHistoryScreen(
     onOpenOrder: () -> Unit,
 ) {
     Column(modifier = Modifier.mflowScreen("order_history")) {
-        if (orders.isEmpty()) Text("Bạn chưa có đơn hàng nào", modifier = Modifier.mflowAction("txt_orders_empty"))
+        if (orders.isEmpty()) Text("You have no orders yet", modifier = Modifier.mflowAction("txt_orders_empty"))
         orders.forEach { OrderCell(onClick = onOpenOrder, modifier = Modifier.mflowAction("cell_order")) { /* ... */ } }
     }
 }

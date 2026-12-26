@@ -1,0 +1,59 @@
+mflow: a screen map for Android, iOS and web apps, built on Maestro
+
+Usage: mflow <command> [arguments] [--dir <app folder>]
+
+  init [--name <name>]         Create a project for the source code in the current folder; app type and id are read
+                               from the build files. Data stays outside the source (~/.meatro-flow/projects/),
+                               shared by all worktrees
+       --platform android|ios --app-id <id>, --platform web --url <http://localhost:5173>: when they cannot be read
+  where                        Print the project's data folder
+  guide [<topic>]              Guide for agents using the CLI (agents on MCP call the guide tool)
+  validate [<screen...>] [--code] Check the screen map; --code checks ids against the source code.
+                               With <screen>: all errors + warnings of those screens only (short output for large apps)
+  status                       Summary: last run (failures), tasks to review/open, screens to recapture, map errors
+  show <screen>                One screen: declaration file, path, where it is reached from, buttons, states, image, tasks
+  split [--by-group]           Split the screens: block of screens.yaml into screens/<id>.yaml
+  path <screen> [--yaml]       Print the path to a screen (as text or as a Maestro flow)
+  open <screen> [--device <id>] Run the app to that screen, then stop so you can use it by hand
+              [--record <set>] (with app.mock) record the real API traffic into mocks/<set>/
+  mock                         API mock sets, the APIs in each and the subflows that use them
+  mock serve [--port N]        Run the mock server to try it by hand (the app calls <address>/_mflow/<set>/...)
+  mock record <set> [--target <real API>]  Recording server: the app calls through it, responses are saved to the set
+  capture <screen...> | --stale | --changed [--base <ref>] | --all   [--label "<run name>"] [--build]
+                               Go to each screen, take a screenshot, compare with the previous version. Each time is a run.
+                               --stale: only screens that need it (code changed since the last capture, no screenshot,
+                               failed last run, reported fixed). --all: everything. --build: run app.build first.
+                               Screens along the way are captured in the same flow; Maestro starts once per device.
+                               [--device <id>] [--devices auto|id1,id2] split flows across devices, in parallel
+                               [--workers N] web apps: N headless browsers in parallel (default 4)
+                               [--verbose] print the full Maestro/build log (default: results per screen and errors)
+                               [--dry-run] only print which screens would be captured and in which flows
+  runs [<R-id>]                List runs, or show one in detail (which screens changed/failed)
+  versions <screen>            Screenshot versions of a screen (v1, v2, ...) and the runs that made them
+  diff <screen> [<vA>] [<vB>]  Compare two versions (default: previous and current),
+                               writes a diff image with the differences in red
+  note <screen> "<text>" [--element <button id>] [--region x,y,w,h] [--type bug|design|copy|question] [--author <name>]
+                               --region: area marked on the image, fractions 0..1 (e.g. 0.1,0.6,0.8,0.1)
+  notes [--screen <screen>] [--status <status>]
+  note-status <N-id> <open|in_progress|review|done>
+
+  For agents (add --json to get JSON):
+  task <N-id>                  Everything needed to fix it: text, file:line in the code, path,
+                               image with the bug area boxed + an image cropped to that area
+  next [--screen <screen>] [--type <type>]
+                               Next task to do (in progress first, then open; oldest first)
+  resolve <N-id> "<what you changed>"  Record the fix and move the task to review for the person who reported it
+
+  graph [--out <file>]         Export everything as JSON (screens, transitions, images, notes, warnings)
+  serve [--port 4600] [--host 127.0.0.1] [--jobs] [--watch] [--devices auto|id,...] [--workers N]
+                               Run the core of the app: a web viewer for every project on this computer (/ to choose one)
+                               and an MCP endpoint for agents at /mcp. The Meatro Flow app does this by itself.
+                               When run in an app folder, that app is added to the list and opened.
+                               --jobs: allow "Recapture" in the viewer (a job queue; projects are captured in turn);
+                               --watch: capture affected screens whenever the code changes (builds first with app.build)
+  clean [--keep 3] [--runs 3] [--only twins,webp,pack,versions,logs,temp,qc,unused] [--yes]
+                               Use less space: keep N versions per screen and logs of N runs. Without --yes, only a preview
+  projects [add <folder> | move <id> [--yes] | remove <id|folder>]
+                               Projects offered by the viewer (stored in ~/.config/meatro-flow/projects.json).
+                               move: move an old .mflow/ out of the source; add --yes to delete the old copy
+  lang [en|vi]                 Language of the app and of mflow (default: English)

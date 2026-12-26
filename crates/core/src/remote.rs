@@ -20,7 +20,7 @@ const CACHE_LIMIT: u64 = 500 << 20;
 /// Chuỗi ngẫu nhiên `n` byte, viết được trong link.
 pub(crate) fn random(n: usize) -> String {
     let mut b = vec![0; n];
-    getrandom::fill(&mut b).expect("hệ điều hành không cấp được số ngẫu nhiên");
+    getrandom::fill(&mut b).expect(tr!("the operating system could not provide random numbers", "hệ điều hành không cấp được số ngẫu nhiên"));
     base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(b)
 }
 /// Ghi file có token: chỉ người dùng này đọc được.
@@ -75,10 +75,10 @@ pub fn parse_link(link: &str, token: &str) -> Result<(String, String)> {
     let (url, tail) = link.trim().split_once('#').unwrap_or((link.trim(), ""));
     let token = if token.trim().is_empty() { tail.trim() } else { token.trim() };
     let url = url.trim_end_matches('/');
-    if url.is_empty() { bail!("Dán link mà máy host gửi."); }
+    if url.is_empty() { bail!("{}", tr!("Paste the link sent by the host.", "Dán link mà máy host gửi.")); }
     let url = if url.contains("://") { url.to_string() } else { format!("http://{url}") };
-    if !url::Url::parse(&url).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some()) { bail!("Địa chỉ không đúng. Link có dạng https://…/#token"); }
-    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) { bail!("Thiếu token, hoặc link bị cắt mất phần sau dấu #."); }
+    if !url::Url::parse(&url).is_ok_and(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some()) { bail!("{}", tr!("This address is not valid. Links look like https://…/#token", "Địa chỉ không đúng. Link có dạng https://…/#token")); }
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b)) { bail!("{}", tr!("The token is missing, or the link was cut off after the # sign.", "Thiếu token, hoặc link bị cắt mất phần sau dấu #.")); }
     Ok((url, token.into()))
 }
 
@@ -86,14 +86,14 @@ pub fn parse_link(link: &str, token: &str) -> Result<(String, String)> {
 pub fn connect(link: &str, token: &str) -> Result<Arc<Host>> {
     let (url, token) = parse_link(link, token)?;
     let i = Host::new("", "", &url, &token, "").json("GET", "/api/info", None)?;
-    if i.str("app") != Some("meatro-flow") { bail!("Địa chỉ này không phải máy host Meatro Flow."); }
+    if i.str("app") != Some("meatro-flow") { bail!("{}", tr!("This address is not a Meatro Flow host.", "Địa chỉ này không phải máy host Meatro Flow.")); }
     match i["share"].as_u64() {
         Some(PROTOCOL) => {}
-        Some(v) if v > PROTOCOL => bail!("Máy host dùng bản mới hơn ({}). Cập nhật app trên máy này.", i.str("version").unwrap_or("?")),
-        Some(_) => bail!("Máy host dùng bản cũ ({}). Nhờ cập nhật app trên máy đó.", i.str("version").unwrap_or("?")),
-        None => bail!("Địa chỉ này không phải cổng chia sẻ. Xin lại link từ máy host."),
+        Some(v) if v > PROTOCOL => bail!("{}", trf!("The host runs a newer version ({}). Update the app on this computer.", "Máy host dùng bản mới hơn ({}). Cập nhật app trên máy này.", i.str("version").unwrap_or("?"))),
+        Some(_) => bail!("{}", trf!("The host runs an older version ({}). Ask for the app there to be updated.", "Máy host dùng bản cũ ({}). Nhờ cập nhật app trên máy đó.", i.str("version").unwrap_or("?"))),
+        None => bail!("{}", tr!("This address is not a sharing port. Ask the host for a new link.", "Địa chỉ này không phải cổng chia sẻ. Xin lại link từ máy host.")),
     }
-    let (id, name, me) = (i.str("host").unwrap_or(&url), i.str("name").unwrap_or("Máy host"), i.str("guest").unwrap_or(""));
+    let (id, name, me) = (i.str("host").unwrap_or(&url), i.str("name").unwrap_or(tr!("Host", "Máy host")), i.str("guest").unwrap_or(""));
     let new = json!({ "id": id, "name": name, "url": url, "token": token, "me": me });
     let mut l = read();
     match l.iter_mut().find(|h| h.str("id") == Some(id)) { Some(h) => *h = new, None => l.push(new) }
@@ -116,43 +116,43 @@ impl Host {
             .header("accept-encoding", "gzip").header("ngrok-skip-browser-warning", "1").header("content-type", "application/json");
         if let Some(n) = size { r = r.header("content-length", n); }
         let r = self.http.configure_request(r.body(body)?).timeout_global(Some(limit)).build();
-        let r = self.http.run(r).map_err(|e| anyhow!("Không nối được tới máy host{}. {}", if self.name.is_empty() { String::new() } else { format!(" {}", self.name) }, match e {
-            ureq::Error::Timeout(_) => "Chờ quá lâu không thấy trả lời.".into(),
-            ureq::Error::HostNotFound if self.url.contains(".trycloudflare.com") => "Link vừa tạo thì đợi nửa phút rồi thử lại. Link cũ thì xin link mới, vì Cloudflare đổi địa chỉ mỗi lần bật host.".into(),
-            ureq::Error::HostNotFound => "Không tìm thấy địa chỉ này.".into(),
-            ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => "Máy đó chưa bật host.".into(),
+        let r = self.http.run(r).map_err(|e| anyhow!("{}", trf!("Could not connect to the host{}. {}", "Không nối được tới máy host{}. {}", if self.name.is_empty() { String::new() } else { format!(" {}", self.name) }, match e {
+            ureq::Error::Timeout(_) => tr!("It took too long to answer.", "Chờ quá lâu không thấy trả lời.").into(),
+            ureq::Error::HostNotFound if self.url.contains(".trycloudflare.com") => tr!("If the link is new, wait half a minute and try again. If it is old, ask for a new one: Cloudflare changes the address every time hosting starts.", "Link vừa tạo thì đợi nửa phút rồi thử lại. Link cũ thì xin link mới, vì Cloudflare đổi địa chỉ mỗi lần bật host.").into(),
+            ureq::Error::HostNotFound => tr!("The address was not found.", "Không tìm thấy địa chỉ này.").into(),
+            ureq::Error::Io(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => tr!("Hosting is not on at that computer.", "Máy đó chưa bật host.").into(),
             e => e.to_string(),
-        }))?;
+        })))?;
         if r.status().is_success() { return Ok(r); }
         let status = r.status().as_u16();
         // Lỗi của app là JSON {error}. Trang lỗi của tunnel là HTML hoặc chữ.
         let text = text(r).unwrap_or_default();
         if let Some(e) = serde_json::from_str::<Value>(&text).ok().and_then(|v| v.str("error").map(str::to_string)) { bail!(e); }
         match status {
-            413 => bail!("File quá lớn so với giới hạn của tunnel."),
-            429 => bail!("Tunnel đang quá tải hoặc hết hạn mức. Thử lại sau."),
-            _ if text.contains("ERR_NGROK") => bail!("ngrok báo lỗi {}. Nhờ máy host kiểm tra.", text.split("ERR_NGROK").nth(1).map(|t| format!("ERR_NGROK{}", t.chars().take_while(|c| c.is_ascii_digit() || *c == '_').collect::<String>())).unwrap_or_default()),
-            502..=504 | 520..=530 => bail!("Máy host đang tắt hoặc tunnel đã đóng."),
-            s => bail!("Máy host trả lời lỗi {s}."),
+            413 => bail!("{}", tr!("The file is over the tunnel's size limit.", "File quá lớn so với giới hạn của tunnel.")),
+            429 => bail!("{}", tr!("The tunnel is overloaded or out of quota. Try again later.", "Tunnel đang quá tải hoặc hết hạn mức. Thử lại sau.")),
+            _ if text.contains("ERR_NGROK") => bail!("{}", trf!("ngrok reported error {}. Ask the host to check.", "ngrok báo lỗi {}. Nhờ máy host kiểm tra.", text.split("ERR_NGROK").nth(1).map(|t| format!("ERR_NGROK{}", t.chars().take_while(|c| c.is_ascii_digit() || *c == '_').collect::<String>())).unwrap_or_default())),
+            502..=504 | 520..=530 => bail!("{}", tr!("The host is off or the tunnel is closed.", "Máy host đang tắt hoặc tunnel đã đóng.")),
+            s => bail!("{}", trf!("The host answered with error {s}.", "Máy host trả lời lỗi {s}.")),
         }
     }
     pub fn json(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> { self.json_in(method, path, body, SHORT) }
     fn json_in(&self, method: &str, path: &str, body: Option<&Value>, limit: Duration) -> Result<Value> {
         let r = self.send(method, path, body.map(|b| b.to_string()).unwrap_or_default().as_bytes(), None, limit)?;
-        serde_json::from_str(&text(r)?).map_err(|_| anyhow!("Địa chỉ này không phải máy host Meatro Flow."))
+        serde_json::from_str(&text(r)?).map_err(|_| anyhow!("{}", tr!("This address is not a Meatro Flow host.", "Địa chỉ này không phải máy host Meatro Flow.")))
     }
     /// Các project máy host chia sẻ, kèm tóm tắt.
     pub fn projects(&self) -> Result<Vec<Value>> { Ok(self.json("GET", "/api/projects", None)?.arr("projects").to_vec()) }
     /// Chờ tới khi dữ liệu khác `since` (hoặc hết giờ), trả dấu mới. Giữ một yêu cầu lâu thay vì hỏi liên tục, vì tunnel miễn phí tính theo số yêu cầu.
     pub fn wait(&self, project: &str, since: &str) -> Result<String> {
         let v = self.json_in("GET", &format!("/p/{project}/api/wait?since={since}"), None, crate::share::HOLD + SHORT)?;
-        v.str("stamp").map(str::to_string).ok_or_else(|| anyhow!("Máy host trả lời không đúng."))
+        v.str("stamp").map(str::to_string).ok_or_else(|| anyhow!("{}", tr!("The host sent an unexpected answer.", "Máy host trả lời không đúng.")))
     }
     /// Gửi ảnh, video. `query`: name, version, screen, author, from, t.
     pub fn upload(&self, project: &str, file: &Path, query: &[(&str, String)]) -> Result<Value> {
         let f = std::fs::File::open(file)?;
         let n = f.metadata()?.len();
-        if n > CLOUDFLARE_LIMIT && self.url.contains(".trycloudflare.com") { bail!("File {} vượt mức 100 MB của Cloudflare. Cắt ngắn, hoặc nối qua mạng nội bộ.", crate::storage::fmt_bytes(n)); }
+        if n > CLOUDFLARE_LIMIT && self.url.contains(".trycloudflare.com") { bail!("{}", trf!("The file is {}, over Cloudflare's 100 MB limit. Shorten it, or connect over the local network.", "File {} vượt mức 100 MB của Cloudflare. Cắt ngắn, hoặc nối qua mạng nội bộ.", crate::storage::fmt_bytes(n))); }
         let q = url::form_urlencoded::Serializer::new(String::new()).extend_pairs(query.iter().filter(|x| !x.1.is_empty())).finish();
         let r = self.send("POST", &format!("/p/{project}/api/qc?{q}"), f, Some(n), Duration::from_secs(1800))?;
         Ok(serde_json::from_str(&text(r)?)?)
@@ -167,7 +167,7 @@ impl Host {
         std::fs::create_dir_all(&dir)?;
         let part = dir.join(format!("{}.part", random(9)));
         let done = (|| { std::io::copy(&mut body(r), &mut std::fs::File::create(&part)?)?; std::fs::rename(&part, &f) })();
-        if let Err(e) = done { let _ = std::fs::remove_file(part); bail!("Tải file bị ngắt giữa chừng: {e}"); }
+        if let Err(e) = done { let _ = std::fs::remove_file(part); bail!("{}", trf!("The download was cut off: {e}", "Tải file bị ngắt giữa chừng: {e}")); }
         Ok(f)
     }
 }
@@ -178,7 +178,7 @@ fn body(r: ureq::http::Response<ureq::Body>) -> Box<dyn Read> {
 }
 fn text(r: ureq::http::Response<ureq::Body>) -> Result<String> {
     let mut s = String::new();
-    body(r).take(200 << 20).read_to_string(&mut s).map_err(|e| anyhow!("Mất kết nối tới máy host giữa chừng: {e}"))?;
+    body(r).take(200 << 20).read_to_string(&mut s).map_err(|e| anyhow!("{}", trf!("The connection to the host was lost: {e}", "Mất kết nối tới máy host giữa chừng: {e}")))?;
     Ok(s)
 }
 

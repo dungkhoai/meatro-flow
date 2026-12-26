@@ -28,7 +28,7 @@ Name: "{autoprograms}\Meatro Flow R"; Filename: "{app}\meatro-flow-r.exe"
 Name: "{autodesktop}\Meatro Flow R"; Filename: "{app}\meatro-flow-r.exe"; Tasks: desktop
 
 [Tasks]
-Name: desktop; Description: "Tạo biểu tượng ngoài màn hình"; Flags: unchecked
+Name: desktop; Description: "Create a desktop icon"; Flags: unchecked
 
 [Run]
-Filename: "{app}\meatro-flow-r.exe"; Description: "Mở Meatro Flow R"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\meatro-flow-r.exe"; Description: "Open Meatro Flow R"; Flags: nowait postinstall skipifsilent

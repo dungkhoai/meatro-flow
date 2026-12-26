@@ -1,8 +1,8 @@
-# Màn "order_success" (id = tên file). Code gắn screen_order_success vào view gốc. Cú pháp: references/screens-yaml.md
+# Screen "order_success" (id = file name). The code puts screen_order_success on the root view. Syntax: references/screens-yaml.md
 
-name: Đặt hàng thành công
-group: Mua hàng
+name: Order placed
+group: Shopping
 files: [app/src/main/java/com/example/shop/checkout/OrderSuccessScreen.kt]
 actions:
-  - {id: btn_view_order, label: Xem đơn hàng, to: order_detail}
-  - {id: btn_back_home, label: Về trang chủ, to: home}
+  - {id: btn_view_order, label: View order, to: order_detail}
+  - {id: btn_back_home, label: Back to home, to: home}

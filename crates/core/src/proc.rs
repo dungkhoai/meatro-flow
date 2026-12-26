@@ -85,7 +85,7 @@ pub fn shell(cmd: &str, cwd: &Path) -> Command {
 }
 
 pub fn maestro_missing(e: std::io::Error) -> crate::Error {
-    if e.kind() == std::io::ErrorKind::NotFound { anyhow!("Không tìm thấy lệnh \"maestro\". Cài theo https://maestro.dev rồi thử lại.") } else { e.into() }
+    if e.kind() == std::io::ErrorKind::NotFound { anyhow!("{}", tr!("The \"maestro\" command was not found. Install it from https://maestro.dev and try again.", "Không tìm thấy lệnh \"maestro\". Cài theo https://maestro.dev rồi thử lại.")) } else { e.into() }
 }
 /// Lệnh maestro. App mở từ menu không có PATH của terminal nên tìm thêm ở chỗ Maestro tự cài.
 pub fn maestro() -> Result<Command> {

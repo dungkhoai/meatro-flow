@@ -1,136 +1,136 @@
-# Cú pháp bản đồ màn hình
+# Screen map syntax
 
-Hai loại file: `.mflow/screens.yaml` (cấu hình app và subflow dùng chung) và `.mflow/screens/<id>.yaml` (mỗi màn một file).
-Xem nhanh một màn mà không đọc cả bản đồ: `mflow show <id>`.
+Two kinds of files: `.mflow/screens.yaml` (app settings and shared subflows) and `.mflow/screens/<id>.yaml` (one file per screen).
+See one screen without reading the whole map: `mflow show <id>`.
 
 ## `.mflow/screens.yaml`
 
 ```yaml
 app:
-  id: com.example.shop      # applicationId (Android) hoặc bundle id (iOS). Bắt buộc.
-  name: Shop                # tên hiển thị trên viewer
+  id: com.example.shop      # applicationId (Android) or bundle id (iOS). Required.
+  name: Shop                # display name in the viewer
   platform: android         # android | ios
-  root: home                # màn hiện ra đầu tiên khi mở app (sau splash). Bắt buộc.
-  clearState: true          # xóa dữ liệu app trước mỗi lần chạy (mặc định true)
-  build: ./gradlew installDebug   # lệnh build + cài app, chạy khi capture --build hoặc job từ viewer/--watch
-  # platform: web + url: https://staging.example.com   → app web, chụp song song nhiều trình duyệt headless
-  shotIgnore:               # vùng bỏ qua khi so ảnh, tỉ lệ 0..1 (mặc định: thanh trạng thái)
+  root: home                # first screen shown when the app opens (after the splash). Required.
+  clearState: true          # erase the app's data before every flow (default true)
+  build: ./gradlew installDebug   # builds + installs the app; runs with capture --build or jobs from the viewer/--watch
+  # platform: web + url: https://staging.example.com   → web app, captured in several headless browsers in parallel
+  shotIgnore:               # areas ignored when comparing images, fractions 0..1 (default: the status bar)
     - { x: 0, y: 0, w: 1, h: 0.045 }
-  shotThreshold: 0.001      # tỉ lệ pixel khác tối thiểu để thành phiên bản mới
-  keepVersions: 30          # số phiên bản ảnh giữ lại mỗi màn (dọn tay: mflow clean)
-  keepRuns: 50              # số lượt chụp (runs/R-*.json) giữ lại; output Maestro của màn lỗi: keepRunArtifacts (10)
-  timeout: 15000            # ms chờ mỗi màn hiện ra (màn gọi API chậm); bỏ trống = mặc định của Maestro
-  retries: 1                # flow lỗi được chạy lại mấy lần (API chập chờn); 0 = không chạy lại
-  launchArgs:               # truyền vào mọi launchApp (web: qua query URL), bản debug đọc bằng MeatroFlow.arg
+  shotThreshold: 0.001      # smallest share of changed pixels that makes a new version
+  keepVersions: 30          # screenshot versions kept per screen (clean by hand: mflow clean)
+  keepRuns: 50              # runs kept (runs/R-*.json); Maestro output of failed screens: keepRunArtifacts (10)
+  timeout: 15000            # ms to wait for each screen (screens with a slow API); empty = Maestro's default
+  retries: 1                # how many times a failed flow is retried (unreliable API); 0 = never
+  launchArgs:               # passed to every launchApp (web: through the URL query); the debug build reads them with MeatroFlow.arg
     env: staging
-  mock:                     # mock API lúc chụp (references/mocks.md); `mock: true` = mặc định
-    target: https://staging.example.com/api   # API thật, chỉ để `mflow mock record`
-    # arg: api   port: 4010   base: base   passthrough: false   host: <địa chỉ app gọi tới máy chạy mflow>
+  mock:                     # API mocks during capture (references/mocks.md); `mock: true` = defaults
+    target: https://staging.example.com/api   # the real API, only for `mflow mock record`
+    # arg: api   port: 4010   base: base   passthrough: false   host: <address the app uses to reach the computer running mflow>
 
-subflows:                   # bước chuẩn bị dùng chung (đăng nhập, dữ liệu mẫu), màn nào cần thì ghi vào requires
+subflows:                   # shared preparation steps (sign-in, sample data); screens that need one list it in requires
   login:
-    file: subflows/login.yaml   # flow Maestro, đường dẫn tính từ .mflow/
-    keep: true                  # trạng thái còn sau khi mở lại app → mỗi máy chỉ chạy lần đầu của lượt chụp
-    description: Đăng nhập tài khoản test, kết thúc ở màn home
+    file: subflows/login.yaml   # Maestro flow, path relative to .mflow/
+    keep: true                  # the state survives reopening the app → runs only once per device in a capture run
+    description: Sign in with the test account, ends on the home screen
   cart_has_item:
-    seed: true                  # không bấm UI: app tự nạp dữ liệu khi mở với mflow_seed=cart_has_item (SDK)
+    seed: true                  # no UI taps: the app loads the data itself when opened with mflow_seed=cart_has_item (SDK)
   orders:
-    shell: ./scripts/seed-orders.sh   # chạy một lần mỗi lượt chụp trên máy chạy mflow (seed backend qua API)
+    shell: ./scripts/seed-orders.sh   # runs once per capture run on the computer running mflow (seeds the backend through its API)
   orders_empty:
-    mock: true                  # bộ mock .mflow/mocks/orders_empty/ chồng lên bộ nền khi màn cần subflow này
+    mock: true                  # the mock set .mflow/mocks/orders_empty/ goes on top of the base set when a screen needs this subflow
 ```
 
-## `.mflow/screens/<id>.yaml`: mỗi màn một file
+## `.mflow/screens/<id>.yaml`: one file per screen
 
-Id màn = tên file (snake_case); code gắn `screen_<id>` vào view gốc. Thư mục con được (`screens/account/login.yaml`):
-tên thư mục là `group` mặc định. Các trạng thái của màn nằm trong chính file đó. Không bọc thêm tầng `<id>:`.
-Repo cũ khai báo trong khối `screens:` của screens.yaml vẫn đọc được; `mflow split [--by-group]` tách ra file.
-Một id chỉ được khai báo ở một nơi.
+Screen id = file name (snake_case); the code puts `screen_<id>` on the root view. Subfolders are allowed (`screens/account/login.yaml`):
+the folder name is the default `group`. A screen's states are in the same file. Do not wrap it in an extra `<id>:` level.
+Old repos that declare screens in the `screens:` block of screens.yaml can still be read; `mflow split [--by-group]` splits it into files.
+An id may be declared in only one place.
 
 ```yaml
-# .mflow/screens/<id>.yaml  (ví dụ gộp: các trường đều tùy chọn trừ name)
-name: Thanh toán        # tên người dùng gọi
-group: Mua hàng         # nhóm/tab/module, để lọc và tô trên viewer
-description: ...        # tùy chọn
-files:                  # file code dựng nên màn (dùng cho --changed và validate --code)
+# .mflow/screens/<id>.yaml  (combined example: every field is optional except name)
+name: Checkout          # what the user calls it, in the app's language
+group: Shopping         # group/tab/module, used to filter and color in the viewer
+description: ...        # optional
+files:                  # code files that build the screen (used by --changed and validate --code)
   - app/src/main/java/.../CheckoutScreen.kt
-requires: [login]       # subflow chạy ngay sau launchApp khi đường đi qua màn này
-deepLink: shop://checkout   # có deep link thì mflow mở thẳng, không bấm qua nhiều màn
-ready: cell_order       # dữ liệu từ API: chờ phần tử này hiện (danh sách đã tải) rồi mới bấm tiếp / chụp
-timeout: 20000          # ms, riêng màn này (ghi đè app.timeout)
-shotIgnore:             # vùng nội dung tự đổi của riêng màn này (giờ, banner chạy, số ngẫu nhiên)
+requires: [login]       # subflows that run right after launchApp when the path goes through this screen
+deepLink: shop://checkout   # with a deep link mflow opens it directly instead of tapping through many screens
+ready: cell_order       # data from an API: wait for this element (list loaded) before tapping on / capturing
+timeout: 20000          # ms, for this screen only (overrides app.timeout)
+shotIgnore:             # areas of this screen whose content changes by itself (clock, moving banner, random numbers)
   - { x: 0, y: 0.1, w: 1, h: 0.25 }
-actions:                # phần tử gây chuyển màn
-  - id: btn_pay         # id gắn trong code (mflowAction / android:id / accessibilityIdentifier)
-    label: Đặt hàng     # chữ trên nút, hiện trên mũi tên của sơ đồ
-    to: order_success   # id màn đích
+actions:                # elements that navigate
+  - id: btn_pay         # id attached in the code (mflowAction / android:id / accessibilityIdentifier)
+    label: Place order  # text on the button, shown on the arrow in the map
+    to: order_success   # id of the destination screen
   - id: cell_product
-    label: Sản phẩm
+    label: Product
     to: product_detail
-    steps:              # tùy chọn: thay cho tapOn mặc định, viết bằng lệnh Maestro
+    steps:              # optional: replaces the default tapOn, written in Maestro commands
       - tapOn: { id: cell_product, index: 0 }
-defaultState: Giỏ trống # tùy chọn: tên trạng thái của ảnh chính (mặc định "Mặc định")
-states:                 # trạng thái khác của CÙNG màn (cùng screen_<id>), mỗi trạng thái một ảnh riêng
-  has_item:             # id đầy đủ: cart@has_item
-    name: Có hàng
-    requires: [cart_has_item]   # khác dữ liệu: subflow riêng của trạng thái
-    ready: cell_cart_item       # phần tử chỉ có ở trạng thái này (nên luôn có)
-    actions:                    # nút chỉ có ở trạng thái này
-      - { id: btn_checkout, label: Thanh toán, to: checkout }
+defaultState: Empty cart # optional: name of the state in the main image (default "Default")
+states:                 # other states of the SAME screen (same screen_<id>), one image each
+  has_item:             # full id: cart@has_item
+    name: With items
+    requires: [cart_has_item]   # different data: this state's own subflow
+    ready: cell_cart_item       # element that exists only in this state (recommended)
+    actions:                    # buttons that exist only in this state
+      - { id: btn_checkout, label: Checkout, to: checkout }
   coupon_invalid:
-    name: Mã giảm giá sai
-    from: has_item              # đi tiếp từ trạng thái khác (mặc định: từ ảnh chính của màn)
-    steps:                      # khác thao tác: lệnh Maestro chạy sau khi tới màn
+    name: Invalid coupon
+    from: has_item              # continue from another state (default: from the screen's main image)
+    steps:                      # different interaction: Maestro commands run after reaching the screen
       - tapOn: { id: input_coupon }
-      - inputText: SAIMA
+      - inputText: WRONGCODE
       - tapOn: { id: btn_apply_coupon }
     ready: txt_coupon_error
 ```
 
-## mflow ghép đường đi như thế nào
+## How mflow builds a path
 
-1. Tìm đường ngắn nhất, xuất phát từ `app.root` (mở app) hoặc từ một màn có `deepLink`.
-2. Gộp `requires` của mọi màn trên đường đi, chạy theo thứ tự ngay sau `launchApp`
-   (`seed` đi theo `launchApp.arguments.mflow_seed`, `shell` chạy trước cả lượt).
-3. Mỗi bước: chạy `steps` (hoặc `tapOn: {id}`) rồi `assertVisible: {id: screen_<đích>}`.
-   Trạng thái (`cart@has_item`) là một bước ẩn từ màn cha: chạy `steps` của trạng thái rồi chờ `ready` của nó.
-4. `capture` thêm `takeScreenshot` ở cuối. Flow sinh ra nằm ở `.mflow/generated/paths/`.
+1. Find the shortest path, starting from `app.root` (open the app) or from a screen with a `deepLink`.
+2. Collect `requires` of every screen on the path and run them in order right after `launchApp`
+   (`seed` goes with `launchApp.arguments.mflow_seed`, `shell` runs before the whole run).
+3. Each step: run `steps` (or `tapOn: {id}`), then `assertVisible: {id: screen_<destination>}`.
+   A state (`cart@has_item`) is a hidden step from its parent screen: run the state's `steps`, then wait for its `ready`.
+4. `capture` adds `takeScreenshot` at the end. Generated flows are in `.mflow/generated/paths/`.
 
-## Màn lấy dữ liệu từ API
+## Screens that get data from an API
 
-Mặc định mflow coi là đã tới màn khi thấy `screen_<id>`, nên màn đang loading có thể bị chụp lúc còn skeleton.
+By default mflow considers a screen reached when it sees `screen_<id>`, so a loading screen can be captured while it still shows a skeleton.
 
-1. **Chờ dữ liệu về.** Cách gọn nhất là SDK: `Modifier.mflowScreen("orders", loading = state.isLoading)` (Compose),
-   `.mflowScreen("orders", loading: vm.isLoading)` (SwiftUI). Lúc đang tải, id là `screen_orders__loading`, Maestro
-   tự chờ. Không sửa được code thì khai báo `ready: <id phần tử chỉ có khi đã có dữ liệu>` (ô đầu danh sách...).
-   API chậm thì tăng `timeout` của màn hoặc `app.timeout`.
-2. **API chập chờn.** Flow lỗi được chạy lại `app.retries` lần (mặc định 1) với app sạch, chỉ chụp các màn còn
-   thiếu. Màn qua ở lần chạy lại được đánh dấu *chập chờn* trên trang Lượt chạy và cuối lệnh `capture`.
-   Lỗi vì chờ `ready` quá lâu được báo riêng: "màn mở rồi nhưng dữ liệu chưa tải xong".
-3. **Dữ liệu cố định để ảnh không lệch.** Dữ liệu thật đổi liên tục thì mỗi lượt đều thành phiên bản mới. Chọn:
-   - **Mock API** (khuyên dùng): `app.mock` + file `.mflow/mocks/<bộ>/*.json` viết theo code gọi API, chọn bộ theo
-     trạng thái qua subflow `mock`. mflow tự bật server mock lúc chụp và truyền địa chỉ cho app
-     (`MeatroFlow.apiBase(...)`). Xem `references/mocks.md`.
-   - Subflow `shell` reset dữ liệu backend trước mỗi lượt (khi phải chụp với backend thật/staging).
-   - `shotIgnore` cho vùng luôn đổi (giờ, số dư, banner).
+1. **Wait for the data.** The shortest way is the SDK: `Modifier.mflowScreen("orders", loading = state.isLoading)` (Compose),
+   `.mflowScreen("orders", loading: vm.isLoading)` (SwiftUI). While loading, the id is `screen_orders__loading`, so Maestro
+   waits by itself. If you cannot edit the code, declare `ready: <id of an element that exists only once data is loaded>` (first list item...).
+   For a slow API raise the screen's `timeout` or `app.timeout`.
+2. **Unreliable API.** A failed flow is retried `app.retries` times (default 1) with a clean app, capturing only the screens still
+   missing. A screen that passes on retry is marked *flaky* on the Runs page and at the end of `capture`.
+   Waiting too long for `ready` is reported separately: "the screen opened but its data did not finish loading".
+3. **Fixed data so images do not drift.** If real data keeps changing, every run creates a new version. Choose:
+   - **API mocks** (recommended): `app.mock` + `.mflow/mocks/<set>/*.json` files written from the code that calls the API; the set is chosen per
+     state through a `mock` subflow. mflow starts the mock server during capture and passes its address to the app
+     (`MeatroFlow.apiBase(...)`). See `references/mocks.md`.
+   - A `shell` subflow that resets backend data before each run (when you must capture against a real/staging backend).
+   - `shotIgnore` for areas that always change (clock, balance, banner).
 
-## Bỏ qua bước lặp lại (đăng nhập, dữ liệu mẫu)
+## Skipping repeated steps (sign-in, sample data)
 
-Mặc định mỗi flow mở app với `clearState` rồi chạy lại mọi subflow trong `requires`, nên chụp 10 màn là
-đăng nhập 10 lần. Ba cách bớt, chọn theo từng subflow:
+By default every flow opens the app with `clearState` and reruns every subflow in `requires`, so capturing 10 screens
+signs in 10 times. Ways to avoid that, chosen per subflow:
 
-| Khai báo | Khi nào dùng | Cách chạy |
+| Declaration | When to use | How it runs |
 |---|---|---|
-| `keep: true` | Trạng thái còn sau khi tắt mở app (token đăng nhập) | Flow đầu trên mỗi máy chạy subflow; các flow sau chỉ cần đúng nhóm subflow `keep` đó thì mở lại app **không** clearState và bỏ qua nó. mflow tự xếp các flow này liền nhau. |
-| `seed: true` (hoặc `seed: <tên>`) | App bản debug tự nạp được dữ liệu | `launchApp: {clearState: true, arguments: {mflow_seed: "login,cart_has_item"}}`. App gọi `MeatroFlow.seed(...)` (SDK) lúc khởi động. Không bấm UI, ảnh vẫn sạch vì vẫn clearState. Không dùng cho web. |
-| `mock: true` (hoặc `mock: <bộ>`) | Dữ liệu đến từ API, bật `app.mock` | Không chạy gì thêm: địa chỉ API mock của flow gồm bộ nền + bộ này (`.../_mflow/base+orders_empty`). Rẻ nhất: chỉ là file JSON trong repo. |
-| `shell: <lệnh>` | Dữ liệu nằm ở backend | Lệnh chạy một lần cho cả lượt chụp, trước khi mở app (`MFLOW_DEVICES`, `MFLOW_RUN` có trong env). Lệnh lỗi thì các màn cần nó báo lỗi, màn khác vẫn chụp. |
+| `keep: true` | The state survives closing and reopening the app (sign-in token) | The first flow on each device runs the subflow; later flows that need exactly that group of `keep` subflows reopen the app **without** clearState and skip it. mflow puts these flows next to each other. |
+| `seed: true` (or `seed: <name>`) | The debug build can load the data itself | `launchApp: {clearState: true, arguments: {mflow_seed: "login,cart_has_item"}}`. The app calls `MeatroFlow.seed(...)` (SDK) at startup. No UI taps, and images stay clean because clearState still happens. On the web it goes through the URL query (`web.md`). |
+| `mock: true` (or `mock: <set>`) | The data comes from an API and `app.mock` is on | Nothing extra runs: the flow's mock API address contains the base set + this set (`.../_mflow/base+orders_empty`). Cheapest: just JSON files. |
+| `shell: <command>` | The data is on the backend | The command runs once for the whole run, before the app opens (`MFLOW_DEVICES`, `MFLOW_RUN` are in the env). If it fails, the screens that need it are reported as failed and the others are still captured. |
 
-Ưu tiên `seed` khi sửa được code app (nhanh nhất, ảnh giống hệt chạy riêng). `keep` không cần sửa app nhưng
-màn trong cùng phiên thấy dữ liệu do flow trước để lại (vd. đơn hàng vừa đặt), nên chỉ đánh dấu `keep` cho
-subflow mà các màn sau không bị ảnh hưởng. Flow cần thêm subflow không `keep` (hoặc `seed`) luôn clearState.
+Prefer `seed` when you can edit the app's code (fastest, images identical to a separate run). `keep` needs no app changes, but
+screens in the same session see data left by earlier flows (e.g. an order just placed), so mark `keep` only on
+subflows that do not affect later screens. A flow that also needs a subflow without `keep` (or a `seed`) always uses clearState.
 
-Android (Activity.onCreate, bản debug):
+Android (Activity.onCreate, debug build):
 
 ```kotlin
 if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { name ->
@@ -138,58 +138,58 @@ if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { n
 }
 ```
 
-iOS (lúc khởi động, `#if DEBUG`): `MeatroFlow.seed { name in switch name { case "login": ...; default: break } }`.
+iOS (at startup, `#if DEBUG`): `MeatroFlow.seed { name in switch name { case "login": ...; default: break } }`.
 
-## Trạng thái của màn (trống, có dữ liệu, lỗi, đang tìm...)
+## Screen states (empty, with data, error, searching...)
 
-Một màn thường có nhiều dạng: danh sách trống / có dữ liệu, form báo lỗi, đang tìm không thấy, tab con,
-chế độ sửa. Khai báo chúng trong `states:` của màn thay vì tạo màn mới: mỗi trạng thái có ảnh, phiên bản,
-task và kết quả chụp riêng, còn trên viewer chúng nằm chung một cụm, xếp hàng ngang cạnh ảnh chính.
+A screen often has several forms: empty list / with data, form with errors, nothing found, sub-tab,
+edit mode. Declare them in the screen's `states:` instead of creating new screens: each state has its own image, versions,
+tasks and capture result, and in the viewer they sit together in a row next to the main image.
 
-**Trạng thái hay màn riêng?** Cùng view gốc (cùng `mflowScreen`) mà hiển thị khác thì là trạng thái.
-Dialog, bottom sheet hay màn có `mflowScreen` riêng thì là màn riêng. Ảnh của chính màn (id = tên file)
-là trạng thái mặc định; đặt tên cho nó bằng `defaultState`.
+**State or separate screen?** Same root view (same `mflowScreen`) that looks different: a state.
+A dialog, bottom sheet or page with its own `mflowScreen`: a separate screen. The image of the screen itself (id = file name)
+is the default state; name it with `defaultState`.
 
-**Id:** `<màn>@<trạng thái>`, ví dụ `cart@has_item`. Dùng id này ở mọi chỗ cần id màn: `mflow capture cart@has_item`,
-`mflow open`, `mflow note cart@has_item "..."`, và `to:` của action ở màn khác (nút "Xem giỏ" sau khi thêm hàng
-có thể trỏ thẳng `to: cart@has_item`).
+**Id:** `<screen>@<state>`, e.g. `cart@has_item`. Use it anywhere a screen id is expected: `mflow capture cart@has_item`,
+`mflow open`, `mflow note cart@has_item "..."`, and `to:` of an action on another screen (a "View cart" button after adding an item
+can point straight to `to: cart@has_item`).
 
-**Cách vào trạng thái** (cần ít nhất một, nếu không validate cảnh báo "giống hệt màn mặc định"):
+**Ways into a state** (at least one is needed, otherwise validate warns that it is identical to the default):
 
-| Khai báo | Dùng khi | mflow làm gì |
+| Declaration | Use when | What mflow does |
 |---|---|---|
-| `requires: [subflow]` | Trạng thái do dữ liệu (trống / có hàng / hết hạn) | Chạy thêm subflow đó (seed/shell/ui) ở đầu flow, rồi đi tới màn như thường |
-| `steps: [lệnh Maestro]` | Trạng thái do thao tác trên màn (tìm, mở tab con, nhập sai) | Tới màn, chạy `steps`, chờ `ready` rồi chụp |
-| `from: <trạng thái khác>` | Đi tiếp từ một trạng thái khác | Vào trạng thái kia trước, rồi chạy `steps` của trạng thái này |
+| `requires: [subflow]` | The state comes from data (empty / with items / expired) | Also runs that subflow (seed/shell/ui) at the start of the flow, then goes to the screen as usual |
+| `steps: [Maestro commands]` | The state comes from acting on the screen (search, open a sub-tab, wrong input) | Reaches the screen, runs `steps`, waits for `ready`, captures |
+| `from: <another state>` | Continue from another state | Enters that state first, then runs this state's `steps` |
 
-**`ready`:** id của phần tử chỉ có ở trạng thái này ("Giỏ hàng trống", dòng báo lỗi). Nên luôn khai báo: mọi trạng
-thái dùng chung `screen_<id>`, không có `ready` thì không chắc ảnh chụp đúng trạng thái. `ready` của màn cha không
-áp cho trạng thái, và khi chỉ đi qua màn cha để vào trạng thái thì mflow không chờ `ready` của màn cha
-(giỏ trống không có ô hàng).
+**`ready`:** id of an element that exists only in this state ("Your cart is empty", an error line). Declare it whenever you can: all
+states share `screen_<id>`, so without `ready` there is no guarantee that the image shows the right state. The parent screen's `ready` does
+not apply to states, and when mflow only passes through the parent to enter a state it does not wait for the parent's `ready`
+(an empty cart has no cart items).
 
-**Kế thừa từ màn cha:** `group`, `files` (cộng thêm `files` riêng nếu có), `shotIgnore` (cộng thêm), `timeout`.
-Không kế thừa: `deepLink`, `actions`, `ready`. Nút chỉ có ở một trạng thái (Thanh toán khi giỏ có hàng) khai báo
-trong `actions` của trạng thái đó, để đường tới màn đích tự đi qua trạng thái và kéo theo dữ liệu cần thiết.
+**Inherited from the parent screen:** `group`, `files` (plus the state's own `files`), `shotIgnore` (added), `timeout`.
+Not inherited: `deepLink`, `actions`, `ready`. A button that exists in only one state (Checkout when the cart has items) is declared
+in that state's `actions`, so that the path to the destination goes through the state and brings the data it needs.
 
-**Chụp:** `--all` và `--stale` gồm cả trạng thái; `mflow capture cart` chỉ chụp ảnh mặc định, muốn cả cụm thì
-liệt kê `mflow capture cart cart@has_item cart@coupon_invalid`. Trạng thái chỉ khác thao tác được chụp chung một
-flow với màn cha (mở app một lần); trạng thái khác dữ liệu chạy flow riêng. Lỗi khi đang chạy `steps` của
-trạng thái được báo `stuckAt.kind: state` ("tới màn rồi nhưng không vào được trạng thái").
+**Capturing:** `--all` and `--stale` include states; `mflow capture cart` captures only the default image. For the whole group
+list them: `mflow capture cart cart@has_item cart@coupon_invalid`. States that differ only by interaction are captured in the same
+flow as the parent screen (the app opens once); states with different data run in a separate flow. A failure while running a state's `steps`
+is reported as `stuckAt.kind: state` ("reached the screen but could not enter the state").
 
 ## .mflow/notes.yaml
 
 ```yaml
 notes:
-  - id: N-1               # mflow tự cấp
+  - id: N-1               # assigned by mflow
     screen: checkout
-    element: btn_pay      # tùy chọn: id phần tử bị lỗi
-    region: { x: 0.03, y: 0.4, w: 0.94, h: 0.075 }  # tùy chọn: vùng khoanh trên ảnh, tỉ lệ 0..1
-    shot: 2e1e5397        # mflow tự ghi: phiên bản ảnh lúc khoanh vùng
+    element: btn_pay      # optional: id of the element with the problem
+    region: { x: 0.03, y: 0.4, w: 0.94, h: 0.075 }  # optional: area marked on the image, fractions 0..1
+    shot: 2e1e5397        # written by mflow: image version when the area was marked
     type: bug             # bug | design | copy | question
     status: open          # open | in_progress | review | done
-    text: Nút Đặt hàng bị bàn phím che
+    text: The keyboard covers the Place order button
     author: qa.lan
     created: 2026-12-07T09:12:00Z
 ```
 
-`mflow capture` chuyển task `open`/`in_progress` của màn sang `review` khi ảnh thay đổi.
+`mflow capture` moves a screen's `open`/`in_progress` tasks to `review` when its image changes.

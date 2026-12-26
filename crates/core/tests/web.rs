@@ -126,7 +126,7 @@ fn trang_dau_va_project_cua_may_host() {
     let (c, b) = send(port, "GET", &format!("{at}{url}"), "", b"");
     assert_eq!((c, &b), (200, &send(port, "GET", &format!("/p/{id}{url}"), "", b"").1));
     let (c, v) = call(port, "POST", &format!("{at}/api/jobs"), json!({ "mode": "all" }));
-    assert!(c >= 400 && v.str("error").unwrap().contains("không chụp lại được"));
+    assert!(c >= 400 && v.str("error").unwrap().contains("Capturing is not available"));
     // Project không được chia sẻ, máy host lạ.
     assert!(call(port, "GET", &format!("/p/{hid}~{la}/api/graph"), Value::Null).0 >= 400);
     assert!(call(port, "GET", &format!("/p/la~{id}/api/graph"), Value::Null).0 >= 400);
@@ -142,7 +142,7 @@ fn trang_dau_va_project_cua_may_host() {
 
     // ---- thu hồi, bỏ máy host, tắt ----
     call(port, "DELETE", &format!("/api/share/guests/{guest}"), Value::Null);
-    assert!(call(port, "GET", &format!("{at}/api/graph"), Value::Null).1.str("error").unwrap().contains("thu hồi"));
+    assert!(call(port, "GET", &format!("{at}/api/graph"), Value::Null).1.str("error").unwrap().contains("revoked by the host"));
     assert_eq!(call(port, "DELETE", &format!("/api/hosts/{hid}"), Value::Null).0, 200);
     assert_eq!(call(port, "GET", "/api/hosts", Value::Null).1, json!({ "hosts": [] }));
     assert_eq!(call(port, "PATCH", "/api/share", json!({ "on": false })).1.str("status"), Some("off"));

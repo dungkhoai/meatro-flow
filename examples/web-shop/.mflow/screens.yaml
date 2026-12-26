@@ -1,26 +1,26 @@
-# Ví dụ: app bán hàng web (JS thuần, SDK sdk/web). Chạy app: node examples/web-shop/serve.mjs
-# Chụp: mflow capture --all --dir examples/web-shop   (Maestro web, trình duyệt headless, không cần thiết bị)
+# Example: a web shop (plain JS, SDK sdk/web). Run the app: node examples/web-shop/serve.mjs
+# Capture: mflow capture --all --dir examples/web-shop   (Maestro web, headless browser, no device needed)
 app:
   name: Shop web
   platform: web
   url: http://localhost:5180/
-  screenSize: 1280x800 # cỡ trình duyệt khi chụp
+  screenSize: 1280x800 # browser size during capture
   root: home
   clearState: true
-  # API lúc chụp lấy từ .mflow/mocks (dữ liệu cố định → ảnh không đổi vì tồn kho/trạng thái đơn).
-  # App đọc địa chỉ qua apiBase('/api') của SDK. target: API thật, để `mflow mock record`.
+  # During capture the API comes from .mflow/mocks (fixed data → images do not change with stock/order status).
+  # The app reads the address through the SDK's apiBase('/api'). target: the real API, for `mflow mock record`.
   mock:
     target: http://localhost:5180/api
 
 subflows:
   login:
-    seed: true # SDK web: app tự đăng nhập tài khoản test khi mở với ?mflow=1&mflow_seed=login
-    description: Đăng nhập tài khoản test
+    seed: true # web SDK: the app signs in the test account itself when opened with ?mflow=1&mflow_seed=login
+    description: Sign in with the test account
   cart_has_item:
     seed: true
-    description: Giỏ có 2 sản phẩm
+    description: The cart has 2 items
   orders_empty:
-    mock: true # bộ mock .mflow/mocks/orders_empty: GET /orders trả []
-    description: Tài khoản chưa có đơn hàng
+    mock: true # mock set .mflow/mocks/orders_empty: GET /orders returns []
+    description: The account has no orders
 
-# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó).
+# Screens: one file per screen, .mflow/screens/<id>.yaml (with all its states).

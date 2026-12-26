@@ -104,7 +104,7 @@ fn giu_phien_dang_nhap_va_seed_chay_mot_lan() {
         Ok(true)
     }))).unwrap();
     assert_eq!(std::fs::read_to_string(p.root.join("seed.log")).unwrap().trim(), "seeded"); // một dòng = chạy đúng một lần
-    assert!(by(&r, "settings")["error"].as_str().unwrap().contains("subflows.broken lỗi"));
+    assert!(by(&r, "settings")["error"].as_str().unwrap().contains("subflows.broken failed"));
     assert_eq!(by(&r, "order_history")["status"], "new");
     for (i, f) in seen.lock().unwrap().iter().enumerate() { assert!(f.starts_with(&format!("{:02}-", i + 1)), "{f}"); }
 }
@@ -127,7 +127,7 @@ fn chay_lai_flow_chap_chon_va_bao_du_lieu_chua_tai() {
     assert_eq!((by(&r, "cart")["status"].as_str(), by(&r, "cart")["retried"].as_bool()), (Some("new"), Some(true)));
     let o = by(&r, "order_history");
     assert_eq!(o.pointer("/failure/stuckAt/kind"), Some(&json!("ready")));
-    assert!(o["error"].as_str().unwrap().contains("dữ liệu chưa tải xong (không thấy cell_order)"), "{o}");
+    assert!(o["error"].as_str().unwrap().contains("data did not finish loading (cell_order not found)"), "{o}");
     // Chỉ còn log của lần lỗi cuối.
     let left: Vec<_> = std::fs::read_dir(p.runs_dir().join(&r.id)).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
     assert_eq!(left, ["lane-1-retry1"]);
@@ -147,7 +147,7 @@ fn huy_giua_chung_van_ghi_luot_va_giu_anh_da_chup() {
     let r = capture(&mut p, &ids(&["home", "cart", "checkout"]), &o).unwrap();
     assert!(r.cancelled);
     assert_eq!(r.results.iter().filter(|x| x["status"] == "new").count(), 1);
-    assert_eq!(r.results.iter().filter(|x| x["error"] == "Đã hủy.").count(), 2);
+    assert_eq!(r.results.iter().filter(|x| x["error"] == "Cancelled.").count(), 2);
     assert_eq!(list_runs(&p, 1)[0]["cancelled"], true);
 }
 
@@ -228,7 +228,7 @@ fn mock_theo_trang_thai_ghi_va_bao_thieu() {
     assert!(lines.lock().unwrap().iter().any(|l| l.starts_with("Mock API: http://localhost:")));
     for f in walk(&p.dir.join("mocks/base")) { if std::fs::read_to_string(&f).unwrap().contains("\"/orders\"") || f.to_string_lossy().contains("GET orders.json") { std::fs::remove_file(f).unwrap(); } }
     let r = capture(&mut load_project(&p.root).unwrap(), &ids(&["orders@empty"]), &opts(runner)).unwrap();
-    assert!(r.results[0]["error"].as_str().unwrap().contains("API chưa có mock: GET /orders (thêm .mflow/mocks/orders_empty/GET orders.json)"), "{}", r.results[0]);
+    assert!(r.results[0]["error"].as_str().unwrap().contains("APIs without a mock: GET /orders (add .mflow/mocks/orders_empty/GET orders.json)"), "{}", r.results[0]);
 }
 fn quiet() -> Log { Arc::new(|_| {}) }
 
@@ -261,7 +261,7 @@ fn hang_doi_gop_yeu_cau_va_khoa_chung() {
     assert!(q.enqueue(Request { screens: ids(&["nope"]), ..Default::default() }).is_err());
     let st = graph::stale(&load_project(&t.0).unwrap()).unwrap();
     assert!(!st.contains_key("home") && !st.contains_key("promo_legacy")); // không có đường vào thì không chụp được
-    assert_eq!(st["login"], ["chưa có ảnh"]);
+    assert_eq!(st["login"], ["no screenshot"]);
     q.close();
     assert!(q.enqueue(Request { screens: ids(&["home"]), ..Default::default() }).is_err());
 

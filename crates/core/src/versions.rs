@@ -250,11 +250,11 @@ impl Img {
     }
     /// Đọc PNG, WebP, JPEG hoặc GIF (khung đầu) thành RGBA 8 bit.
     pub fn read(file: &Path) -> Result<Self> {
-        Self::decode(&std::fs::read(file)?).map_err(|e| anyhow!("Không đọc được ảnh {}: {e}", file.display()))
+        Self::decode(&std::fs::read(file)?).map_err(|e| anyhow!("{}", trf!("Could not read image {}: {e}", "Không đọc được ảnh {}: {e}", file.display())))
     }
     pub fn decode(data: &[u8]) -> Result<Self> {
         if data.starts_with(b"RIFF") {
-            let i = webp::Decoder::new(data).decode().ok_or_else(|| anyhow!("WebP hỏng"))?;
+            let i = webp::Decoder::new(data).decode().ok_or_else(|| anyhow!("{}", tr!("damaged WebP", "WebP hỏng")))?;
             let px = if i.is_alpha() { i.to_vec() } else { i.as_chunks::<3>().0.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect() };
             return Ok(Self { w: i.width() as usize, h: i.height() as usize, px });
         }
@@ -270,7 +270,7 @@ impl Img {
         let mut d = png::Decoder::new(std::io::Cursor::new(data));
         d.set_transformations(png::Transformations::normalize_to_color8());
         let mut r = d.read_info()?;
-        let mut buf = vec![0; r.output_buffer_size().ok_or_else(|| anyhow!("ảnh quá lớn"))?];
+        let mut buf = vec![0; r.output_buffer_size().ok_or_else(|| anyhow!("{}", tr!("the image is too large", "ảnh quá lớn")))?];
         let i = r.next_frame(&mut buf)?;
         buf.truncate(i.buffer_size());
         let (w, h) = (i.width as usize, i.height as usize);
@@ -279,15 +279,15 @@ impl Img {
             png::ColorType::Rgb => buf.as_chunks::<3>().0.iter().flat_map(|c| [c[0], c[1], c[2], 255]).collect(),
             png::ColorType::Grayscale => buf.iter().flat_map(|g| [*g, *g, *g, 255]).collect(),
             png::ColorType::GrayscaleAlpha => buf.as_chunks::<2>().0.iter().flat_map(|c| [c[0], c[0], c[0], c[1]]).collect(),
-            png::ColorType::Indexed => bail!("bảng màu lạ"),
+            png::ColorType::Indexed => bail!("{}", tr!("unknown color format", "bảng màu lạ")),
         };
         Ok(Self { w, h, px })
     }
     /// WebP không mất nét: từng điểm ảnh giữ nguyên, nhẹ hơn PNG khoảng một phần ba tới một nửa.
     pub fn encode_webp(&self) -> Result<Vec<u8>> {
-        let mut c = webp::WebPConfig::new().map_err(|_| anyhow!("không bật được bộ nén WebP"))?;
+        let mut c = webp::WebPConfig::new().map_err(|_| anyhow!("{}", tr!("could not start the WebP encoder", "không bật được bộ nén WebP")))?;
         (c.lossless, c.quality, c.method, c.exact) = (1, 50.0, 2, 1);
-        let m = webp::Encoder::from_rgba(&self.px, self.w as u32, self.h as u32).encode_advanced(&c).map_err(|e| anyhow!("không nén được WebP: {e:?}"))?;
+        let m = webp::Encoder::from_rgba(&self.px, self.w as u32, self.h as u32).encode_advanced(&c).map_err(|e| anyhow!("{}", trf!("could not encode WebP: {e:?}", "không nén được WebP: {e:?}")))?;
         Ok(m.to_vec())
     }
     pub fn encode(&self) -> Result<Vec<u8>> {
@@ -409,7 +409,7 @@ pub fn diff_png(a: &Path, b: &Path, ignore: &[Region], regions: &[Region], out: 
 /// So hai phiên bản của một màn; mặc định bản trước với bản hiện tại. Có `image` thì ghi ảnh diff vào generated/diffs.
 pub fn diff_versions(p: &Project, screen: &str, a: Option<&str>, b: Option<&str>, image: bool, regions: &[Region]) -> Result<Value> {
     let shots = read_shots(p)?;
-    let Some(entry) = shots.get(screen) else { bail!("Màn \"{screen}\" chưa có ảnh nào.") };
+    let Some(entry) = shots.get(screen) else { bail!("{}", trf!("Screen \"{screen}\" has no screenshots.", "Màn \"{screen}\" chưa có ảnh nào.")) };
     let l = entry.arr("versions");
     let vb = find_version(entry, b);
     let va = match a.filter(|a| !a.is_empty()) {
@@ -417,9 +417,9 @@ pub fn diff_versions(p: &Project, screen: &str, a: Option<&str>, b: Option<&str>
         None => vb.and_then(|b| l.get(l.iter().position(|x| std::ptr::eq(x, b))? + 1)),
     };
     let (Some(va), Some(vb)) = (va, vb) else {
-        bail!("Không tìm thấy phiên bản để so. Màn \"{screen}\" có: {}", l.iter().map(|x| format!("v{}", x["v"])).collect::<Vec<_>>().join(", "));
+        bail!("{}", trf!("No such version to compare. Screen \"{screen}\" has: {}", "Không tìm thấy phiên bản để so. Màn \"{screen}\" có: {}", l.iter().map(|x| format!("v{}", x["v"])).collect::<Vec<_>>().join(", ")));
     };
-    for v in [va, vb] { if !version_path(p, v).exists() { bail!("Thiếu file ảnh {} trên máy này.", v.str("file").unwrap_or("?")); } }
+    for v in [va, vb] { if !version_path(p, v).exists() { bail!("{}", trf!("The image file {} is missing on this computer.", "Thiếu file ảnh {} trên máy này.", v.str("file").unwrap_or("?"))); } }
     let out = image.then(|| p.generated_dir().join("diffs").join(format!("{screen}-v{}-v{}.png", va["v"], vb["v"])));
     let d = diff_png(&version_path(p, va), &version_path(p, vb), &ignore_regions(p, screen), regions, out.as_deref())?;
     Ok(json!({
@@ -527,7 +527,7 @@ pub fn list_runs(p: &Project, limit: usize) -> Vec<Value> {
 pub fn read_run(p: &Project, id: &str) -> Result<Value> {
     static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^R-[A-Za-z0-9_-]+$").unwrap());
     let f = p.runs_dir().join(format!("{id}.json"));
-    if !RE.is_match(id) || !f.exists() { bail!("Không có lượt chạy {id}."); }
+    if !RE.is_match(id) || !f.exists() { bail!("{}", trf!("No run {id}.", "Không có lượt chạy {id}.")); }
     Ok(serde_json::from_str(&std::fs::read_to_string(f)?)?)
 }
 

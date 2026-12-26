@@ -1,8 +1,8 @@
-# Sinh tự động, không commit
+# Generated, do not commit
 generated/
 shots/.tmp-*
 shots/history/
-# Output Maestro của màn chạy lỗi (log, ảnh lúc dừng). Kết quả lượt chạy (runs/R-*.json) vẫn commit.
+# Maestro output of failed screens (logs, image when it stopped). Run results (runs/R-*.json) are still committed.
 runs/*/
-# Mọi phiên bản ảnh của từng màn. Bỏ dòng này nếu muốn chia sẻ lịch sử ảnh qua git (repo sẽ nặng hơn).
+# Every image version of every screen. Remove this line to share image history through git (the repo gets bigger).
 shots/versions/

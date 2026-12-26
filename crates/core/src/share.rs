@@ -52,7 +52,7 @@ pub struct Share { svc: Arc<Service>, cfg: Mutex<Config>, run: Mutex<Run>, seen:
 fn file() -> PathBuf { config_dir().join("share.json") }
 fn log_file() -> PathBuf { config_dir().join("share-log.jsonl") }
 fn machine() -> String {
-    let host = output("hostname", &[]).map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| "máy host".into());
+    let host = output("hostname", &[]).map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| tr!("host", "máy host").into());
     user().map_or(host.clone(), |u| format!("{u} · {host}"))
 }
 /// Địa chỉ của máy này trong mạng nội bộ. Hỏi bảng định tuyến, không gửi gói tin nào.
@@ -63,7 +63,7 @@ fn bind(via: Via) -> Result<TcpListener> {
     let port = std::env::var("MFLOW_SHARE_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(PORT);
     // Tunnel chạy trên chính máy này nên không cần mở cổng ra mạng, và cổng nào cũng được.
     if via != Via::Lan { return Ok(TcpListener::bind(("127.0.0.1", port)).or_else(|_| TcpListener::bind(("127.0.0.1", 0)))?); }
-    TcpListener::bind(("0.0.0.0", port)).map_err(|e| crate::anyhow!("Không mở được cổng {port}: {e}. Đổi cổng bằng biến MFLOW_SHARE_PORT."))
+    TcpListener::bind(("0.0.0.0", port)).map_err(|e| crate::anyhow!("{}", trf!("Could not open port {port}: {e}. Change it with the MFLOW_SHARE_PORT variable.", "Không mở được cổng {port}: {e}. Đổi cổng bằng biến MFLOW_SHARE_PORT.")))
 }
 
 // ---------- tunnel ----------
@@ -141,8 +141,8 @@ impl Share {
     pub fn set_project(&self, id: &str, on: bool) -> Result<()> { self.change(|c| { c.projects.retain(|p| p != id); if on { c.projects.push(id.into()); } }) }
     pub fn invite(&self, name: &str) -> Result<Guest> {
         let name = take(name.trim(), 60);
-        if name.is_empty() { bail!("Điền tên máy hoặc người dùng."); }
-        if self.guests().iter().any(|g| g.name == name) { bail!("Đã có \"{name}\"."); }
+        if name.is_empty() { bail!("{}", tr!("Enter the name of a computer or person.", "Điền tên máy hoặc người dùng.")); }
+        if self.guests().iter().any(|g| g.name == name) { bail!("{}", trf!("\"{name}\" already exists.", "Đã có \"{name}\".")); }
         let g = Guest { id: random(6), name, token: random(24), created: now_z() };
         self.change(|c| c.guests.push(g.clone()))?;
         Ok(g)
@@ -172,7 +172,7 @@ impl Share {
         let port = server.port;
         { let mut r = self.run.lock().unwrap(); if r.turn != turn { return; } r.server = Some(server); }
         if via == Via::Lan {
-            self.set(turn, match lan_ip() { Some(i) => Status::On(format!("http://{i}:{port}")), None => Status::Failed("Máy này chưa nối mạng nào.".into()) });
+            self.set(turn, match lan_ip() { Some(i) => Status::On(format!("http://{i}:{port}")), None => Status::Failed(tr!("This computer is not on any network.", "Máy này chưa nối mạng nào.").into()) });
             return;
         }
         let (me, signal) = (self.clone(), Signal::default());
@@ -190,10 +190,10 @@ impl Share {
             let name = if via == Via::Ngrok { "ngrok" } else { "cloudflared" };
             let e = err.into_inner().unwrap();
             me.set(turn, Status::Failed(match r {
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => format!("Chưa cài {name}."),
-                Err(e) => format!("Không chạy được {name}: {e}"),
-                Ok(_) if e.is_empty() => format!("{name} đã dừng."),
-                Ok(_) if e.contains("ERR_NGROK_4018") || e.contains("authtoken") => "ngrok chưa đăng nhập. Lấy authtoken ở dashboard.ngrok.com rồi chạy: ngrok config add-authtoken <token>".into(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => trf!("{name} is not installed.", "Chưa cài {name}."),
+                Err(e) => trf!("Could not run {name}: {e}", "Không chạy được {name}: {e}"),
+                Ok(_) if e.is_empty() => trf!("{name} stopped.", "{name} đã dừng."),
+                Ok(_) if e.contains("ERR_NGROK_4018") || e.contains("authtoken") => tr!("ngrok is not signed in. Get an authtoken at dashboard.ngrok.com, then run: ngrok config add-authtoken <token>", "ngrok chưa đăng nhập. Lấy authtoken ở dashboard.ngrok.com rồi chạy: ngrok config add-authtoken <token>").into(),
                 Ok(_) => format!("{name}: {}", take(&e, 400)),
             }));
         });
@@ -219,7 +219,7 @@ impl Share {
         let n = old.lines().count();
         let r = if n >= LOG_KEEP + 200 { std::fs::write(log_file(), old.lines().skip(n - LOG_KEEP).chain([line.as_str()]).map(|l| format!("{l}\n")).collect::<String>()) }
             else { std::fs::OpenOptions::new().create(true).append(true).open(log_file()).and_then(|mut f| writeln!(f, "{line}")) };
-        if let Err(e) = r { eprintln!("Không ghi được nhật ký chia sẻ: {e}"); }
+        if let Err(e) = r { eprintln!("{}", trf!("Could not write the sharing log: {e}", "Không ghi được nhật ký chia sẻ: {e}")); }
         (self.on)(Some(format!("{} {what} · {name}", g.name)));
     }
     /// Các việc gần nhất của client, mới nhất trước.
@@ -236,10 +236,10 @@ impl Share {
     async fn handle(self: Arc<Self>, _: SocketAddr, req: Request) -> Response {
         let (h, body) = req.into_parts();
         // App không gửi Origin: có Origin là trang web nào đó đang thử gọi.
-        if h.headers.contains_key(header::ORIGIN) { return error(403, "Cổng này chỉ dành cho app Meatro Flow."); }
+        if h.headers.contains_key(header::ORIGIN) { return error(403, tr!("This port is only for the Meatro Flow app.", "Cổng này chỉ dành cho app Meatro Flow.")); }
         let Some(g) = self.guest(&h.headers) else {
             tokio::time::sleep(Duration::from_millis(300)).await;
-            return error(401, "Link không đúng hoặc đã bị máy host thu hồi.");
+            return error(401, tr!("The link is not valid or was revoked by the host.", "Link không đúng hoặc đã bị máy host thu hồi."));
         };
         self.seen.lock().unwrap().insert(g.id.clone(), Instant::now());
         let path = h.uri.path().to_string();
@@ -248,9 +248,9 @@ impl Share {
         if h.method == Method::GET && path == "/api/info" {
             return reply(200, &json!({ "app": "meatro-flow", "share": PROTOCOL, "version": crate::kit::VERSION, "host": self.cfg.lock().unwrap().id, "name": machine(), "guest": g.name }));
         }
-        if h.method == Method::GET && path == "/api/projects" { let me = self.clone(); return squeeze(tokio::task::spawn_blocking(move || me.list()).await.map_or_else(|_| error(500, "Lỗi ở máy host."), |v| reply(200, &v)), zip).await.0; }
-        let Some((id, sub)) = path.strip_prefix("/p/").and_then(|r| r.find('/').map(|k| r.split_at(k))).map(|(a, b)| (a.to_string(), b.to_string())) else { return error(404, "Không có mục này.") };
-        if !self.shared(&id) { return error(404, "Máy host không còn chia sẻ project này."); }
+        if h.method == Method::GET && path == "/api/projects" { let me = self.clone(); return squeeze(tokio::task::spawn_blocking(move || me.list()).await.map_or_else(|_| error(500, tr!("Error on the host.", "Lỗi ở máy host.")), |v| reply(200, &v)), zip).await.0; }
+        let Some((id, sub)) = path.strip_prefix("/p/").and_then(|r| r.find('/').map(|k| r.split_at(k))).map(|(a, b)| (a.to_string(), b.to_string())) else { return error(404, tr!("Not found.", "Không có mục này.")) };
+        if !self.shared(&id) { return error(404, tr!("The host no longer shares this project.", "Máy host không còn chia sẻ project này.")); }
         if let Err(e) = allowed(&h.method, &sub) { return error(403, e); }
         if sub == "/api/wait" { return self.wait(&g, &id, q.get("since").map_or("", String::as_str)).await; }
         // Không ghi tên người thêm thì lấy tên client, đừng để thành tên người ở máy này.
@@ -258,12 +258,12 @@ impl Share {
             if q.get("author").is_none_or(|a| a.trim().is_empty()) { q.insert("author".into(), g.name.clone()); }
             upload(&path, q, body).await
         } else {
-            let Ok(mut b) = axum::body::to_bytes(body, 100_000).await else { return error(413, "Nội dung quá lớn.") };
+            let Ok(mut b) = axum::body::to_bytes(body, 100_000).await else { return error(413, tr!("The content is too large.", "Nội dung quá lớn.")) };
             if h.method == Method::POST && sub == "/api/notes" && let Ok(mut v) = serde_json::from_slice::<Value>(&b) && v.is_object() && !truthy(v.get("author")) { v["author"] = json!(g.name); b = v.to_string().into(); }
             // Cho phép agent chụp cũng là chụp.
-            if let Some(m) = sub.strip_prefix("/api/agent/messages/") && h.method == Method::POST && self.svc.hub.get(&id, m).is_some_and(|m| m.str("kind") == Some("approval")) && !serde_json::from_slice::<Value>(&b).is_ok_and(|v| truthy(v.get("decline"))) { return error(403, NO_CAPTURE); }
+            if let Some(m) = sub.strip_prefix("/api/agent/messages/") && h.method == Method::POST && self.svc.hub.get(&id, m).is_some_and(|m| m.str("kind") == Some("approval")) && !serde_json::from_slice::<Value>(&b).is_ok_and(|v| truthy(v.get("decline"))) { return error(403, no_capture()); }
             let (svc, m, h2) = (self.svc.clone(), h.method.clone(), h.headers.clone());
-            tokio::task::spawn_blocking(move || route(&svc, &m, &path, &q, &h2, &b, &Who::GUEST)).await.unwrap_or_else(|_| Err(crate::anyhow!("Lỗi ở máy host.")))
+            tokio::task::spawn_blocking(move || route(&svc, &m, &path, &q, &h2, &b, &Who::GUEST)).await.unwrap_or_else(|_| Err(crate::anyhow!("{}", tr!("Error on the host.", "Lỗi ở máy host."))))
         };
         let r = r.unwrap_or_else(|e| error(400, e));
         let good = r.status().is_success();
@@ -286,10 +286,10 @@ impl Share {
         let end = Instant::now() + HOLD;
         loop {
             // Bị thu hồi hoặc thôi chia sẻ trong lúc đang chờ thì ngắt luôn.
-            if !self.cfg.lock().unwrap().guests.contains(g) { return error(401, "Link không đúng hoặc đã bị máy host thu hồi."); }
-            if !self.shared(id) { return error(404, "Máy host không còn chia sẻ project này."); }
+            if !self.cfg.lock().unwrap().guests.contains(g) { return error(401, tr!("The link is not valid or was revoked by the host.", "Link không đúng hoặc đã bị máy host thu hồi.")); }
+            if !self.shared(id) { return error(404, tr!("The host no longer shares this project.", "Máy host không còn chia sẻ project này.")); }
             let (svc, id2) = (self.svc.clone(), id.to_string());
-            let Ok(Some(now)) = tokio::task::spawn_blocking(move || Some(stamp(&svc, &get_project(&id2)?))).await else { return error(404, "Không có project này.") };
+            let Ok(Some(now)) = tokio::task::spawn_blocking(move || Some(stamp(&svc, &get_project(&id2)?))).await else { return error(404, tr!("No such project.", "Không có project này.")) };
             if now != since || Instant::now() >= end { return reply(200, &json!({ "stamp": now })); }
             self.seen.lock().unwrap().insert(g.id.clone(), Instant::now());
             tokio::time::sleep(Duration::from_millis(1000)).await;
@@ -303,7 +303,7 @@ pub(crate) fn stamp(svc: &Service, e: &Entry) -> String {
     sha1_hex(format!("{:x} {} {agents:?}", graph::stamp(&e.dir()), json!(svc.hub.list(&e.id))))[..16].to_string()
 }
 
-pub const NO_CAPTURE: &str = "Chế độ client không chụp lại được. Nhờ người ở máy host chụp.";
+pub fn no_capture() -> &'static str { tr!("Capturing is not available in client mode. Ask someone at the host to capture.", "Chế độ client không chụp lại được. Nhờ người ở máy host chụp.") }
 /// Việc client được làm. Đường dẫn không có ở đây thì từ chối, kể cả API thêm sau này.
 fn allowed(m: &Method, sub: &str) -> std::result::Result<(), &'static str> {
     let any = |l: &[&str]| l.iter().any(|p| if p.ends_with('/') { sub.starts_with(p) } else { sub == *p });
@@ -314,20 +314,20 @@ fn allowed(m: &Method, sub: &str) -> std::result::Result<(), &'static str> {
         "DELETE" => any(&["/api/notes/", "/api/qc", "/api/agent/messages/"]),
         _ => false,
     };
-    if ok { Ok(()) } else if any(&["/api/jobs", "/api/jobs/", "/api/devices", "/api/agent/allow"]) { Err(NO_CAPTURE) } else { Err("Chế độ client không làm được việc này.") }
+    if ok { Ok(()) } else if any(&["/api/jobs", "/api/jobs/", "/api/devices", "/api/agent/allow"]) { Err(no_capture()) } else { Err(tr!("This is not available in client mode.", "Chế độ client không làm được việc này.")) }
 }
 /// Một dòng cho nhật ký. `body`: câu trả lời của máy host.
 fn describe(m: &Method, sub: &str, body: &[u8]) -> Option<String> {
     let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let id = v.str("id").unwrap_or("");
     let ids = || v.as_array().into_iter().flatten().map(|x| x.str("id").or(x.as_str()).unwrap_or("").to_string()).collect::<Vec<_>>().join(", ");
-    let status = match v.str("status") { Some("open") => "Mở", Some("in_progress") => "Đang làm", Some("review") => "Chờ kiểm tra", _ => "Xong" };
+    let status = match v.str("status") { Some("open") => tr!("Open", "Mở"), Some("in_progress") => tr!("In progress", "Đang làm"), Some("review") => tr!("In review", "Chờ kiểm tra"), _ => tr!("Done", "Xong") };
     Some(match (m.as_str(), sub) {
-        ("POST", "/api/notes") => format!("thêm {id}"), ("PATCH", s) if s.starts_with("/api/notes/") => format!("sửa {id} ({status})"), ("DELETE", s) if s.starts_with("/api/notes/") => format!("xóa {id}"),
-        ("POST", "/api/qc") => format!("thêm EVD {id}"), ("PATCH", "/api/qc") => format!("sửa EVD {}", ids()), ("DELETE", "/api/qc") => format!("xóa EVD {}", ids()),
-        ("POST", "/api/agent/messages") => match v.str("task") { Some(t) => format!("giao {t} cho agent"), None => "nhắn agent".into() },
-        ("POST", _) if sub.starts_with("/api/agent/") => "trả lời agent".into(), ("DELETE", _) if sub.starts_with("/api/agent/") => "thu hồi tin nhắn agent".into(),
-        ("POST", "/api/storage") => format!("dọn dung lượng, giảm {}", crate::storage::fmt_bytes(v["freed"].as_u64().unwrap_or(0))),
+        ("POST", "/api/notes") => trf!("added {id}", "thêm {id}"), ("PATCH", s) if s.starts_with("/api/notes/") => trf!("edited {id} ({status})", "sửa {id} ({status})"), ("DELETE", s) if s.starts_with("/api/notes/") => trf!("deleted {id}", "xóa {id}"),
+        ("POST", "/api/qc") => trf!("added EVD {id}", "thêm EVD {id}"), ("PATCH", "/api/qc") => trf!("edited EVD {}", "sửa EVD {}", ids()), ("DELETE", "/api/qc") => trf!("deleted EVD {}", "xóa EVD {}", ids()),
+        ("POST", "/api/agent/messages") => match v.str("task") { Some(t) => trf!("sent {t} to the agent", "giao {t} cho agent"), None => tr!("messaged the agent", "nhắn agent").into() },
+        ("POST", _) if sub.starts_with("/api/agent/") => tr!("replied to the agent", "trả lời agent").into(), ("DELETE", _) if sub.starts_with("/api/agent/") => tr!("withdrew a message to the agent", "thu hồi tin nhắn agent").into(),
+        ("POST", "/api/storage") => trf!("freed {} of space", "dọn dung lượng, giảm {}", crate::storage::fmt_bytes(v["freed"].as_u64().unwrap_or(0))),
         _ => return None,
     })
 }
@@ -336,7 +336,7 @@ async fn squeeze(r: Response, zip: bool) -> (Response, Option<Bytes>) {
     static KIND: LazyLock<HeaderValue> = LazyLock::new(|| HeaderValue::from_static("application/json; charset=utf-8"));
     if r.headers().get(header::CONTENT_TYPE) != Some(&*KIND) { return (r, None); }
     let (mut h, body) = r.into_parts();
-    let Ok(b) = axum::body::to_bytes(body, usize::MAX).await else { return (error(500, "Lỗi ở máy host."), None) };
+    let Ok(b) = axum::body::to_bytes(body, usize::MAX).await else { return (error(500, tr!("Error on the host.", "Lỗi ở máy host.")), None) };
     if !zip || b.len() < 1500 { return (Response::from_parts(h, Body::from(b.clone())), Some(b)); }
     let raw = b.clone();
     let z = tokio::task::spawn_blocking(move || { let mut e = flate2::write::GzEncoder::new(vec![], flate2::Compression::new(5)); e.write_all(&raw).and_then(|()| e.finish()).unwrap_or_default() }).await.unwrap_or_default();
@@ -350,7 +350,7 @@ mod tests {
     #[test]
     fn chi_cho_viec_trong_danh_sach() {
         for (m, s) in [("GET", "/api/graph"), ("POST", "/api/notes"), ("PATCH", "/api/notes/N-1"), ("DELETE", "/api/qc"), ("GET", "/shots/a.webp"), ("POST", "/api/agent/messages"), ("POST", "/api/storage")] { assert!(allowed(&m.parse().unwrap(), s).is_ok(), "{m} {s}"); }
-        for (m, s) in [("POST", "/api/jobs"), ("DELETE", "/api/jobs/J-1"), ("GET", "/api/jobs"), ("GET", "/api/devices"), ("DELETE", "/api/agent/allow")] { assert_eq!(allowed(&m.parse().unwrap(), s), Err(NO_CAPTURE), "{m} {s}"); }
+        for (m, s) in [("POST", "/api/jobs"), ("DELETE", "/api/jobs/J-1"), ("GET", "/api/jobs"), ("GET", "/api/devices"), ("DELETE", "/api/agent/allow")] { assert_eq!(allowed(&m.parse().unwrap(), s), Err(no_capture()), "{m} {s}"); }
         for (m, s) in [("GET", "/"), ("GET", "/api/la"), ("PUT", "/api/notes"), ("POST", "/api/notes/N-1"), ("POST", "/api/graph")] { assert!(allowed(&m.parse().unwrap(), s).is_err(), "{m} {s}"); }
     }
     #[test]

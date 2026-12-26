@@ -164,11 +164,11 @@ impl Ctx<'_> {
         if let Some(s) = st.p.screens.get(screen) { st.shots[screen]["decl"] = json!(decl_hash(s)); } // để --stale biết khai báo đổi
         write_snapshots(&st.p, &st.shots)?;
         if r.status == "changed" { self.move_to_review(st, screen, r.from, r.v, &at); }
-        let pct = r.diff.as_ref().and_then(|d| d.f64("ratio")).map(|x| format!(" ({:.2}% pixel khác)", x * 100.0)).unwrap_or_default();
+        let pct = r.diff.as_ref().and_then(|d| d.f64("ratio")).map(|x| trf!(" ({:.2}% of pixels differ)", " ({:.2}% pixel khác)", x * 100.0)).unwrap_or_default();
         self.say(&match r.status {
-            "new" => format!("✓ {screen}: ảnh đầu tiên (v1)"),
+            "new" => trf!("✓ {screen}: first screenshot (v1)", "✓ {screen}: ảnh đầu tiên (v1)"),
             "changed" => format!("✓ {screen}: v{} → v{}{pct}", r.from.unwrap_or(0), r.v),
-            _ => format!("✓ {screen}: không đổi (v{})", r.v),
+            _ => trf!("✓ {screen}: unchanged (v{})", "✓ {screen}: không đổi (v{})", r.v),
         });
         let mut x = json!({ "screen": screen, "status": r.status, "v": r.v, "from": r.from, "diff": r.diff, "ms": (now_ms() - self.t0) as u64, "flow": f.target });
         if f.retrying { x["retried"] = json!(true); }
@@ -222,7 +222,7 @@ impl Ctx<'_> {
         let ok = ok.unwrap_or_else(|e| { self.log(&e.to_string(), Some(lane), Src::Mflow); false });
         let tail = tail.into_inner().unwrap();
         if !ok && !self.o.signal.aborted() && !tail.is_empty() {
-            self.log(&format!("── {} dòng cuối của \"{cmd}\" ──", tail.len()), Some(lane), Src::Mflow);
+            self.log(&trf!("── last {} lines of \"{cmd}\" ──", "── {} dòng cuối của \"{cmd}\" ──", tail.len()), Some(lane), Src::Mflow);
             for l in &tail { self.log(l, Some(lane), Src::Mflow); }
         }
         ok
@@ -230,7 +230,7 @@ impl Ctx<'_> {
 
     fn lane(&self, k: usize, flows: Vec<LaneFlow>, device: Option<&str>, many: bool) -> Result<()> {
         let web = self.p.app.is_web();
-        let tag = device.map(str::to_string).unwrap_or_else(|| if web { format!("web-{}", k + 1) } else { "máy".into() });
+        let tag = device.map(str::to_string).unwrap_or_else(|| if web { format!("web-{}", k + 1) } else { tr!("device", "máy").into() });
         let lane_name = many.then_some(tag.as_str());
         let run_dir = { let st = self.st.lock().unwrap(); self.p.runs_dir().join(&st.run.id) };
         let out = run_dir.join(format!("lane-{}", k + 1));
@@ -274,7 +274,7 @@ impl Ctx<'_> {
                     if !last && !ready { continue; }
                     let r = self.record(&s, file, &mut l.flows[i]);
                     let key = (l.flows[i].target.clone(), s.clone());
-                    match r { Ok(()) => { l.done.insert(key); } Err(e) if last => { self.say(&format!("✗ {s}: {e}")); self.fail(&mut self.st.lock().unwrap(), std::slice::from_ref(&s), |s| json!({ "screen": s, "status": "failed", "error": format!("Không lưu được ảnh: {e}"), "ms": 0 })); l.done.insert(key); } Err(_) => {} }
+                    match r { Ok(()) => { l.done.insert(key); } Err(e) if last => { self.say(&format!("✗ {s}: {e}")); self.fail(&mut self.st.lock().unwrap(), std::slice::from_ref(&s), |s| json!({ "screen": s, "status": "failed", "error": trf!("Could not save the screenshot: {e}", "Không lưu được ảnh: {e}"), "ms": 0 })); l.done.insert(key); } Err(_) => {} }
                 }
             }
         };
@@ -325,7 +325,7 @@ impl Ctx<'_> {
                     std::fs::create_dir_all(&dir)?;
                     l.out = dir.clone();
                 }
-                self.log(&format!("↻ Chạy lại {} flow lỗi (lần {i}): {}", again.len(), again.iter().map(|f| f.target.as_str()).collect::<Vec<_>>().join(", ")), lane_name, Src::Mflow);
+                self.log(&trf!("↻ Retrying {} failed flow‹s› (attempt {i}): {}", "↻ Chạy lại {} flow lỗi (lần {i}): {}", again.len(), again.iter().map(|f| f.target.as_str()).collect::<Vec<_>>().join(", ")), lane_name, Src::Mflow);
                 let mut files = vec![];
                 for (j, f) in again.iter().enumerate() {
                     let file = flow_dir.join(format!("retry{i}-{:02}-{}.yaml", j + 1, f.target));
@@ -364,17 +364,17 @@ impl Ctx<'_> {
         let g = |k: &str| at.str(k).unwrap_or("");
         let place = match at.str("kind") {
             None => String::new(),
-            Some("tap") => format!(" Kẹt khi bấm {} trên màn {}.", g("action"), g("from")),
-            Some("state") => format!(" Tới màn {} rồi nhưng không vào được trạng thái \"{}\" (một bước trong steps lỗi).", g("from"), g("action")),
-            Some("ready") => format!(" Màn {} mở rồi nhưng dữ liệu chưa tải xong (không thấy {}).", g("to"), g("ready")),
-            _ => format!(" Không thấy màn {}{}.", g("to"), if g("action").is_empty() { String::new() } else { format!(" sau khi bấm {}", g("action")) }),
+            Some("tap") => trf!(" Stuck when tapping {} on screen {}.", " Kẹt khi bấm {} trên màn {}.", g("action"), g("from")),
+            Some("state") => trf!(" Reached screen {} but could not enter the state \"{}\" (one of its steps failed).", " Tới màn {} rồi nhưng không vào được trạng thái \"{}\" (một bước trong steps lỗi).", g("from"), g("action")),
+            Some("ready") => trf!(" Screen {} opened but its data did not finish loading ({} not found).", " Màn {} mở rồi nhưng dữ liệu chưa tải xong (không thấy {}).", g("to"), g("ready")),
+            _ => trf!(" Screen {}{} not found.", " Không thấy màn {}{}.", g("to"), if g("action").is_empty() { String::new() } else { trf!(" after tapping {}", " sau khi bấm {}", g("action")) }),
         };
         // Web: không mở được trang đầu tiên = dev server/staging ở app.url chưa chạy.
         let web = self.p.app.is_web() && at.is_null() && failure.str("step").is_some_and(|s| s.contains("launchApp"));
-        let server = if web { format!(" Không mở được {}: dev server/staging đã chạy chưa?", self.p.app.url.as_deref().unwrap_or("")) } else { String::new() };
+        let server = if web { trf!(" Could not open {}: is the dev server or staging running?", " Không mở được {}: dev server/staging đã chạy chưa?", self.p.app.url.as_deref().unwrap_or("")) } else { String::new() };
         let lack: Vec<Value> = self.mock.as_ref().map(|m| { let key = mock_key(&mock_sets(self.p, &requires_on_path(self.p, &f.route))); m.server.traffic().misses.iter().filter(|x| x.str("key") == Some(&key)).cloned().collect() }).unwrap_or_default();
-        let mock = if lack.is_empty() { String::new() } else { format!(" API chưa có mock: {}.", lack.iter().map(|m| format!("{} {} (thêm {})", m.str("method").unwrap_or(""), m.str("path").unwrap_or(""), m.str("suggest").unwrap_or(""))).collect::<Vec<_>>().join(", ")) };
-        let error = if cancelled { "Đã hủy.".to_string() } else { format!("Maestro dừng giữa đường.{place}{server}{mock}") };
+        let mock = if lack.is_empty() { String::new() } else { trf!(" APIs without a mock: {}.", " API chưa có mock: {}.", lack.iter().map(|m| trf!("{} {} (add {})", "{} {} (thêm {})", m.str("method").unwrap_or(""), m.str("path").unwrap_or(""), m.str("suggest").unwrap_or(""))).collect::<Vec<_>>().join(", ")) };
+        let error = if cancelled { tr!("Cancelled.", "Đã hủy.").to_string() } else { trf!("Maestro stopped partway.{place}{server}{mock}", "Maestro dừng giữa đường.{place}{server}{mock}") };
         for s in missing { self.say(&format!("✗ {s}: {error}")); }
         let ms = (now_ms() - self.t0) as u64;
         self.fail(&mut self.st.lock().unwrap(), missing, |s| {
@@ -394,8 +394,8 @@ pub fn capture(p: &mut Project, ids: &[String], o: &Opts) -> Result<Run> {
     let mut told = false;
     let _busy = loop {
         if let Some(l) = try_capture_lock(&p.dir) { break l; }
-        if o.signal.aborted() { bail!("Đã hủy."); }
-        if !told { told = true; if let Some(f) = &o.on_log { f("Project này đang được chụp hoặc dọn ở chương trình khác, chờ tới lượt…", None, Src::Mflow); } }
+        if o.signal.aborted() { bail!("{}", tr!("Cancelled.", "Đã hủy.")); }
+        if !told { told = true; if let Some(f) = &o.on_log { f(tr!("Another program is capturing or cleaning this project, waiting for it to finish…", "Project này đang được chụp hoặc dọn ở chương trình khác, chờ tới lượt…"), None, Src::Mflow); } }
         o.signal.sleep(Duration::from_millis(300));
     };
     let mut run = Run::start(p, o.trigger.clone(), o.label.clone(), (!o.devices.is_empty()).then(|| o.devices.join(",")));
@@ -416,7 +416,7 @@ pub fn capture(p: &mut Project, ids: &[String], o: &Opts) -> Result<Run> {
     let devices: Vec<Option<String>> = if o.devices.is_empty() || web { vec![None] } else { o.devices.iter().cloned().map(Some).collect() };
     let lanes = if web { o.workers.unwrap_or(4).min(flows.len()).max(1) } else { devices.len() };
     let git = run.git.as_ref().map(|g| format!(" · {}@{}{}", g.str("branch").unwrap_or(""), g.str("commit").unwrap_or(""), if truthy(g.get("dirty")) { "*" } else { "" })).unwrap_or_default();
-    let head = format!("Lượt {}: {} màn → {} flow, {} làn chạy{git}", run.id, uniq.len(), flows.len(), lanes.min(flows.len()));
+    let head = trf!("Run {}: {} screen‹s› → {} flow‹s›, {} lane‹s›{git}", "Lượt {}: {} màn → {} flow, {} làn chạy{git}", run.id, uniq.len(), flows.len(), lanes.min(flows.len()));
     let read = p.clone();
     let mut c = Ctx { st: Mutex::new(State { p: p.clone(), run, shots, notes_touched: false, current: vec![], tags: 0 }), o, mock: None, t0: now_ms(), p: &read };
     c.say(&head);
@@ -427,7 +427,7 @@ pub fn capture(p: &mut Project, ids: &[String], o: &Opts) -> Result<Run> {
     let traffic = c.mock.take().map(|m| { let t = m.server.traffic(); (t.hits, t.misses.clone()) });
     if let Some((hits, misses)) = &traffic && !misses.is_empty() {
         let _ = hits;
-        c.say(&format!("⚠ {} API chưa có mock: {}", misses.len(), misses.iter().map(|m| format!("{} {}", m.str("method").unwrap_or(""), m.str("path").unwrap_or(""))).collect::<Vec<_>>().join(", ")));
+        c.say(&trf!("⚠ {} API‹s› without a mock: {}", "⚠ {} API chưa có mock: {}", misses.len(), misses.iter().map(|m| format!("{} {}", m.str("method").unwrap_or(""), m.str("path").unwrap_or(""))).collect::<Vec<_>>().join(", ")));
     }
     let mut st = c.st.into_inner().unwrap();
     if let Err(e) = &r {
@@ -441,7 +441,7 @@ pub fn capture(p: &mut Project, ids: &[String], o: &Opts) -> Result<Run> {
     st.run.cancelled = o.signal.aborted();
     let _ = std::fs::remove_dir(p.runs_dir().join(&st.run.id)); // chỉ xóa được khi rỗng: không còn output của màn lỗi
     st.run.save(p)?;
-    if st.notes_touched && let Err(e) = merge_notes(p, &st.p.notes) && let Some(f) = &o.on_log { f(&format!("⚠ Chưa chuyển được task sang chờ kiểm tra: {e}"), None, Src::Mflow); }
+    if st.notes_touched && let Err(e) = merge_notes(p, &st.p.notes) && let Some(f) = &o.on_log { f(&trf!("⚠ Could not move the task to review: {e}", "⚠ Chưa chuyển được task sang chờ kiểm tra: {e}"), None, Src::Mflow); }
     if let Some(f) = &o.on_progress { f(&st.run) }
     r.map(|()| st.run)
 }
@@ -469,10 +469,10 @@ fn run_all(c: &mut Ctx, flows: &mut Vec<LaneFlow>, devices: &[Option<String>], l
     let p = c.p;
     let set_current = |c: &Ctx, s: &str| { let mut st = c.st.lock().unwrap(); st.run.current = vec![s.into()]; c.progress(&st); };
     if c.o.build && !flows.is_empty() && let Some(cmd) = &p.app.build {
-        c.say(&format!("Build & cài app: {cmd}"));
+        c.say(&trf!("Building & installing the app: {cmd}", "Build & cài app: {cmd}"));
         set_current(c, "build");
         if !c.shell(cmd, "build", &[]) {
-            let e = if c.o.signal.aborted() { "Đã hủy.".into() } else { format!("Build lỗi: {cmd}") };
+            let e = if c.o.signal.aborted() { tr!("Cancelled.", "Đã hủy.").into() } else { trf!("Build failed: {cmd}", "Build lỗi: {cmd}") };
             let mut st = c.st.lock().unwrap();
             for f in flows.iter() { c.fail(&mut st, &f.screens, |s| json!({ "screen": s, "status": "failed", "error": e, "ms": 0 })); }
             return Ok(());
@@ -487,7 +487,7 @@ fn run_all(c: &mut Ctx, flows: &mut Vec<LaneFlow>, devices: &[Option<String>], l
         let id = c.st.lock().unwrap().run.id.clone();
         if c.shell(&cmd, &name, &[("MFLOW_DEVICES", list.clone()), ("MFLOW_RUN", id)]) { continue; }
         let aborted = c.o.signal.aborted();
-        let e = if aborted { "Đã hủy.".into() } else { format!("subflows.{name} lỗi: {cmd}") };
+        let e = if aborted { tr!("Cancelled.", "Đã hủy.").into() } else { trf!("subflows.{name} failed: {cmd}", "subflows.{name} lỗi: {cmd}") };
         let mut st = c.st.lock().unwrap();
         flows.retain(|f| {
             if !aborted && !requires_on_path(p, &f.route).contains(&name) { return true; }
@@ -503,7 +503,7 @@ fn run_all(c: &mut Ctx, flows: &mut Vec<LaneFlow>, devices: &[Option<String>], l
         let on = c.o.on_log.clone();
         let log: Log = Arc::new(move |l| if let Some(f) = &on { f(l, Some("mock"), Src::Mflow) });
         let s = Mock::start(p, None, devices, log)?;
-        c.say(&format!("Mock API: {} (app nhận qua launch argument \"{}\")", s.base(), m.arg));
+        c.say(&trf!("Mock API: {} (passed to the app as the launch argument \"{}\")", "Mock API: {} (app nhận qua launch argument \"{}\")", s.base(), m.arg));
         c.mock = Some(s);
     }
     let mut lanes = assign_lanes(std::mem::take(flows), lanes);
@@ -512,14 +512,14 @@ fn run_all(c: &mut Ctx, flows: &mut Vec<LaneFlow>, devices: &[Option<String>], l
     if reused > 0 {
         let mut keeps: Vec<String> = vec![];
         for q in lanes.iter().flatten().filter(|f| f.continue_session).flat_map(|f| requires_on_path(p, &f.route)) { if p.subflows.get(&q).is_some_and(|s| s.keep) && !keeps.contains(&q) { keeps.push(q); } }
-        c.say(&format!("Giữ phiên: {reused} flow mở lại app không xóa dữ liệu, bỏ qua {}", keeps.join(", ")));
+        c.say(&trf!("Session kept: {reused} flow‹s› reopened the app without erasing its data, skipping {}", "Giữ phiên: {reused} flow mở lại app không xóa dữ liệu, bỏ qua {}", keeps.join(", ")));
     }
     c.st.lock().unwrap().current = vec![vec![]; lanes.len()];
     let many = lanes.len() > 1;
     let c = &*c;
     std::thread::scope(|s| {
         let hs: Vec<_> = lanes.into_iter().enumerate().map(|(k, l)| { let d = devices.get(k).cloned().flatten(); s.spawn(move || c.lane(k, l, d.as_deref(), many)) }).collect();
-        hs.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(anyhow!("Lỗi trong mflow khi chụp (panic).")))).collect::<Result<Vec<_>>>()
+        hs.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(anyhow!("{}", tr!("mflow failed while capturing (panic).", "Lỗi trong mflow khi chụp (panic)."))))).collect::<Result<Vec<_>>>()
     })?;
     Ok(())
 }
@@ -540,15 +540,15 @@ pub struct Opened { pub screen: String, pub mock: Option<Mock>, pub record: Opti
 
 pub fn open_screen(p: &Project, id: &str, o: &OpenOpts, log: OnLog) -> Result<Opened> {
     let say = |l: &str| log(l, None, Src::Mflow);
-    let Some(r) = find_path(p, id)? else { bail!("Màn \"{id}\" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong khai báo màn.") };
-    if o.record.is_some() && p.app.mock.is_none() { bail!("--record cần app.mock trong screens.yaml (và app.mock.target là API thật)."); }
+    let Some(r) = find_path(p, id)? else { bail!("{}", trf!("Screen \"{id}\" cannot be reached. Add an action that points to it, or a deepLink to its declaration.", "Màn \"{id}\" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong khai báo màn.")) };
+    if o.record.is_some() && p.app.mock.is_none() { bail!("{}", tr!("--record needs app.mock in screens.yaml (with app.mock.target set to the real API).", "--record cần app.mock trong screens.yaml (và app.mock.target là API thật).")); }
     say(&format!("→ {}", path_to_text(p, &r)));
     for name in shell_subflows(p, [&r]) {
         let cmd = p.subflows[&name].shell.clone().unwrap_or_default();
         say(&format!("→ {name}: {cmd}"));
         let mut c = shell(&cmd, &p.root);
         c.env("MFLOW_DEVICES", o.device.as_deref().unwrap_or(""));
-        if !run_lines(c, &o.signal, &|l| log(l, Some(&name), Src::Shell))? { bail!("subflows.{name} lỗi: {cmd}"); }
+        if !run_lines(c, &o.signal, &|l| log(l, Some(&name), Src::Shell))? { bail!("{}", trf!("subflows.{name} failed: {cmd}", "subflows.{name} lỗi: {cmd}")); }
     }
     let mock = match &p.app.mock {
         Some(_) => { let l = log.clone(); Some(Mock::start(p, o.target.clone(), &[o.device.clone()], Arc::new(move |s| l(s, Some("mock"), Src::Mflow)))?) }
@@ -567,14 +567,14 @@ pub fn open_screen(p: &Project, id: &str, o: &OpenOpts, log: OnLog) -> Result<Op
     if let Some(s) = p.app.screen_size.as_ref().filter(|_| p.app.is_web()) { cmd.args(["--screen-size", s]); }
     cmd.arg(&file);
     let ok = if o.terminal { cmd.status().map(|s| s.success()) } else { run_lines(cmd, &o.signal, &|l| log(l, None, Src::Maestro)) }.map_err(maestro_missing)?;
-    if o.signal.aborted() { bail!("Đã hủy."); }
+    if o.signal.aborted() { bail!("{}", tr!("Cancelled.", "Đã hủy.")); }
     if !ok {
         let lack: Vec<String> = mock.iter().flat_map(|m| m.server.traffic().misses.iter().map(|x| format!("{} {}", x.str("method").unwrap_or(""), x.str("path").unwrap_or(""))).collect::<Vec<_>>()).collect();
-        bail!("Không tới được màn \"{id}\". Xem log Maestro ở trên: step lỗi là chuyển màn bị hỏng.{}", if lack.is_empty() { String::new() } else { format!(" API chưa có mock: {}.", lack.join(", ")) });
+        bail!("{}", trf!("Could not reach screen \"{id}\". See the Maestro log above: the failed step is the transition that broke.{}", "Không tới được màn \"{id}\". Xem log Maestro ở trên: step lỗi là chuyển màn bị hỏng.{}", if lack.is_empty() { String::new() } else { trf!(" APIs without a mock: {}.", " API chưa có mock: {}.", lack.join(", ")) }));
     }
-    say(&format!("✓ App đang ở màn {id}."));
+    say(&trf!("✓ The app is on screen {id}.", "✓ App đang ở màn {id}."));
     if let Some(m) = &mock {
-        say(&match &o.record { Some(s) => format!("● Đang ghi API vào {} (bấm tiếp trong app để ghi thêm).", p.at(&format!("mocks/{s}/"))), None => format!("Server mock {} vẫn chạy để thao tác tiếp.", m.base()) });
+        say(&match &o.record { Some(s) => trf!("● Recording APIs into {} (keep tapping in the app to record more).", "● Đang ghi API vào {} (bấm tiếp trong app để ghi thêm).", p.at(&format!("mocks/{s}/"))), None => trf!("The mock server {} is still running so you can keep going.", "Server mock {} vẫn chạy để thao tác tiếp.", m.base()) });
     }
     Ok(Opened { screen: id.into(), mock, record: o.record.clone() })
 }

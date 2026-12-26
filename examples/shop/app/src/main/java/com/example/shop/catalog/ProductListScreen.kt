@@ -1,4 +1,4 @@
-// Mã minh họa cho ví dụ meatro-flow (không build được độc lập).
+// Sample code for the meatro-flow example (does not build on its own).
 package com.example.shop.catalog
 
 import androidx.compose.foundation.layout.Column
@@ -15,7 +15,7 @@ fun ProductListScreen(
 ) {
     Column(modifier = Modifier.mflowScreen("product_list")) {
         TextField(query, onValueChange = onQueryChange, modifier = Modifier.mflowAction("input_search"))
-        if (products.isEmpty()) Text("Không tìm thấy sản phẩm", modifier = Modifier.mflowAction("txt_no_result"))
+        if (products.isEmpty()) Text("No products found", modifier = Modifier.mflowAction("txt_no_result"))
         products.forEach { ProductCell(onClick = onOpenProduct, modifier = Modifier.mflowAction("cell_product")) { /* ... */ } }
     }
 }

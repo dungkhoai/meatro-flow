@@ -13,7 +13,7 @@ desktop() { cat <<D
 [Desktop Entry]
 Type=Application
 Name=Meatro Flow R
-Comment=Bản đồ màn hình của app Android, iOS và web
+Comment=Screen maps of Android, iOS and web apps
 Exec=$1
 Icon=${2:-meatro-flow-r}
 Categories=Development;
@@ -41,7 +41,7 @@ Installed-Size: $(du -sk "$D/usr" | cut -f1)
 Depends: libc6, libgcc-s1, libxcb1, libxkbcommon0, libxkbcommon-x11-0, libfontconfig1, libvulkan1
 Recommends: mesa-vulkan-drivers, ffmpeg
 Description: Meatro Flow R
- Bản đồ màn hình, task và ảnh QC cho app Android, iOS và web, chụp bằng Maestro.
+ Screen maps, tasks and bug evidence for Android, iOS and web apps, captured with Maestro.
 C
 dpkg-deb --root-owner-group --build "$D" "$OUT/$NAME.deb" > /dev/null
 
@@ -51,24 +51,24 @@ install -Dm755 -t "$T" target/release/meatro-flow-r target/release/mflow
 install -m644 packaging/icon.png "$T/icon.png"
 cat > "$T/install.sh" <<'I'
 #!/bin/sh
-# Cài cho người dùng hiện tại vào ~/.local. Gỡ: ./install.sh --remove
+# Installs for the current user into ~/.local. Uninstall: ./install.sh --remove
 set -e
 cd "$(dirname "$0")"
 L=$HOME/.local; A=$L/share/meatro-flow-r; M=$L/share/applications/meatro-flow-r.desktop
 if [ "$1" = --remove ]; then
   rm -f "$A/meatro-flow-r" "$A/mflow" "$A/icon.png" "$M" "$L/bin/meatro-flow-r"
   rmdir "$A" 2>/dev/null || true
-  echo "Đã gỡ. Dữ liệu project (.mflow/) giữ nguyên."; exit
+  echo "Removed. Project data (~/.meatro-flow) was not touched."; exit
 fi
 mkdir -p "$A" "$L/bin" "$L/share/applications"
-# Ghi file mới rồi đổi tên: app đang mở vẫn chạy tiếp, lần mở sau dùng bản mới.
+# Write the new file, then rename: an open app keeps running, the next start uses the new version.
 for f in meatro-flow-r mflow icon.png; do cp "$f" "$A/$f.new"; mv -f "$A/$f.new" "$A/$f"; done
 ln -sf "$A/meatro-flow-r" "$L/bin/meatro-flow-r"
 cat > "$M" <<D
 DESKTOP
 D
-echo "Đã cài. Mở \"Meatro Flow R\" từ menu ứng dụng."
-echo "Lệnh mflow: $A/mflow"
+echo "Installed. Open \"Meatro Flow R\" from the applications menu."
+echo "mflow command: $A/mflow"
 I
 python3 - "$T/install.sh" "$(desktop '"$A/meatro-flow-r"' '$A/icon.png')" <<'P'
 import sys

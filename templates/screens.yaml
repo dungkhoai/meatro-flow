@@ -1,17 +1,17 @@
-# Bản đồ màn hình của app. Nguồn sự thật cho mflow và web viewer.
-# Quy ước đầy đủ: CONVENTIONS.md của meatro-flow.
+# Screen map of the app. Source of truth for mflow and the viewer.
+# Full conventions: CONVENTIONS.md in meatro-flow.
 app:
-  id: __APP_ID__          # applicationId (Android) hoặc bundle id (iOS)
+  id: __APP_ID__          # applicationId (Android) or bundle id (iOS)
   name: __APP_NAME__
   platform: __PLATFORM__  # android | ios | web
-  root: home              # màn hình hiện ra đầu tiên khi mở app (sau splash)
-  clearState: true        # xóa dữ liệu app trước mỗi lần chạy để ảnh ổn định
+  root: home              # first screen shown when the app opens (after the splash)
+  clearState: true        # erase the app's data before every flow so images stay stable
 
-# Flow Maestro dùng chung để đưa app vào trạng thái cần thiết.
+# Shared Maestro flows that put the app in the state a screen needs.
 subflows:
   login:
     file: subflows/login.yaml
-    description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
+    description: Sign in with the test account, ends on the home screen
 
-# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó), vd screens/home.yaml.
-# Thư mục con được (screens/account/login.yaml): tên thư mục là group mặc định.
+# Screens: one file per screen, .mflow/screens/<id>.yaml (with all its states), e.g. screens/home.yaml.
+# Subfolders are allowed (screens/account/login.yaml): the folder name is the default group.

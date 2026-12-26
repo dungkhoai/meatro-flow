@@ -12,5 +12,5 @@ export declare function seeds(): string[];
 export declare function seed(run: (name: string) => void | Promise<void>): Promise<string[]>;
 
 export declare const API_ARG: 'api';
-/** Địa chỉ API: server mock khi mflow chụp (app.mock), bình thường là `fallback`. */
+/** API address: the mock server while mflow captures (app.mock), normally `fallback`. */
 export declare function apiBase(fallback: string): string;

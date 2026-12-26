@@ -1,4 +1,4 @@
-# Sinh tự động, không commit
+# Generated, do not commit
 generated/
 shots/.tmp-*
-# App mẫu commit cả shots/versions/ và runs/ để viewer demo có sẵn lịch sử.
+# The sample app also commits shots/versions/ and runs/ so the demo has a history.

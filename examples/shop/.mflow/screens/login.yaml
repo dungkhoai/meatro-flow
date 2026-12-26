@@ -1,9 +1,9 @@
-# Màn "login" (id = tên file). Code gắn screen_login vào view gốc. Cú pháp: references/screens-yaml.md
+# Screen "login" (id = file name). The code puts screen_login on the root view. Syntax: references/screens-yaml.md
 
-name: Đăng nhập
+name: Sign in
 group: Auth
 files: [app/src/main/java/com/example/shop/auth/LoginScreen.kt]
 deepLink: shop://login
 actions:
-  - {id: btn_login, label: Đăng nhập, to: home}
-  - {id: link_forgot_password, label: Quên mật khẩu?, to: forgot_password}
+  - {id: btn_login, label: Sign in, to: home}
+  - {id: link_forgot_password, label: Forgot password?, to: forgot_password}

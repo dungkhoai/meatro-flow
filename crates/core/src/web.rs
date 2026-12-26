@@ -23,7 +23,7 @@ fn typed(s: &str) -> PathBuf {
 /// Các thư mục con để chọn trên web, vì trình duyệt không cho biết đường dẫn thật của thư mục.
 fn folders(dir: &str) -> Result<Value> {
     let dir = if dir.trim().is_empty() { home() } else { typed(dir) };
-    if !dir.is_absolute() || !dir.is_dir() { bail!("Không có thư mục {}.", dir.display()); }
+    if !dir.is_absolute() || !dir.is_dir() { bail!("{}", trf!("No folder {}.", "Không có thư mục {}.", dir.display())); }
     let dir = normalize(&dir);
     let mut l: Vec<String> = std::fs::read_dir(&dir)?.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| !n.starts_with('.') && n != "node_modules").collect();
     l.sort_by_key(|n| plain(n));
@@ -33,9 +33,9 @@ fn folders(dir: &str) -> Result<Value> {
 }
 /// Mở project của thư mục, chưa có thì tạo. Source không cho biết đủ thì trả `ask` để người dùng điền.
 fn create(svc: &Service, b: &Value) -> Result<Response> {
-    let Some(root) = b.str("root").map(typed).filter(|r| !r.as_os_str().is_empty()) else { bail!("Chọn thư mục source code.") };
+    let Some(root) = b.str("root").map(typed).filter(|r| !r.as_os_str().is_empty()) else { bail!("{}", tr!("Choose a source folder.", "Chọn thư mục source code.")) };
     let root = absolute(root);
-    if !root.is_dir() { bail!("Không có thư mục {}.", root.display()); }
+    if !root.is_dir() { bail!("{}", trf!("No folder {}.", "Không có thư mục {}.", root.display())); }
     let app = b.str("app");
     let r = if b.str("platform").is_some() { init_project(&root, b.str("platform"), app, app, b.str("name")).map(|i| (i.project, true)) } else { open_folder(&root) };
     let (e, new) = match r {
@@ -67,15 +67,15 @@ pub(crate) fn route(svc: &Arc<Service>, m: &Method, path: &str, q: &HashMap<Stri
     let add = path == "/api/projects" && m == Method::POST;
     if !mine && project.is_none() && !add { return Ok(None); }
     // Đọc thư mục, token và bật host: chỉ người ngồi ở chính máy này.
-    if !who.local { return Ok(Some(error(403, "Chỉ làm được từ chính máy chạy app."))); }
+    if !who.local { return Ok(Some(error(403, tr!("This only works from the computer running the app.", "Chỉ làm được từ chính máy chạy app.")))); }
     let b: Value = if body.is_empty() { json!({}) } else { serde_json::from_slice(body)? };
     let ok = |v: Value| Ok(Some(reply(200, &v)));
     if add { return create(svc, &b).map(Some); }
     if let Some((id, what)) = project {
-        let Some(e) = get_project(id) else { return Ok(Some(error(404, format!("Không có project {id}.")))) };
+        let Some(e) = get_project(id) else { return Ok(Some(error(404, trf!("No project {id}.", "Không có project {id}.")))) };
         return match (m.as_str(), what) {
             ("POST", "move") => {
-                if svc.jobs(id).iter().any(|j| j.active()) { bail!("Project đang chụp. Chụp xong rồi chuyển."); }
+                if svc.jobs(id).iter().any(|j| j.active()) { bail!("{}", tr!("This project is being captured. Move it when the run is done.", "Project đang chụp. Chụp xong rồi chuyển.")); }
                 let r = move_out(&e)?;
                 ok(json!({ "files": r.files, "bytes": r.bytes }))
             }
@@ -100,13 +100,13 @@ pub(crate) fn route(svc: &Arc<Service>, m: &Method, path: &str, q: &HashMap<Stri
     // ---- chế độ host ----
     let Some(s) = svc.share() else {
         if m == Method::GET && path == "/api/share" { return ok(json!({ "available": false })); }
-        bail!("Chỉ bật host được khi app Meatro Flow đang mở.");
+        bail!("{}", tr!("Hosting can only be started while the Meatro Flow app is open.", "Chỉ bật host được khi app Meatro Flow đang mở."));
     };
     match (m.as_str(), path) {
         ("GET", "/api/share") => {}
         ("PATCH", "/api/share") => {
             if let (Some(p), Some(on)) = (b.str("project"), b["shared"].as_bool()) {
-                if get_project(p).is_none() { bail!("Không có project {p}."); }
+                if get_project(p).is_none() { bail!("{}", trf!("No project {p}.", "Không có project {p}.")); }
                 s.set_project(p, on)?;
             }
             let v = via(b.str("via"));
@@ -134,7 +134,7 @@ pub(crate) fn far(path: &str) -> Option<(&str, &str, &str)> {
     let (h, p) = id.split_once('~')?;
     Some((h, p, sub))
 }
-fn find(id: &str) -> Result<Arc<Host>> { remote::host(id).ok_or_else(|| crate::anyhow!("Chưa nối tới máy host này. Mở / để nối lại.")) }
+fn find(id: &str) -> Result<Arc<Host>> { remote::host(id).ok_or_else(|| crate::anyhow!("{}", tr!("Not connected to this host. Open / to connect again.", "Chưa nối tới máy host này. Mở / để nối lại."))) }
 /// Một yêu cầu tới project của máy host.
 pub(crate) fn proxy(m: &Method, path: &str, query: Option<&str>, q: &HashMap<String, String>, h: &HeaderMap, body: &[u8]) -> Result<Response> {
     let Some((host, id, sub)) = far(path) else { return Ok(not_found()) };

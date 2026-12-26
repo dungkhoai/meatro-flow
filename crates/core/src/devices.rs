@@ -27,11 +27,11 @@ pub fn detect(platform: &str) -> Vec<String> {
 /// Tên dễ nhận ra (`Máy thật · Pixel 7`), để không chọn nhầm máy.
 pub fn names(platform: &str) -> HashMap<String, String> {
     match platform {
-        "ios" => simulators().into_iter().map(|(id, n)| (id, format!("Máy ảo · {n}"))).collect(),
+        "ios" => simulators().into_iter().map(|(id, n)| (id, trf!("Virtual · {n}", "Máy ảo · {n}"))).collect(),
         "android" => output(&adb(), &["devices", "-l"]).unwrap_or_default().lines().skip(1).filter(|l| l.contains(" device ")).filter_map(|l| {
             let id = l.split_whitespace().next()?;
             let model = l.split_whitespace().find_map(|w| w.strip_prefix("model:")).map(|m| format!(" · {}", m.replace('_', " "))).unwrap_or_default();
-            Some((id.to_string(), format!("{}{model}", if id.starts_with("emulator-") { "Máy ảo" } else { "Máy thật" })))
+            Some((id.to_string(), format!("{}{model}", if id.starts_with("emulator-") { tr!("Virtual", "Máy ảo") } else { tr!("Physical", "Máy thật") })))
         }).collect(),
         _ => HashMap::new(),
     }

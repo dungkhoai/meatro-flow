@@ -1,48 +1,48 @@
-# Chụp ảnh, mở màn, đọc kết quả
+# Capturing, opening screens, reading results
 
-## Chạy
+## Running
 
-- Sau khi sửa code: `mflow capture --stale --build --label "<việc vừa làm>"`. `--stale` chỉ chụp màn cần chụp lại
-  (file code hoặc file khai báo của màn sửa sau lần chụp, chưa có ảnh, lượt trước lỗi, task dev báo đã sửa);
-  `--build` chạy `app.build` (build + cài app) trước. Muốn chụp màn cụ thể: `mflow capture <id...>`; `--all` chụp lại hết.
-- Xem trước sẽ chụp gì: `mflow capture <tham số> --dry-run` (màn nào, gộp thành flow nào; không chạy Maestro).
-  Đừng dùng `mflow graph` để xem: lệnh đó in JSON của cả project.
-- Màn dọc đường được chụp chung một flow, cả lượt chỉ gọi Maestro một lần mỗi máy: gom các màn vào một lệnh, đừng
-  chạy capture từng màn một. Màn có trạng thái: `mflow capture cart` chỉ chụp ảnh chính; liệt kê thêm `cart@has_item ...`.
-- `mflow open <id>` chạy tới màn rồi dừng để người dùng thao tác (có `app.mock` thì server mock chạy tới khi Ctrl+C).
-- Người dùng đang chạy `mflow serve --jobs` thì capture có thể được bấm từ viewer; đừng chạy song song cùng thiết bị.
+- After editing code: `mflow capture --stale --build --label "<what you just did>"`. `--stale` captures only screens that need it
+  (the code or declaration file changed after the last capture, no image yet, failed last run, a task reported fixed);
+  `--build` runs `app.build` (build + install) first. For specific screens: `mflow capture <id...>`; `--all` recaptures everything.
+- Preview what would be captured: `mflow capture <arguments> --dry-run` (which screens, grouped into which flows; does not run Maestro).
+  Do not use `mflow graph` for this: it prints the JSON of the whole project.
+- Screens along the way are captured in the same flow, and a run calls Maestro only once per device: put the screens in one command, do
+  not run capture screen by screen. For a screen with states, `mflow capture cart` captures only the main image; list `cart@has_item ...` as well.
+- `mflow open <id>` runs to the screen and stops so the user can use the app (with `app.mock` the mock server runs until Ctrl+C).
+- When the user is running `mflow serve --jobs`, captures can be started from the viewer; do not run in parallel on the same device.
 
-## Thiết bị và xin phép
+## Devices and permission
 
-- Android `adb devices`, iOS `xcrun simctl list devices booted`. Không có thiết bị thì nói lệnh cần chạy, không bỏ qua
-  im lặng. Nhiều máy: `--devices auto`.
-- Lệnh chụp/mở **xóa dữ liệu app** (`clearState`): hỏi người dùng một lần trong phiên trước lần chạy đầu, nói rõ máy nào.
-- Web (`platform: web`): trình duyệt headless, không cần thiết bị, nhưng dev server/staging ở `app.url` phải đang chạy
-  (`curl -sI <app.url>`); `--workers N` chụp song song. Seed, `launchArgs`, địa chỉ mock đi qua query URL (`?mflow=1&...`).
+- Android `adb devices`, iOS `xcrun simctl list devices booted`. If there is no device, say which command to run; do not skip it
+  silently. Several devices: `--devices auto`.
+- Capture/open **erases the app's data** (`clearState`): ask the user once per session before the first run, and say which device.
+- Web (`platform: web`): headless browser, no device needed, but the dev server/staging at `app.url` must be running
+  (`curl -sI <app.url>`); `--workers N` captures in parallel. Seeds, `launchArgs` and the mock address go through the URL query (`?mflow=1&...`).
 
-## Đọc kết quả
+## Reading results
 
-Cuối lệnh có một dòng tổng kết và mỗi màn một dòng (`✓ x: v2 → v3 (1.2% pixel khác)`, `✗ y: <lý do>`).
-Chi tiết: `mflow runs <R-id>` (thêm `--json` để có `failure`).
+The command ends with a summary line and one line per screen (`✓ x: v2 → v3 (1.2% of pixels differ)`, `✗ y: <reason>`).
+Details: `mflow runs <R-id>` (add `--json` to get `failure`).
 
-| Lý do / trường | Nghĩa | Sửa |
+| Reason / field | Meaning | Fix |
 |---|---|---|
-| `tapOn` lỗi, "Kẹt khi bấm X trên màn Y" | Thiếu hoặc đổi id nút | Gắn lại id trong code, hoặc sửa `actions` trong file của màn |
-| "Không thấy màn X sau khi bấm Y" (`assertVisible screen_x`) | Bấm xong không tới màn x | Sai `to`, thiếu subflow trong `requires`, thiếu `mflowScreen` |
-| `stuckAt.kind: state` | Tới màn rồi nhưng `steps` của trạng thái lỗi | Id ô nhập/nút trong `steps` sai hoặc đã đổi |
-| `stuckAt.kind: ready`, "dữ liệu chưa tải xong" | Màn mở nhưng API chưa về hoặc lỗi | Mở ảnh lúc dừng (loading hay báo lỗi); chậm thì tăng `timeout`, không sửa nút |
-| "API chưa có mock: GET /x (thêm .mflow/mocks/…)" (`mockMisses`) | App gọi API chưa có file mock | Đọc code gọi API và model, viết đúng file được gợi ý (`mocks.md`), chụp lại |
-| "Không mở được <app.url>" (web) | Dev server chưa chạy | Hỏi lệnh dev server, chạy rồi chụp lại |
+| `tapOn` failed, "Stuck when tapping X on screen Y" | Button id missing or changed | Attach the id again in the code, or edit `actions` in the screen's file |
+| "Screen X not found after tapping Y" (`assertVisible screen_x`) | The tap did not lead to screen x | Wrong `to`, missing subflow in `requires`, missing `mflowScreen` |
+| `stuckAt.kind: state` | Reached the screen but the state's `steps` failed | The id of an input/button in `steps` is wrong or has changed |
+| `stuckAt.kind: ready`, "its data did not finish loading" | The screen opened but the API did not answer or failed | Open the image taken when it stopped (loading or an error?); if slow raise `timeout`, do not touch the button |
+| "APIs without a mock: GET /x (add .mflow/mocks/…)" (`mockMisses`) | The app called an API without a mock file | Read the calling code and the model, write exactly the suggested file (`mocks.md`), recapture |
+| "Could not open <app.url>" (web) | The dev server is not running | Ask for the dev server command, start it, recapture |
 
-`failure.shot` là ảnh lúc dừng (trong `.mflow/runs/`): luôn mở ảnh đó trước khi kết luận.
+`failure.shot` is the image taken when it stopped (in `.mflow/runs/`): always open it before drawing a conclusion.
 
-- *Chập chờn* (`retried: true`, không lỗi): lần đầu lỗi, chạy lại thì qua, thường do API chậm/lỗi ngẫu nhiên. Báo
-  người dùng màn đó, đề xuất `timeout`/`ready` hoặc dữ liệu cố định (mock API). Không coi là lỗi code UI.
-- Login chạy lại ở mọi flow làm lượt chụp chậm: đề xuất `keep: true` hoặc `seed: true` cho subflow đó.
+- *Flaky* (`retried: true`, no failure): failed the first time and passed on retry, usually a slow API or a random error. Tell the
+  user which screen, suggest `timeout`/`ready` or fixed data (API mocks). Do not treat it as a UI bug.
+- Sign-in repeated in every flow makes a run slow: suggest `keep: true` or `seed: true` for that subflow.
 
-## Ảnh đổi
+## Changed images
 
-`mflow diff <màn>` so bản trước với bản hiện tại: tỉ lệ pixel khác, khung vùng đổi, ảnh diff (đỏ = khác). Mở ảnh diff để
-chắc thay đổi nằm đúng chỗ, không làm vỡ phần khác. Ảnh luôn "đổi" vì giờ, banner chạy, số ngẫu nhiên: thêm
-`shotIgnore` cho vùng đó trong file của màn. Cả màn đổi vì dữ liệu API khác mỗi lần: dùng mock API (`mocks.md`), không
-dùng `shotIgnore` che cả màn.
+`mflow diff <screen>` compares the previous version with the current one: share of pixels that differ, boxes around changed areas, a diff image (red = different). Open the diff image to
+make sure the change is in the right place and nothing else broke. If an image always "changes" because of a clock, a moving banner or random numbers: add
+`shotIgnore` for that area in the screen's file. If the whole screen changes because the API data differs each time: use API mocks (`mocks.md`), do not
+cover the whole screen with `shotIgnore`.

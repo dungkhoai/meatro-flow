@@ -1,6 +1,6 @@
-# Màn "home" (id = tên file). Code gắn screen_home vào view gốc. Cú pháp: references/screens-yaml.md
-name: Trang chủ
+# Screen "home" (id = file name). The code puts screen_home on the root view. Syntax: references/screens-yaml.md
+name: Home
 group: Main
-files: []             # file code của màn, đường dẫn tính từ thư mục gốc app
-requires: [login]     # subflow cần chạy trước khi vào màn này
-actions: []           # các nút gây chuyển màn: { id, label, to }
+files: []             # code files of the screen, relative to the app root
+requires: [login]     # subflows to run before entering this screen
+actions: []           # buttons that navigate: { id, label, to }

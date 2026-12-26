@@ -40,14 +40,14 @@ fn client_lam_viec_qua_may_host() {
     let url = format!("http://127.0.0.1:{}", url.rsplit(':').next().unwrap());
     share.set_project(&shop.id, true).unwrap();
     let g = share.invite("Máy A").unwrap();
-    assert!(err(share.invite("Máy A")).contains("Đã có"));
+    assert!(err(share.invite("Máy A")).contains("already exists"));
     let token = share.link(&g).unwrap().split_once('#').unwrap().1.to_string();
     #[cfg(unix)]
     { use std::os::unix::fs::PermissionsExt; assert_eq!(std::fs::metadata(top.join("cfg/share.json")).unwrap().permissions().mode() & 0o777, 0o600); }
 
     // ---- kết nối ----
-    assert!(err(parse_link("https://a.example", "")).contains("Thiếu token"));
-    assert!(err(connect(&format!("{url}/#sai"), "")).contains("thu hồi"));
+    assert!(err(parse_link("https://a.example", "")).contains("token is missing"));
+    assert!(err(connect(&format!("{url}/#sai"), "")).contains("revoked by the host"));
     assert!(list_hosts().is_empty());
     let h = connect(&format!("{url}/#{token}"), "").unwrap();
     assert_eq!(connect(&url, &token).unwrap().id, h.id); // nối lại: không thêm lần nữa
@@ -59,7 +59,7 @@ fn client_lam_viec_qua_may_host() {
     let e = Entry::remote(&h, &l[0]).unwrap();
     assert_eq!((e.name.as_str(), e.far().unwrap().1), ("shop", shop.id.as_str()));
     let kin = Entry::remote(&h, &json!({ "id": hidden.id })).unwrap();
-    assert!(err(ops::graph(&kin)).contains("không còn chia sẻ"));
+    assert!(err(ops::graph(&kin)).contains("no longer shares"));
 
     // ---- làm việc ----
     let g0 = ops::graph(&e).unwrap();
@@ -94,9 +94,9 @@ fn client_lam_viec_qua_may_host() {
 
     // ---- không chụp được, kể cả qua việc duyệt cho agent ----
     let p = format!("/p/{}/api", shop.id);
-    for (m, s) in [("POST", "jobs"), ("GET", "devices"), ("DELETE", "jobs/J-1")] { assert!(err(h.json(m, &format!("{p}/{s}"), Some(&json!({ "mode": "all" })))).contains("không chụp lại được"), "{m} {s}"); }
+    for (m, s) in [("POST", "jobs"), ("GET", "devices"), ("DELETE", "jobs/J-1")] { assert!(err(h.json(m, &format!("{p}/{s}"), Some(&json!({ "mode": "all" })))).contains("Capturing is not available"), "{m} {s}"); }
     let ask = svc.hub.ask(&shop.id, json!({ "kind": "approval", "text": "", "capture": {}, "count": 1, "devices": ["x"], "agent": "a" })).unwrap();
-    assert!(err(ops::answer_agent(&svc, &e, ask.str("id").unwrap(), "x", false, false)).contains("không chụp lại được"));
+    assert!(err(ops::answer_agent(&svc, &e, ask.str("id").unwrap(), "x", false, false)).contains("Capturing is not available"));
     ops::answer_agent(&svc, &e, ask.str("id").unwrap(), "", true, false).unwrap();
     assert!(svc.jobs(&shop.id).is_empty());
     assert!(h.json("GET", "/api/help", None).is_err() && h.json("POST", "/api/projects", Some(&json!({ "root": "/" }))).is_err());
@@ -114,20 +114,20 @@ fn client_lam_viec_qua_may_host() {
 
     // ---- nhật ký, thu hồi ----
     let log = share.history(50);
-    assert!(log.iter().any(|x| x.str("what").is_some_and(|w| w.starts_with("thêm N-"))) && log.iter().all(|x| x.str("name") == Some("Máy A")), "{log:?}");
-    assert!(said.lock().unwrap().iter().any(|m| m.contains("Máy A thêm EVD")));
+    assert!(log.iter().any(|x| x.str("what").is_some_and(|w| w.starts_with("added N-"))) && log.iter().all(|x| x.str("name") == Some("Máy A")), "{log:?}");
+    assert!(said.lock().unwrap().iter().any(|m| m.contains("Máy A added EVD")));
     let now = h.wait(&shop.id, "").unwrap();
     let (h2, pid) = (h.clone(), shop.id.clone());
     let t = std::thread::spawn(move || h2.wait(&pid, &now));
     std::thread::sleep(Duration::from_millis(400));
     share.revoke(&g.id).unwrap();
-    assert!(err(t.join().unwrap()).contains("thu hồi")); // đang chờ cũng bị ngắt
-    assert!(err(h.projects()).contains("thu hồi"));
+    assert!(err(t.join().unwrap()).contains("revoked by the host")); // đang chờ cũng bị ngắt
+    assert!(err(h.projects()).contains("revoked by the host"));
 
     // ---- tắt host, bỏ máy host ----
     share.stop();
     assert!(!share.online(&g.id));
-    assert!(err(h.projects()).contains("chưa bật host"));
+    assert!(err(h.projects()).contains("Hosting is not on"));
     remote::forget(&h.id).unwrap();
     assert!(list_hosts().is_empty() && !far.exists() && near.exists());
     svc.close();

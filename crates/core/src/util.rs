@@ -89,7 +89,7 @@ pub fn stamp(d: DateTime<Utc>) -> String {
 /// Giờ địa phương kiểu Việt: `09:15:00 25/12/2026`.
 pub fn local_time(s: &str) -> String {
     match parse_time(s) {
-        Some(d) => d.with_timezone(&Local).format("%H:%M:%S %-d/%-m/%Y").to_string(),
+        Some(d) => d.with_timezone(&Local).format(tr!("%b %-d, %Y %H:%M:%S", "%H:%M:%S %-d/%-m/%Y")).to_string(),
         None => "Invalid Date".into(),
     }
 }

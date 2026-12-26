@@ -1,4 +1,4 @@
-// Module thư viện tùy chọn. Cách nhanh hơn: copy MeatroFlow.kt vào module app.
+// Optional library module. Faster: copy MeatroFlow.kt into the app module.
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
@@ -16,7 +16,7 @@ android {
 }
 
 dependencies {
-    // Dùng phiên bản Compose của app (BOM), không kéo thêm phiên bản riêng.
+    // Uses the app's Compose version (BOM) and does not pull in its own.
     compileOnly(platform("androidx.compose:compose-bom:2024.10.00"))
     compileOnly("androidx.compose.ui:ui")
 }

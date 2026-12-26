@@ -1,12 +1,12 @@
 {
   "name": "meatro-tools",
   "owner": { "name": "meatro-flow" },
-  "description": "Meatro Flow: bản đồ màn hình + Maestro cho app native",
+  "description": "Meatro Flow: screen maps + Maestro for mobile and web apps",
   "plugins": [
     {
       "name": "meatro-flow",
       "source": "./plugins/meatro-flow",
-      "description": "Bản đồ màn hình, chụp lại đúng màn bằng Maestro, phiên bản ảnh, task theo màn cho dev và QC"
+      "description": "Screen map, recapture exactly the right screens with Maestro, screenshot versions, tasks by screen"
     }
   ]
 }

@@ -78,7 +78,7 @@ pub fn btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
 pub fn main_btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button { Button::new(id).label(label).small().primary() }
 pub fn danger_btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button { Button::new(id).label(label).small().danger() }
 /// Nút chụp lại, mở màn: tắt khi đang ở chế độ client.
-pub fn no_capture(b: Button, client: bool) -> Button { if client { b.disabled(true).tooltip("Chế độ client không chụp lại được") } else { b } }
+pub fn no_capture(b: Button, client: bool) -> Button { if client { b.disabled(true).tooltip(tr!("Capturing is not available in client mode", "Chế độ client không chụp lại được")) } else { b } }
 /// Nút chỉ có hình; `label` hiện khi rê chuột.
 pub fn icon_btn(id: impl Into<ElementId>, name: &str, label: &'static str) -> Button { Button::new(id).icon(icon(name)).ghost().small().tooltip(label).accessibility_label(label) }
 pub fn link(id: impl Into<ElementId>, s: impl Into<SharedString>) -> Stateful<Div> {

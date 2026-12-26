@@ -1,12 +1,12 @@
 #!/bin/sh
-# Lệnh mflow của plugin: chuyển sang mflow đi kèm app Meatro Flow R đã cài trên máy.
-# Đặt MFLOW_BIN để chỉ thẳng tới file mflow khác.
+# The plugin's mflow command: hands over to the mflow that comes with the installed Meatro Flow R app.
+# Set MFLOW_BIN to point to another mflow file.
 
-# Chỉ nhận file chạy thật. Script (#!) là plugin này, bản plugin khác hoặc CLI JS cũ.
+# Only accept a real binary. A script (#!) is this plugin, another copy of it, or the old JS CLI.
 ok() { [ -f "$1" ] && [ -x "$1" ] && [ "$(head -c 2 "$1" 2>/dev/null | tr -d '\0')" != '#!' ]; }
 
 if [ -n "$MFLOW_BIN" ]; then
-  ok "$MFLOW_BIN" || { echo "MFLOW_BIN không phải file mflow chạy được: $MFLOW_BIN" >&2; exit 127; }
+  ok "$MFLOW_BIN" || { echo "MFLOW_BIN is not a runnable mflow file: $MFLOW_BIN" >&2; exit 127; }
   exec "$MFLOW_BIN" "$@"
 fi
 for f in \
@@ -24,8 +24,8 @@ for d in $PATH; do
   for f in "$d/mflow" "$d/mflow.exe"; do ok "$f" && exec "$f" "$@"; done
 done
 cat >&2 <<'M'
-Chưa có lệnh mflow trên máy này. Plugin dùng mflow đi kèm app Meatro Flow R:
-  1. Cài app: https://github.com/dungkhoai/meatro-flow/releases/latest
-  2. Chạy lại lệnh. Đã cài ở chỗ khác thì đặt MFLOW_BIN=<đường dẫn tới mflow>.
+The mflow command is not on this computer. The plugin uses the mflow that comes with the Meatro Flow R app:
+  1. Install the app: https://github.com/dungkhoai/meatro-flow/releases/latest
+  2. Run the command again. If it is installed somewhere else, set MFLOW_BIN=<path to mflow>.
 M
 exit 127

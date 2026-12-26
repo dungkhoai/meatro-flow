@@ -1,0 +1,135 @@
+{
+  "id": "R-20261226-021331",
+  "label": "Web: first capture",
+  "trigger": "capture --all",
+  "device": null,
+  "git": null,
+  "startedAt": "2026-12-26T02:13:31.117Z",
+  "finishedAt": "2026-12-26T02:13:50.766Z",
+  "results": [
+    {
+      "screen": "cart@has_item",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 10463,
+      "flow": "order_success"
+    },
+    {
+      "screen": "products",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 10515,
+      "flow": "product"
+    },
+    {
+      "screen": "product",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 12552,
+      "flow": "product"
+    },
+    {
+      "screen": "checkout",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 12977,
+      "flow": "order_success"
+    },
+    {
+      "screen": "order_success",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 15411,
+      "flow": "order_success"
+    },
+    {
+      "screen": "cart@coupon_invalid",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 16157,
+      "flow": "cart@coupon_invalid"
+    },
+    {
+      "screen": "cart",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 17453,
+      "flow": "cart"
+    },
+    {
+      "screen": "products@search_empty",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 17819,
+      "flow": "products@search_empty"
+    },
+    {
+      "screen": "orders@empty",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 18188,
+      "flow": "orders@empty"
+    },
+    {
+      "screen": "home",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 18618,
+      "flow": "home"
+    },
+    {
+      "screen": "orders",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 18683,
+      "flow": "orders"
+    },
+    {
+      "screen": "login",
+      "status": "new",
+      "v": 1,
+      "from": null,
+      "diff": null,
+      "ms": 19047,
+      "flow": "login"
+    }
+  ],
+  "plan": {
+    "screens": 12,
+    "flows": 9,
+    "reusedSessions": 0
+  },
+  "mock": {
+    "hits": 20,
+    "misses": []
+  },
+  "counts": {
+    "total": 12,
+    "failed": 0,
+    "changed": 0,
+    "new": 12,
+    "same": 0
+  }
+}

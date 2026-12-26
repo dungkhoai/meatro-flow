@@ -44,10 +44,10 @@ fn save(p: &Project, images: &[Value]) -> Result<()> {
     std::fs::create_dir_all(files_dir(p))?;
     let dir = p.dir.join("qc");
     if !dir.join(".gitignore").exists() {
-        std::fs::write(dir.join(".gitignore"), "# Video thường nặng nên không commit. Bỏ các dòng này nếu muốn chia sẻ video qua git.\n*.mp4\n*.m4v\n*.mov\n*.webm\n*.part\n")?;
+        std::fs::write(dir.join(".gitignore"), "# Videos are usually large, so they are not committed. Remove these lines to share videos through git.\n*.mp4\n*.m4v\n*.mov\n*.webm\n*.part\n")?;
     }
     let tmp = dir.join(format!("images.yaml.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, format!("# Ảnh EVD. Lỗi khoanh trên ảnh nằm ở notes.yaml (image: E-…).\n{}", yaml::stringify_checked(&json!({ "images": images }), 0)?))?;
+    std::fs::write(&tmp, format!("# EVD images. Bugs marked on them are in notes.yaml (image: E-…).\n{}", yaml::stringify_checked(&json!({ "images": images }), 0)?))?;
     Ok(std::fs::rename(tmp, dir.join("images.yaml"))?)
 }
 
@@ -56,7 +56,7 @@ fn clean(p: &Project, patch: &Value) -> Result<Map<String, Value>> {
     let mut out = Map::new();
     if let Some(s) = patch.get("screen") {
         let s = s.as_str().unwrap_or("");
-        if !s.is_empty() && !p.screens.contains_key(s) { bail!("Không có màn \"{s}\"."); }
+        if !s.is_empty() && !p.screens.contains_key(s) { bail!("{}", trf!("No screen \"{s}\".", "Không có màn \"{s}\".")); }
         out.insert("screen".into(), if s.is_empty() { Value::Null } else { json!(s) });
     }
     for k in ["version", "note", "author"] {
@@ -91,7 +91,7 @@ pub struct NewImage {
 pub fn check_name(name: &str) -> Result<(bool, &'static str)> {
     match media_of(name) {
         Some(m) => Ok(m),
-        None => { let e = ext_of(name); bail!("Không nhận file {}. Dùng: {}", if e.is_empty() { "không có đuôi".into() } else { format!(".{e}") }, MEDIA.map(|m| format!(".{}", m.0)).join(" ")) }
+        None => { let e = ext_of(name); bail!("{}", trf!("{} files are not accepted. Use: {}", "Không nhận file {}. Dùng: {}", if e.is_empty() { tr!("without an extension", "không có đuôi").into() } else { format!(".{e}") }, MEDIA.map(|m| format!(".{}", m.0)).join(" "))) }
     }
 }
 /// Nơi để file đang tải lên, cùng ổ đĩa với chỗ lưu cuối để chỉ cần đổi tên.
@@ -109,17 +109,17 @@ fn add_inner(p: &Project, part: &Path, n: NewImage) -> Result<Value> {
     let (video, mime) = check_name(&n.name)?;
     let meta = clean(p, &n.meta)?;
     let size = std::fs::metadata(part)?.len();
-    if size == 0 { bail!("File rỗng."); }
-    if size > limit(video) { bail!("File quá lớn (tối đa {} MB).", limit(video) / 1024 / 1024); }
+    if size == 0 { bail!("{}", tr!("The file is empty.", "File rỗng.")); }
+    if size > limit(video) { bail!("{}", trf!("The file is too large (up to {} MB).", "File quá lớn (tối đa {} MB).", limit(video) / 1024 / 1024)); }
     let mut head = vec![];
     std::io::Read::read_to_end(&mut std::io::Read::take(std::fs::File::open(part)?, 16), &mut head)?;
     let ext = ext_of(&n.name);
-    if !sniff(&head, mime) { bail!("\"{}\" không phải file {ext} hợp lệ.", n.name); }
+    if !sniff(&head, mime) { bail!("{}", trf!("\"{}\" is not a valid {ext} file.", "\"{}\" không phải file {ext} hợp lệ.", n.name)); }
     let mut images = list_images(p)?;
     let src = match &n.from {
         Some((id, t)) => match images.iter().find(|e| e.str("id") == Some(id) && e.str("type") == Some("video")) {
             Some(e) => Some((e.clone(), *t)),
-            None => bail!("Không thấy video của khung hình này."),
+            None => bail!("{}", tr!("The video of this frame was not found.", "Không thấy video của khung hình này.")),
         },
         None => None,
     };
@@ -154,7 +154,7 @@ pub fn update_images(p: &Project, ids: &[String], patch: &Value) -> Result<Vec<V
     let c = clean(p, patch)?;
     let mut images = list_images(p)?;
     let miss: Vec<&str> = ids.iter().filter(|id| !images.iter().any(|e| e.str("id") == Some(id))).map(String::as_str).collect();
-    if ids.is_empty() || !miss.is_empty() { bail!("Không có ảnh {}.", miss.join(", ")); }
+    if ids.is_empty() || !miss.is_empty() { bail!("{}", trf!("No image {}.", "Không có ảnh {}.", miss.join(", "))); }
     let mine = |e: &Value| ids.iter().any(|i| e.str("id") == Some(i));
     for e in images.iter_mut().filter(|e| mine(e)) {
         let mut m = e.as_object().cloned().unwrap_or_default();
@@ -179,7 +179,7 @@ pub fn set_images(p: &mut Project, ids: &[String], patch: &Value) -> Result<Vec<
 pub fn delete_images(p: &Project, ids: &[String]) -> Result<Vec<String>> {
     let has = |v: Option<&str>| v.is_some_and(|v| ids.iter().any(|i| i == v));
     let busy: Vec<&str> = p.notes.iter().filter(|n| has(n.str("image")) && n.str("status") != Some("done")).filter_map(|n| n.str("id")).collect();
-    if !busy.is_empty() { bail!("Còn task chưa xong trên ảnh: {}. Đóng hoặc xóa task trước.", busy.join(", ")); }
+    if !busy.is_empty() { bail!("{}", trf!("Unfinished tasks on this image: {}. Close or delete them first.", "Còn task chưa xong trên ảnh: {}. Đóng hoặc xóa task trước.", busy.join(", "))); }
     let (gone, keep): (Vec<_>, Vec<_>) = list_images(p)?.into_iter().partition(|e| has(e.str("id")));
     save(p, &keep)?;
     for e in &gone { let _ = std::fs::remove_file(image_file(p, e)); }

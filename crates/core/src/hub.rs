@@ -66,7 +66,7 @@ impl Hub {
     /// Kiểm tra bằng `ok` và sửa trong cùng một lần khóa, để hai người không cùng trả lời một câu hỏi.
     fn change(&self, project: &str, id: &str, ok: impl FnOnce(&Value) -> Result<()>, patch: Value) -> Result<Value> {
         let mut i = self.i.lock().unwrap();
-        let Some(m) = self.thread(&mut i, project).messages.iter_mut().find(|m| m.str("id") == Some(id)) else { bail!("Không có tin {id}.") };
+        let Some(m) = self.thread(&mut i, project).messages.iter_mut().find(|m| m.str("id") == Some(id)) else { bail!("{}", trf!("No message {id}.", "Không có tin {id}.")) };
         ok(m)?;
         for (k, v) in patch.as_object().into_iter().flatten() { m[k] = v.clone(); }
         let m = m.clone();
@@ -84,7 +84,7 @@ impl Hub {
     /// Người dùng nhắn hoặc giao task cho agent.
     pub fn send(&self, project: &str, text: &str, task: Option<&str>, screen: Option<&str>) -> Result<Value> {
         let (text, task) = (text.trim(), task.filter(|t| !t.is_empty()));
-        if text.is_empty() && task.is_none() { bail!("Cần nội dung."); }
+        if text.is_empty() && task.is_none() { bail!("{}", tr!("The text is required.", "Cần nội dung.")); }
         if let Some(t) = task && let Some(m) = self.thread(&mut self.i.lock().unwrap(), project).messages.iter().find(|m| m.str("kind") == Some("task") && m.str("task") == Some(t) && m.str("status") == Some("new")) { return Ok(m.clone()); }
         self.add(project, json!({ "from": "user", "kind": if task.is_some() { "task" } else { "message" }, "text": text, "task": task, "screen": screen.filter(|s| !s.is_empty()), "status": "new" }))
     }
@@ -103,14 +103,14 @@ impl Hub {
     pub fn answer(&self, project: &str, id: &str, answer: &str, decline: bool) -> Result<Value> {
         let text = answer.trim();
         self.change(project, id, |m| {
-            if m.str("status") != Some("pending") { bail!("{id} đã được trả lời."); }
-            if !decline && text.is_empty() { bail!("Cần câu trả lời."); }
+            if m.str("status") != Some("pending") { bail!("{}", trf!("{id} has already been answered.", "{id} đã được trả lời.")); }
+            if !decline && text.is_empty() { bail!("{}", tr!("An answer is required.", "Cần câu trả lời.")); }
             Ok(())
         }, json!({ "status": if decline { "declined" } else { "answered" }, "answer": (!text.is_empty()).then_some(text), "answeredAt": now_iso() }))
     }
     /// Thu hồi tin chưa được agent nhận.
     pub fn withdraw(&self, project: &str, id: &str) -> Result<Value> {
-        self.change(project, id, |m| if m.str("from") != Some("user") || m.str("status") != Some("new") { bail!("Agent đã nhận tin này, không thu hồi được.") } else { Ok(()) }, json!({ "status": "withdrawn" }))
+        self.change(project, id, |m| if m.str("from") != Some("user") || m.str("status") != Some("new") { bail!("{}", tr!("The agent already picked up this message, so it cannot be withdrawn.", "Agent đã nhận tin này, không thu hồi được.")) } else { Ok(()) }, json!({ "status": "withdrawn" }))
     }
 
     /// Chờ tới khi `check` trả về giá trị, hết giờ, hoặc client ngắt kết nối (None).
@@ -127,7 +127,7 @@ impl Hub {
     }
     pub fn wait_answer(&self, project: &str, id: &str, limit: Duration, signal: &Signal) -> Result<Option<Value>> {
         self.wait(limit, signal, |i| match self.thread(i, project).messages.iter().find(|m| m.str("id") == Some(id)) {
-            None => bail!("Không có tin {id}."),
+            None => bail!("{}", trf!("No message {id}.", "Không có tin {id}.")),
             Some(m) => Ok((m.str("status") != Some("pending")).then(|| m.clone())),
         })
     }

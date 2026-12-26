@@ -26,13 +26,13 @@ pub struct Data {
     pub agent: Value,
 }
 
-pub fn group_of(s: &Value) -> &str { s.str("group").unwrap_or("Khác") }
+pub fn group_of(s: &Value) -> &str { s.str("group").unwrap_or(tr!("Other", "Khác")) }
 pub fn open_note(n: &Value) -> bool { n.str("status") != Some("done") }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Filter { All, Stale, Changed, Failed, NoShot, Tasks, Orphan }
 impl Filter {
-    pub const ALL: [(Filter, &str); 7] = [(Filter::All, "Tất cả"), (Filter::Stale, "Cần chụp lại"), (Filter::Changed, "Đổi ở lượt gần nhất"), (Filter::Failed, "Lỗi đường đi"), (Filter::NoShot, "Chưa có ảnh"), (Filter::Tasks, "Có task mở"), (Filter::Orphan, "Không có đường vào")];
+    pub fn all() -> [(Filter, &'static str); 7] { [(Filter::All, tr!("All", "Tất cả")), (Filter::Stale, tr!("Needs recapture", "Cần chụp lại")), (Filter::Changed, tr!("Changed in the last run", "Đổi ở lượt gần nhất")), (Filter::Failed, tr!("Path errors", "Lỗi đường đi")), (Filter::NoShot, tr!("No screenshot yet", "Chưa có ảnh")), (Filter::Tasks, tr!("Open tasks", "Có task mở")), (Filter::Orphan, tr!("Unreachable", "Không có đường vào"))] }
 }
 
 impl Data {
@@ -61,8 +61,8 @@ impl Data {
     pub fn reachable(&self) -> impl Iterator<Item = &Value> { self.screens.iter().filter(|s| !s["path"].is_null()) }
     /// Vấn đề của bản đồ và màn lỗi ở lượt chụp gần nhất: (là lỗi, màn, nội dung, từ đâu). Lỗi lên trước.
     pub fn problems(&self) -> Vec<(bool, Option<&str>, String, String)> {
-        let bad = self.screens.iter().filter_map(|s| { let r = &s["lastResult"]; (r.str("status") == Some("failed")).then(|| (true, s.str("id"), r.str("error").unwrap_or("").to_string(), "lượt chụp gần nhất".to_string())) });
-        let mut l: Vec<_> = bad.chain(self.issues.iter().map(|i| (i.str("level") == Some("error"), i.str("screen"), i.str("message").unwrap_or("").to_string(), i.str("file").unwrap_or("bản đồ màn hình").to_string()))).collect();
+        let bad = self.screens.iter().filter_map(|s| { let r = &s["lastResult"]; (r.str("status") == Some("failed")).then(|| (true, s.str("id"), r.str("error").unwrap_or("").to_string(), tr!("last run", "lượt chụp gần nhất").to_string())) });
+        let mut l: Vec<_> = bad.chain(self.issues.iter().map(|i| (i.str("level") == Some("error"), i.str("screen"), i.str("message").unwrap_or("").to_string(), i.str("file").unwrap_or(tr!("screen map", "bản đồ màn hình")).to_string()))).collect();
         l.sort_by_key(|x| !x.0);
         l
     }
@@ -101,7 +101,7 @@ impl Data {
     /// Nhãn trên mũi tên giữa hai màn liền nhau.
     pub fn hop(&self, a: &str, b: &str) -> Option<String> {
         if let Some(x) = self.actions(a).iter().find(|x| x.str("to") == Some(b)) { return Some(format!("“{}”", x.str("label").unwrap_or(""))); }
-        (self.base(a) == self.base(b)).then(|| "đổi trạng thái".into())
+        (self.base(a) == self.base(b)).then(|| tr!("change state", "đổi trạng thái").into())
     }
     pub fn next(&self, id: &str) -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = vec![];
@@ -149,8 +149,8 @@ pub fn region(n: &Value) -> Option<[f32; 4]> {
     let r = n.get("region")?;
     Some([r.f64("x")? as f32, r.f64("y")? as f32, r.f64("w")? as f32, r.f64("h")? as f32])
 }
-pub const STATUS: [(&str, &str); 4] = [("open", "Mở"), ("in_progress", "Đang làm"), ("review", "Chờ kiểm tra"), ("done", "Xong")];
-pub const TYPES: [(&str, &str); 4] = [("bug", "Lỗi"), ("design", "Thiết kế"), ("copy", "Nội dung chữ"), ("question", "Câu hỏi")];
+pub fn status() -> [(&'static str, &'static str); 4] { [("open", tr!("Open", "Mở")), ("in_progress", tr!("In progress", "Đang làm")), ("review", tr!("In review", "Chờ kiểm tra")), ("done", tr!("Done", "Xong"))] }
+pub fn types() -> [(&'static str, &'static str); 4] { [("bug", tr!("Bug", "Lỗi")), ("design", tr!("Design", "Thiết kế")), ("copy", tr!("Copy", "Nội dung chữ")), ("question", tr!("Question", "Câu hỏi"))] }
 pub fn label_of<'a>(l: &[(&str, &'a str)], k: &'a str) -> &'a str { l.iter().find(|x| x.0 == k).map_or(k, |x| x.1) }
 pub fn run_name(r: &Value) -> &str { r.str("label").filter(|l| !l.is_empty()).or(r.str("id")).unwrap_or("") }
 /// `v`: xóa ảnh rồi thêm ảnh khác có thể trùng tên, giờ thêm thì khác.
@@ -158,8 +158,8 @@ pub fn qc_url(e: &Value) -> String { format!("qc/files/{}?v={}", mflow_core::gra
 /// Câu dán vào agent: agent tự lấy ngữ cảnh và ảnh cắt qua MCP hoặc CLI.
 pub fn agent_prompt(n: &Value, s: Option<&Value>) -> String {
     let id = n.str("id").unwrap_or("");
-    let place = s.map_or("QC khoanh trên ảnh (chưa gắn màn)".into(), |s| format!("trên màn \"{}\" ({})", s.str("name").unwrap_or(""), s.str("id").unwrap_or("")));
-    format!("Sửa task {id} {place}: {}\nLấy vị trí trong code và ảnh vùng cần sửa bằng tool get_task của MCP meatro-flow (hoặc `mflow task {id}`), sửa xong thì resolve_task (hoặc `mflow resolve {id} \"<đã sửa gì>\"`).", n.str("text").unwrap_or(""))
+    let place = s.map_or(tr!("marked on an EVD image (no screen linked)", "QC khoanh trên ảnh (chưa gắn màn)").into(), |s| trf!("on screen \"{}\" ({})", "trên màn \"{}\" ({})", s.str("name").unwrap_or(""), s.str("id").unwrap_or("")));
+    trf!("Fix task {id} {place}: {}\nGet its place in the code and the image of the area to fix with the get_task tool of the meatro-flow MCP server (or `mflow task {id}`). When done, call resolve_task (or `mflow resolve {id} \"<what you changed>\"`).", "Sửa task {id} {place}: {}\nLấy vị trí trong code và ảnh vùng cần sửa bằng tool get_task của MCP meatro-flow (hoặc `mflow task {id}`), sửa xong thì resolve_task (hoặc `mflow resolve {id} \"<đã sửa gì>\"`).", n.str("text").unwrap_or(""))
 }
 
 /// Đọc ảnh, thu nhỏ còn cạnh dài `max`, đổi sang BGRA cho GPU.

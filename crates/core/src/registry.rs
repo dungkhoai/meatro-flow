@@ -117,7 +117,7 @@ fn change<T>(f: impl FnOnce(&mut Vec<Value>) -> Result<T>) -> Result<T> {
     let _file = guard.filter(|f| f.lock().is_ok()); // app và CLI cùng sửa danh sách
     let (file, mut l) = (config_dir().join("projects.json"), read());
     // File có mà không đúng dạng: dừng, đừng ghi đè mất danh sách.
-    if l.is_empty() && std::fs::read_to_string(&file).is_ok_and(|t| !t.trim().is_empty() && !serde_json::from_str::<Value>(&t).is_ok_and(|v| v["projects"].is_array())) { bail!("{} bị hỏng. Sửa hoặc xóa file này rồi thử lại.", file.display()); }
+    if l.is_empty() && std::fs::read_to_string(&file).is_ok_and(|t| !t.trim().is_empty() && !serde_json::from_str::<Value>(&t).is_ok_and(|v| v["projects"].is_array())) { bail!("{}", trf!("{} is damaged. Fix or delete the file, then try again.", "{} bị hỏng. Sửa hoặc xóa file này rồi thử lại.", file.display())); }
     let out = f(&mut l)?;
     let tmp = config_dir().join(format!("projects.json.{}.tmp", std::process::id()));
     write_json(&tmp, &json!({ "projects": l }))?;
@@ -187,7 +187,7 @@ pub fn add_project(dir: &Path) -> Result<Entry> {
             None => register(&p.root, None),
         };
     }
-    let Some(mut v) = forgotten(&abs) else { bail!("{} chưa phải là project. Thêm thư mục này trong app Meatro Flow hoặc chạy \"mflow init\" ở đó.", abs.display()) };
+    let Some(mut v) = forgotten(&abs) else { bail!("{}", trf!("{} is not a project yet. Add the folder in the Meatro Flow app or run \"mflow init\" there.", "{} chưa phải là project. Thêm thư mục này trong app Meatro Flow hoặc chạy \"mflow init\" ở đó.", abs.display())) };
     v["addedAt"] = json!(now_iso());
     let id = v.str("id").unwrap_or("").to_string();
     change(|l| { l.push(v); Ok(()) })?;
@@ -207,9 +207,9 @@ pub(crate) fn register(root: &Path, data: Option<(&str, &Path)>) -> Result<Entry
 /// Cập nhật một mục: tên, dấu repo, giờ mở, và thay đổi của `f`.
 pub(crate) fn save(id: &str, f: impl FnOnce(&mut Value)) -> Result<Entry> {
     change(|l| {
-        let Some(v) = l.iter_mut().find(|x| x.str("id") == Some(id)) else { bail!("Không có project {id} trong danh sách.") };
+        let Some(v) = l.iter_mut().find(|x| x.str("id") == Some(id)) else { bail!("{}", trf!("No project {id} in the list.", "Không có project {id} trong danh sách.")) };
         f(v);
-        let e = Entry::from_json(v).ok_or_else(|| crate::anyhow!("projects.json hỏng"))?;
+        let e = Entry::from_json(v).ok_or_else(|| crate::anyhow!("{}", tr!("projects.json is damaged", "projects.json hỏng")))?;
         if let Ok(p) = crate::project::load_from(&e.root, &e.dir()) { v["name"] = json!(p.app.name); }
         v["openedAt"] = json!(now_iso());
         if e.data.is_some() {
@@ -238,8 +238,8 @@ pub(crate) fn twins(e: &Entry) -> Vec<Entry> {
 pub fn remove_project(id_or_dir: &str) -> Result<Entry> {
     let abs = absolute(id_or_dir).to_string_lossy().into_owned();
     change(|l| {
-        let Some(k) = l.iter().position(|x| x.str("id") == Some(id_or_dir) || x.str("root") == Some(&abs)) else { bail!("Không có project {id_or_dir} trong danh sách.") };
-        Entry::from_json(&l.remove(k)).ok_or_else(|| crate::anyhow!("projects.json hỏng"))
+        let Some(k) = l.iter().position(|x| x.str("id") == Some(id_or_dir) || x.str("root") == Some(&abs)) else { bail!("{}", trf!("No project {id_or_dir} in the list.", "Không có project {id_or_dir} trong danh sách.")) };
+        Entry::from_json(&l.remove(k)).ok_or_else(|| crate::anyhow!("{}", tr!("projects.json is damaged", "projects.json hỏng")))
     })
 }
 

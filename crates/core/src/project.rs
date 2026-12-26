@@ -227,7 +227,7 @@ pub fn decl_hash(s: &Screen) -> String {
 pub fn require_project(dir: Option<&str>) -> Result<Project> {
     match locate(Path::new(dir.unwrap_or("."))) {
         Some(p) => load_from(&p.root, &p.dir),
-        None => bail!("Thư mục này chưa thuộc project nào. Chạy \"mflow init\" ở gốc source code của app, hoặc thêm trong app Meatro Flow."),
+        None => bail!("{}", tr!("This folder does not belong to a project. Run \"mflow init\" at the root of the app's source, or add it in the Meatro Flow app.", "Thư mục này chưa thuộc project nào. Chạy \"mflow init\" ở gốc source code của app, hoặc thêm trong app Meatro Flow.")),
     }
 }
 
@@ -263,7 +263,7 @@ fn read_defs(root: &Path, dir: &Path, raw: &Value) -> Result<(IndexMap<String, D
             }
             let source = show_path(root, &full);
             if let Some(d) = defs.get(id) {
-                issues.push((id.to_string(), format!("Màn \"{id}\" khai báo hai lần: {} và {source}.", d.source)));
+                issues.push((id.to_string(), trf!("Screen \"{id}\" is declared twice: {} and {source}.", "Màn \"{id}\" khai báo hai lần: {} và {source}.", d.source)));
                 continue;
             }
             defs.insert(id.to_string(), Def { def, source, folder: folder.clone() });
@@ -423,7 +423,7 @@ pub(crate) fn read_list(file: &Path, key: &str) -> Result<Vec<Value>> {
         Some(Value::Array(l)) => Ok(l.clone()),
         Some(Value::Null) => Ok(vec![]),
         None if v.as_object().is_some_and(Map::is_empty) => Ok(vec![]),
-        _ => bail!("{} sai dạng: cần danh sách nằm dưới khóa \"{key}:\".", file.display()),
+        _ => bail!("{}", trf!("{} has the wrong shape: a list is expected under \"{key}:\".", "{} sai dạng: cần danh sách nằm dưới khóa \"{key}:\".", file.display())),
     }
 }
 /// Mở file để khóa. Phải có quyền đọc: Windows không khóa được file chỉ mở để ghi nối.
@@ -456,7 +456,7 @@ pub fn edit<T>(root: &Path, f: impl FnOnce(&mut Project) -> Result<T>) -> Result
 
 pub fn save_notes(p: &Project) -> Result<()> {
     let head = format!(
-        "# Ghi chú và task theo màn hình. Sửa được bằng tay, bằng \"mflow note\" hoặc trên viewer.\n# status: {} · type: {}\n",
+        "# Notes and tasks per screen. Edit by hand, with \"mflow note\", or in the viewer.\n# status: {} · type: {}\n",
         NOTE_STATUSES.join(" | "), NOTE_TYPES.join(" | "),
     );
     let tmp = p.dir.join(format!("notes.yaml.{}.tmp", std::process::id()));
@@ -479,7 +479,7 @@ pub fn parse_region(input: Option<&Value>) -> Result<Option<Value>> {
     };
     let ok = parts.len() == 4 && parts.iter().all(|v| v.is_finite()) && parts[0] >= 0.0 && parts[1] >= 0.0 && parts[2] > 0.0 && parts[3] > 0.0
         && parts[0] + parts[2] <= 1.0001 && parts[1] + parts[3] <= 1.0001;
-    if !ok { bail!("region phải là x,y,w,h trong khoảng 0..1, ví dụ 0.1,0.6,0.8,0.1"); }
+    if !ok { bail!("{}", tr!("region must be x,y,w,h between 0 and 1, for example 0.1,0.6,0.8,0.1", "region phải là x,y,w,h trong khoảng 0..1, ví dụ 0.1,0.6,0.8,0.1")); }
     let r = |v: f64| num(js_round(v * 10000.0) / 10000.0);
     Ok(Some(json!({ "x": r(parts[0]), "y": r(parts[1]), "w": r(parts[2]), "h": r(parts[3]) })))
 }
@@ -505,11 +505,11 @@ impl NewNote {
 }
 
 fn check_type(t: &str) -> Result<()> {
-    if !NOTE_TYPES.contains(&t) { bail!("type phải là một trong: {}", NOTE_TYPES.join(", ")); }
+    if !NOTE_TYPES.contains(&t) { bail!("{}", trf!("type must be one of: {}", "type phải là một trong: {}", NOTE_TYPES.join(", "))); }
     Ok(())
 }
 fn check_status(s: &str) -> Result<()> {
-    if !NOTE_STATUSES.contains(&s) { bail!("status phải là một trong: {}", NOTE_STATUSES.join(", ")); }
+    if !NOTE_STATUSES.contains(&s) { bail!("{}", trf!("status must be one of: {}", "status phải là một trong: {}", NOTE_STATUSES.join(", "))); }
     Ok(())
 }
 /// 8 ký tự đầu hash của ảnh hiện tại: để biết vùng được khoanh trên bản ảnh nào.
@@ -519,11 +519,11 @@ fn shot_ref(p: &Project, screen: &str) -> Option<String> {
 
 pub fn add_note(p: &mut Project, n: NewNote) -> Result<Value> {
     match &n.screen {
-        Some(s) if !p.screens.contains_key(s) => bail!("Không có màn hình \"{s}\" trong screens.yaml."),
-        None if n.image.is_none() => bail!("Không có màn hình \"undefined\" trong screens.yaml."),
+        Some(s) if !p.screens.contains_key(s) => bail!("{}", trf!("No screen \"{s}\" in screens.yaml.", "Không có màn hình \"{s}\" trong screens.yaml.")),
+        None if n.image.is_none() => bail!("{}", tr!("No screen \"undefined\" in screens.yaml.", "Không có màn hình \"undefined\" trong screens.yaml.")),
         _ => {}
     }
-    if n.text.trim().is_empty() { bail!("Ghi chú cần có nội dung."); }
+    if n.text.trim().is_empty() { bail!("{}", tr!("The note needs some text.", "Ghi chú cần có nội dung.")); }
     let kind = n.kind.unwrap_or_else(|| "bug".into());
     check_type(&kind)?;
     let region = parse_region(n.region.as_ref())?;
@@ -550,12 +550,12 @@ pub fn add_note(p: &mut Project, n: NewNote) -> Result<Value> {
 
 /// Sửa một task; trường không có trong `patch` thì giữ nguyên, region null = bỏ vùng.
 pub fn update_note(p: &mut Project, id: &str, patch: &Value) -> Result<Value> {
-    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("Không có ghi chú {id}.") };
+    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("{}", trf!("No note {id}.", "Không có ghi chú {id}.")) };
     let mut n = p.notes[k].as_object().cloned().unwrap_or_default();
     let has_image = truthy(n.get("image"));
     if let Some(t) = patch.get("text") {
         let t = text_of(t);
-        if t.trim().is_empty() || patch["text"].is_null() { bail!("Ghi chú cần có nội dung."); }
+        if t.trim().is_empty() || patch["text"].is_null() { bail!("{}", tr!("The note needs some text.", "Ghi chú cần có nội dung.")); }
         n.insert("text".into(), json!(t.trim()));
     }
     if let Some(t) = patch.get("type") {
@@ -568,7 +568,7 @@ pub fn update_note(p: &mut Project, id: &str, patch: &Value) -> Result<Value> {
     }
     if let Some(s) = patch.get("screen") {
         let s = s.as_str().unwrap_or("");
-        if if s.is_empty() { !has_image } else { !p.screens.contains_key(s) } { bail!("Không có màn hình \"{s}\"."); }
+        if if s.is_empty() { !has_image } else { !p.screens.contains_key(s) } { bail!("{}", trf!("No screen \"{s}\".", "Không có màn hình \"{s}\".")); }
         if s.is_empty() { n.shift_remove("screen"); } else { n.insert("screen".into(), json!(s)); }
     }
     if let Some(e) = patch.get("element") {
@@ -591,7 +591,7 @@ pub fn update_note(p: &mut Project, id: &str, patch: &Value) -> Result<Value> {
 }
 
 pub fn delete_note(p: &mut Project, id: &str) -> Result<Value> {
-    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("Không có ghi chú {id}.") };
+    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("{}", trf!("No note {id}.", "Không có ghi chú {id}.")) };
     let n = p.notes.remove(k);
     save_notes(p)?;
     Ok(n)

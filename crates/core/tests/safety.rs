@@ -81,7 +81,7 @@ fn dang_chup_thi_khong_don_duoc() {
     let root = p.root.clone();
     capture(&mut p, &["home".into()], &opts(Arc::new(move |c| {
         let e = storage::clean(&load_project(&root)?, &["logs".into(), "versions".into()], Some(1.0), Some(0.0)).unwrap_err();
-        assert!(e.to_string().contains("Đang có lượt chụp"));
+        assert!(e.to_string().contains("is being captured"));
         give(c, 200);
         Ok(true)
     }))).unwrap();

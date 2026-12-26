@@ -75,19 +75,19 @@ impl Service {
 
     /// Người dùng bấm chụp hoặc mở màn.
     pub fn enqueue(&self, e: &Entry, mut r: Request) -> Result<(Job, bool, Vec<String>)> {
-        let Some(q) = self.queue(e) else { bail!("Job chụp ảnh đang tắt. Chạy: mflow serve --jobs") };
+        let Some(q) = self.queue(e) else { bail!("{}", tr!("Capture jobs are off. Run: mflow serve --jobs", "Job chụp ảnh đang tắt. Chạy: mflow serve --jobs")) };
         r.root = Some(e.root.clone());
         let platform = load_project(&e.root)?.app.platform;
         // Chụp xóa dữ liệu app: nhiều máy đang nối thì phải nói rõ máy nào, không để Maestro tự chọn.
         if platform != "web" && self.o.devices.is_none() && !self.o.auto_devices {
             let l = self.devices(&platform);
-            if r.devices.is_empty() && l.len() > 1 { bail!("Có nhiều máy đang nối. Chọn máy để chụp."); }
-            if r.devices.iter().any(|d| !l.contains(d)) { bail!("Máy đã chọn không còn kết nối."); }
+            if r.devices.is_empty() && l.len() > 1 { bail!("{}", tr!("Several devices are connected. Choose the ones to capture on.", "Có nhiều máy đang nối. Chọn máy để chụp.")); }
+            if r.devices.iter().any(|d| !l.contains(d)) { bail!("{}", tr!("The selected device is no longer connected.", "Máy đã chọn không còn kết nối.")); }
         }
         q.enqueue(r)
     }
     fn agent_job(&self, e: &Entry, capture: &Value, device: Option<&str>) -> Result<String> {
-        let Some(q) = self.queue(e) else { bail!("Chụp ảnh đang tắt. Mở app Meatro Flow hoặc chạy: mflow serve --jobs") };
+        let Some(q) = self.queue(e) else { bail!("{}", tr!("Capturing is off. Open the Meatro Flow app or run: mflow serve --jobs", "Chụp ảnh đang tắt. Mở app Meatro Flow hoặc chạy: mflow serve --jobs")) };
         let mut r = Request::from_json(capture);
         if r.mode == Mode::Open { r.mode = Mode::Screens; }
         (r.source, r.devices) = (Some("agent".into()), device.map(str::to_string).into_iter().collect());
@@ -97,10 +97,10 @@ impl Service {
     /// Agent xin chụp: web chạy luôn (không đụng thiết bị); app native hỏi người dùng, trừ khi họ đã cho phép máy đó.
     pub fn request_capture(&self, e: &Entry, p: &Project, mut capture: Value, count: usize, reason: Option<&str>, agent: &str) -> Result<Asked> {
         capture["root"] = json!(e.root); // agent có thể đang làm ở worktree khác với source app đang mở
-        if !self.o.jobs { bail!("Chụp ảnh đang tắt (server chạy không có --jobs). Nhờ người dùng mở app Meatro Flow, hoặc chạy: mflow serve --jobs"); }
+        if !self.o.jobs { bail!("{}", tr!("Capturing is off (the server runs without --jobs). Ask the user to open the Meatro Flow app, or run: mflow serve --jobs", "Chụp ảnh đang tắt (server chạy không có --jobs). Nhờ người dùng mở app Meatro Flow, hoặc chạy: mflow serve --jobs")); }
         if p.app.is_web() { return Ok(Asked::Job(self.agent_job(e, &capture, None)?)); }
         let l = self.devices(&p.app.platform);
-        if l.is_empty() { bail!("Không thấy thiết bị {} nào. Nhờ người dùng mở emulator/simulator hoặc cắm máy rồi gọi lại.", if p.app.platform == "ios" { "iOS" } else { "Android" }); }
+        if l.is_empty() { bail!("{}", trf!("No {} device found. Ask the user to start an emulator/simulator or plug in a device, then call again.", "Không thấy thiết bị {} nào. Nhờ người dùng mở emulator/simulator hoặc cắm máy rồi gọi lại.", if p.app.platform == "ios" { "iOS" } else { "Android" })); }
         if let Some(d) = self.hub.allowed(&e.id).filter(|d| l.contains(d)) { return Ok(Asked::Job(self.agent_job(e, &capture, Some(&d))?)); }
         let m = self.hub.ask(&e.id, json!({ "kind": "approval", "text": reason.unwrap_or(""), "capture": compact(capture), "count": count, "devices": l, "agent": agent }))?;
         Ok(Asked::Message(m.str("id").unwrap_or("").into()))
@@ -108,7 +108,7 @@ impl Service {
     /// Người dùng trả lời câu hỏi hoặc duyệt chụp. remember: lần sau chụp trên máy này không hỏi lại.
     pub fn answer(&self, e: &Entry, id: &str, answer: &str, decline: bool, remember: bool) -> Result<Value> {
         if let Some(m) = self.hub.get(&e.id, id).filter(|m| m.str("kind") == Some("approval") && m.str("status") == Some("pending") && !decline) {
-            if !m.arr("devices").iter().any(|d| d.as_str() == Some(answer)) { bail!("Chọn một thiết bị trong danh sách."); }
+            if !m.arr("devices").iter().any(|d| d.as_str() == Some(answer)) { bail!("{}", tr!("Choose a device from the list.", "Chọn một thiết bị trong danh sách.")); }
             let job = self.agent_job(e, &m["capture"], Some(answer))?;
             self.hub.update(&e.id, id, json!({ "job": job }))?;
             if remember { self.hub.allow(&e.id, Some(answer)); }
@@ -136,11 +136,11 @@ pub fn resolve_project(r: Option<&str>) -> Result<Entry> {
     let roots = |l: &[&Entry]| l.iter().map(|p| p.root.display().to_string()).collect::<Vec<_>>().join(", ");
     let Some(r) = r.filter(|r| !r.is_empty()) else {
         if all.len() == 1 { return Ok(all[0].clone()); }
-        bail!("Cần `project` (đường dẫn thư mục app).{}", if all.is_empty() { String::new() } else { format!(" Đang có: {}", roots(&all.iter().collect::<Vec<_>>())) });
+        bail!("{}", trf!("`project` is required (path of the app folder).{}", "Cần `project` (đường dẫn thư mục app).{}", if all.is_empty() { String::new() } else { trf!(" Available: {}", " Đang có: {}", roots(&all.iter().collect::<Vec<_>>())) }));
     };
     if let Some(e) = get_project(r) { return Ok(e); }
     let path = std::path::Path::new(r);
-    if !path.is_absolute() { bail!("Không có project \"{r}\". Truyền đường dẫn tuyệt đối tới thư mục app, hoặc id từ list_projects."); }
+    if !path.is_absolute() { bail!("{}", trf!("No project \"{r}\". Pass the absolute path of the app folder, or an id from list_projects.", "Không có project \"{r}\". Truyền đường dẫn tuyệt đối tới thư mục app, hoặc id từ list_projects.")); }
     if let Some(p) = locate(path) {
         return match p.entry {
             // Source đã ghi trong danh sách không còn: dùng luôn chỗ agent đang làm.
@@ -152,7 +152,7 @@ pub fn resolve_project(r: Option<&str>) -> Result<Entry> {
     let inside = crate::registry::inside(&normalize(path));
     match inside.len() {
         1 => Ok(inside[0].clone()),
-        0 => bail!("{r} chưa có trong Meatro Flow. Người dùng muốn tích hợp Meatro Flow thì đọc guide topic \"setup\" rồi gọi init_project."),
-        _ => bail!("Trong {r} có nhiều project, chọn một: {}", roots(&inside.iter().collect::<Vec<_>>())),
+        0 => bail!("{}", trf!("{r} is not in Meatro Flow yet. If the user wants to integrate Meatro Flow, read guide topic \"setup\" and call init_project.", "{r} chưa có trong Meatro Flow. Người dùng muốn tích hợp Meatro Flow thì đọc guide topic \"setup\" rồi gọi init_project.")),
+        _ => bail!("{}", trf!("{r} contains several projects, choose one: {}", "Trong {r} có nhiều project, chọn một: {}", roots(&inside.iter().collect::<Vec<_>>()))),
     }
 }

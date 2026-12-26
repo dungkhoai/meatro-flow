@@ -31,14 +31,14 @@ pub fn stringify_checked(v: &Value, width: usize) -> Result<String> {
         }
     }
     let t = stringify(v, width);
-    match parse(&t) { Ok(back) if same(v, &back) => Ok(t), _ => Err(anyhow!("Nội dung có ký tự không lưu được, chưa ghi gì. Xóa ký tự lạ rồi thử lại.")) }
+    match parse(&t) { Ok(back) if same(v, &back) => Ok(t), _ => Err(anyhow!("{}", tr!("The text contains a character that cannot be saved, nothing was written. Remove it and try again.", "Nội dung có ký tự không lưu được, chưa ghi gì. Xóa ký tự lạ rồi thử lại."))) }
 }
 /// File không có thì coi như rỗng (`{}`).
 pub fn read(file: &Path) -> Result<Value> {
     if !file.exists() {
         return Ok(Value::Object(Map::new()));
     }
-    let v = parse(&std::fs::read_to_string(file)?).map_err(|e| anyhow!("Lỗi cú pháp YAML trong {}: {e}", file.display()))?;
+    let v = parse(&std::fs::read_to_string(file)?).map_err(|e| anyhow!("{}", trf!("YAML syntax error in {}: {e}", "Lỗi cú pháp YAML trong {}: {e}", file.display())))?;
     Ok(if v.is_null() { Value::Object(Map::new()) } else { v })
 }
 

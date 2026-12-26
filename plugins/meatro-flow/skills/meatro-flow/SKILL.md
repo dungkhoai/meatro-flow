@@ -1,24 +1,24 @@
 ---
 name: meatro-flow
-description: Giữ bản đồ màn hình Meatro Flow khớp với code app Android/iOS native hoặc app web. Dùng khi tạo, sửa, đổi tên hoặc xóa một màn hình, trang/route, dialog, bottom sheet, modal; khi thêm hoặc đổi nút, tab, ô danh sách gây chuyển màn; khi đổi navigation, deep link, điều kiện vào màn (đăng nhập, dữ liệu); khi người dùng báo lỗi hoặc muốn ghi chú trên một màn hình; khi cần chụp lại ảnh màn hình, mở app tới một màn, hoặc hỏi "màn X vào từ đâu". Chỉ áp dụng cho app đã có project Meatro Flow - code có mflowScreen/mflowAction, repo có .mflow/, hoặc lệnh `mflow where` in ra thư mục.
+description: Keep the Meatro Flow screen map in step with the code of a native Android/iOS app or a web app. Use when creating, editing, renaming or deleting a screen, page/route, dialog, bottom sheet or modal; when adding or changing a button, tab or list item that navigates; when changing navigation, a deep link or the conditions to enter a screen (sign-in, data); when the user reports a problem or wants a note on a screen; when screenshots need recapturing, the app should open at a screen, or someone asks "how do I get to screen X". Only for apps that already have a Meatro Flow project - the code has mflowScreen/mflowAction, the repo has .mflow/, or `mflow where` prints a folder.
 ---
 
 # Meatro Flow
 
-1. Chạy `mflow where` trong repo để biết thư mục dữ liệu của project.
-   - Báo chưa thuộc project nào: app này không dùng Meatro Flow, bỏ qua skill và làm tiếp việc đang làm. Người dùng
-     đang muốn tích hợp thì chỉ `/meatro-flow:setup`.
-   - Báo chưa có lệnh `mflow`: đưa người dùng link cài app trong thông báo, không tự cài.
-2. Chạy `mflow guide overview` và làm theo. Đọc một lần mỗi phiên, trước khi sửa màn hình hay bản đồ.
-3. Mục khác chỉ đọc khi cần tới:
+1. Run `mflow where` in the repo to find the project's data folder.
+   - It says the folder is not in any project: this app does not use Meatro Flow, ignore this skill and carry on. If the user
+     wants to integrate it, point to `/meatro-flow:setup`.
+   - It says there is no `mflow` command: give the user the install link from the message, do not install it yourself.
+2. Run `mflow guide overview` and follow it. Read it once per session, before editing screens or the map.
+3. Read the other topics only when you need them:
 
-| Việc | Lệnh |
+| Task | Command |
 | --- | --- |
-| Cú pháp file màn, trạng thái, subflow | `mflow guide screens-yaml` |
-| Mẫu code gắn id | `mflow guide android`, `ios` hoặc `web` |
-| Mock API | `mflow guide mocks` |
-| Chụp ảnh, đọc lỗi, màn chập chờn | `mflow guide capture` |
-| Sửa task được giao | `mflow guide tasks` |
+| Syntax of screen files, states, subflows | `mflow guide screens-yaml` |
+| Code samples for attaching ids | `mflow guide android`, `ios` or `web` |
+| API mocks | `mflow guide mocks` |
+| Capturing, reading failures, flaky screens | `mflow guide capture` |
+| Fixing an assigned task | `mflow guide tasks` |
 
-Phiên này có tool MCP của Meatro Flow (`find_screens`, `show_screen`, `capture`…) thì dùng tool thay cho lệnh, và lấy hướng dẫn bằng
-tool `guide`.
+If this session has Meatro Flow's MCP tools (`find_screens`, `show_screen`, `capture`…), use the tools instead of the commands and get the guide with
+the `guide` tool. Reply in the language the user writes in.

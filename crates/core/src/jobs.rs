@@ -41,7 +41,7 @@ pub enum Mode { #[default] Screens, Stale, All, Open }
 impl Mode {
     pub fn parse(s: Option<&str>) -> Self { match s { Some("stale") => Self::Stale, Some("all") => Self::All, Some("open") => Self::Open, _ => Self::Screens } }
     pub fn key(self) -> &'static str { match self { Self::Screens => "screens", Self::Stale => "stale", Self::All => "all", Self::Open => "open" } }
-    fn label(self) -> &'static str { match self { Self::Screens => "Chụp lại màn đã chọn", Self::Stale => "Chụp màn cần chụp lại", Self::All => "Chụp lại tất cả", Self::Open => "Mở màn" } }
+    fn label(self) -> &'static str { match self { Self::Screens => tr!("Recapture selected screens", "Chụp lại màn đã chọn"), Self::Stale => tr!("Capture screens that need it", "Chụp màn cần chụp lại"), Self::All => tr!("Recapture everything", "Chụp lại tất cả"), Self::Open => tr!("Open screen", "Mở màn") } }
 }
 #[derive(Clone, Default, Debug)]
 pub struct Request { pub mode: Mode, pub screens: Vec<String>, pub label: Option<String>, pub build: bool, pub source: Option<String>, pub devices: Vec<String>, /// Source code để build và đối chiếu, khi agent làm ở worktree khác.
@@ -132,13 +132,13 @@ impl Queue {
         union(&mut screens, r.screens);
         if matches!(r.mode, Mode::Screens | Mode::Open) {
             let bad: Vec<&String> = screens.iter().filter(|s| !p.screens.contains_key(*s)).collect();
-            if !bad.is_empty() { bail!("Không có màn: {}", bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")); }
-            if screens.is_empty() { bail!("Cần ít nhất một màn."); }
+            if !bad.is_empty() { bail!("{}", trf!("No such screen: {}", "Không có màn: {}", bad.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))); }
+            if screens.is_empty() { bail!("{}", tr!("At least one screen is required.", "Cần ít nhất một màn.")); }
             if r.mode == Mode::Open { screens.truncate(1); }
         }
         let build = r.build && p.app.build.is_some();
         let mut i = self.i.lock().unwrap();
-        if i.closed { bail!("Project đã bị bỏ khỏi danh sách."); }
+        if i.closed { bail!("{}", tr!("The project was removed from the list.", "Project đã bị bỏ khỏi danh sách.")); }
         let mut skipped = vec![];
         if r.mode == Mode::Screens && !build && let Some(run) = i.jobs.iter().find(|j| j.status == "running" && j.mode != Mode::Open && !j.build && j.root == root && j.devices == r.devices) {
             let pending = run.pending.clone().unwrap_or_default();
@@ -175,7 +175,7 @@ impl Queue {
 
     pub fn cancel(&self, id: &str) -> Result<Job> {
         let mut i = self.i.lock().unwrap();
-        let Some(j) = i.jobs.iter_mut().find(|j| j.id == id) else { bail!("Không có job {id}.") };
+        let Some(j) = i.jobs.iter_mut().find(|j| j.id == id) else { bail!("{}", trf!("No job {id}.", "Không có job {id}.")) };
         if j.status == "queued" { (j.status, j.finished) = ("cancelled", Some(now_iso())); }
         if j.status == "running" { j.signal.abort(); }
         let j = j.clone();
@@ -206,7 +206,7 @@ impl Queue {
             let job = { let mut i = self.i.lock().unwrap(); i.jobs.iter_mut().find(|j| j.id == id && j.status == "queued").map(|j| { (j.status, j.started, j.waiting_for) = ("running", Some(now_iso()), None); j.clone() }) };
             let Some(job) = job else { continue };
             self.close_opened(); // job mới dùng lại thiết bị: server mock của màn đang mở không còn ý nghĩa
-            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(&job))).unwrap_or_else(|_| Err(crate::anyhow!("Lỗi trong mflow (panic).")));
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(&job))).unwrap_or_else(|_| Err(crate::anyhow!("{}", tr!("Internal mflow error (panic).", "Lỗi trong mflow (panic)."))));
             self.edit(&id, |j| {
                 match r { Ok(s) => j.status = s, Err(_) if j.signal.aborted() => j.status = "cancelled", Err(e) => { j.status = "failed"; j.log.push_back(format!("✗ {e}")); j.error = Some(e.to_string()); } }
                 j.finished = Some(now_iso());
@@ -229,7 +229,7 @@ impl Queue {
         let mut p = load_project(&j.root)?;
         let ids = self.screens_of(&p, j)?;
         self.edit(&j.id, |x| x.screens = Some(ids.clone()));
-        if ids.is_empty() { self.edit(&j.id, |x| x.log.push_back("Không có màn nào cần chụp.".into())); return Ok("done"); }
+        if ids.is_empty() { self.edit(&j.id, |x| x.log.push_back(tr!("No screens need capturing.", "Không có màn nào cần chụp.").into())); return Ok("done"); }
         let (me, id) = (self.clone(), j.id.clone());
         let on_log: OnLog = Arc::new(move |l, lane, _| me.edit(&id, |x| {
             x.log.push_back(lane.map_or_else(|| l.to_string(), |t| format!("[{t}] {l}")));
@@ -245,7 +245,7 @@ impl Queue {
         }
         self.edit(&j.id, |x| x.progress = Some(json!({ "total": ids.len(), "done": 0, "failed": 0, "current": [], "flows": 0 })));
         let names = ids.iter().take(3).map(|s| p.screens[s].name.as_str()).collect::<Vec<_>>().join(", ");
-        let auto = if j.mode == Mode::Screens { format!("Chụp lại: {names}{}", if ids.len() > 3 { format!(" +{}", ids.len() - 3) } else { String::new() }) } else { format!("{} ({} màn)", j.mode.label(), ids.len()) };
+        let auto = if j.mode == Mode::Screens { trf!("Recapture: {names}{}", "Chụp lại: {names}{}", if ids.len() > 3 { format!(" +{}", ids.len() - 3) } else { String::new() }) } else { trf!("{} ({} screen‹s›)", "{} ({} màn)", j.mode.label(), ids.len()) };
         let (me, id, total) = (self.clone(), j.id.clone(), ids.len());
         let on_progress: OnProgress = Arc::new(move |r| {
             let failed = r.failed().len();
@@ -266,7 +266,7 @@ pub fn watch(q: &Arc<Queue>, log: Arc<dyn Fn(&str) + Send + Sync>) -> Result<()>
     let mut files: Vec<PathBuf> = p.screens.values().flat_map(|s| s.files.iter().map(|f| resolve(&q.root, f))).collect();
     files.sort();
     files.dedup();
-    log(&format!("[watch] {}: theo dõi {} file", q.name, files.len()));
+    log(&trf!("[watch] {}: watching {} file‹s›", "[watch] {}: theo dõi {} file", q.name, files.len()));
     let q = q.clone();
     std::thread::spawn(move || {
         let read = || -> HashMap<&PathBuf, Option<f64>> { files.iter().map(|f| (f, mtime_ms(f))).collect() };
@@ -278,8 +278,8 @@ pub fn watch(q: &Arc<Queue>, log: Arc<dyn Fn(&str) + Send + Sync>) -> Result<()>
             quiet = quiet.map(|n| n + 1);
             if quiet == Some(4) {
                 quiet = None;
-                match q.enqueue(Request { mode: Mode::Stale, build: true, source: Some("watch".into()), label: Some("Tự chụp sau khi sửa code".into()), ..Default::default() }) {
-                    Ok((j, merged, _)) => log(&format!("[watch] {}: code đổi → {} {}", q.name, if merged { "gộp vào" } else { "tạo" }, j.id)),
+                match q.enqueue(Request { mode: Mode::Stale, build: true, source: Some("watch".into()), label: Some(tr!("Captured after code changes", "Tự chụp sau khi sửa code").into()), ..Default::default() }) {
+                    Ok((j, merged, _)) => log(&trf!("[watch] {}: code changed → {} {}", "[watch] {}: code đổi → {} {}", q.name, if merged { tr!("added to", "gộp vào") } else { tr!("created", "tạo") }, j.id)),
                     Err(e) => log(&format!("[watch] {}: {e}", q.name)),
                 }
             }

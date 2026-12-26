@@ -16,6 +16,6 @@ impl Store {
         let v = v.into();
         if self.0.get(k) == Some(&v) { return; }
         self.0[k] = v;
-        if let Err(e) = write_json(&config_dir().join("app-r.json"), &self.0) { eprintln!("Không lưu được tùy chọn: {e}"); }
+        if let Err(e) = write_json(&config_dir().join("app-r.json"), &self.0) { eprintln!("{}", trf!("Could not save settings: {e}", "Không lưu được tùy chọn: {e}")); }
     }
 }

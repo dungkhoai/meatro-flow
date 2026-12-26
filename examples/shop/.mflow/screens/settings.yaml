@@ -1,8 +1,8 @@
-# Màn "settings" (id = tên file). Code gắn screen_settings vào view gốc. Cú pháp: references/screens-yaml.md
+# Screen "settings" (id = file name). The code puts screen_settings on the root view. Syntax: references/screens-yaml.md
 
-name: Cài đặt
-group: Tài khoản
+name: Settings
+group: Account
 files: [app/src/main/java/com/example/shop/settings/SettingsScreen.kt]
 requires: [login]
 actions:
-  - {id: btn_logout, label: Đăng xuất, to: login}
+  - {id: btn_logout, label: Sign out, to: login}

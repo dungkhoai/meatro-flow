@@ -1,5 +1,13 @@
 # Thay đổi
 
+## Chưa phát hành
+
+- **Mặc định tiếng Anh**: app, `mflow`, MCP, hướng dẫn cho agent, plugin và file mẫu của `mflow init` đều bằng tiếng Anh. App và `mflow`
+  đổi sang tiếng Việt được: bấm tên ngôn ngữ ở thanh trạng thái, hoặc `mflow lang vi`. App đổi ngay, không cần mở lại.
+- README tiếng Anh (`README.md`), bản tiếng Việt ở `README.vi.md`. App mẫu và ảnh minh họa cũng chuyển sang tiếng Anh.
+- Ai đang dùng tiếng Việt: sau khi cập nhật cần đổi lại ngôn ngữ một lần. Giao diện bản web vẫn là tiếng Việt, nhưng thông báo lỗi do
+  server trả về theo ngôn ngữ đã chọn.
+
 ## 0.6.0
 
 - **Meatro Flow R**: viết lại bằng Rust toàn bộ app desktop, CLI `mflow`, MCP, server mock và hàng đợi chụp. Giao diện gpui-kit, không còn Electron.

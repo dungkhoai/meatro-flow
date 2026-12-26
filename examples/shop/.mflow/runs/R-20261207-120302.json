@@ -222,7 +222,7 @@
     {
       "screen": "order_history",
       "status": "failed",
-      "error": "Maestro dừng giữa đường. Kẹt khi bấm menu_orders trên màn profile.",
+      "error": "Maestro stopped partway. Stuck when tapping menu_orders on screen profile.",
       "failure": {
         "step": "tapOnElement: Tap on id: menu_orders",
         "error": "Element not found: Id matching regex: menu_orders",
@@ -235,7 +235,7 @@
         "shot": "R-20261207-120302/order_history/screenshot-failed.png",
         "log": null
       },
-      "path": "[chạy trước: login] Mở app → Trang chủ (home) → bấm \"Tài khoản\" [tab_profile] → Tài khoản (profile) → bấm \"Đơn hàng của tôi\" [menu_orders] → Lịch sử đơn hàng (order_history)",
+      "path": "[runs first: login] Open the app → Home (home) → tap \"Account\" [tab_profile] → Account (profile) → tap \"My orders\" [menu_orders] → Order history (order_history)",
       "ms": 1
     },
     {

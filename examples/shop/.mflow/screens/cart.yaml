@@ -1,26 +1,26 @@
-# Màn "cart" (id = tên file). Code gắn screen_cart vào view gốc. Cú pháp: references/screens-yaml.md
+# Screen "cart" (id = file name). The code puts screen_cart on the root view. Syntax: references/screens-yaml.md
 
-name: Giỏ hàng
-group: Mua hàng
+name: Cart
+group: Shopping
 files: [app/src/main/java/com/example/shop/cart/CartScreen.kt]
 requires: [login]
-defaultState: Giỏ trống # ảnh của chính màn: tài khoản test chưa có hàng
+defaultState: Empty cart # image of the screen itself: the test account has no items
 ready: txt_cart_empty
 actions: []
 states:
   has_item:
-    # trạng thái do dữ liệu: seed giỏ có hàng
-    name: Có hàng
+    # state from data: seed a cart with items
+    name: With items
     requires: [cart_has_item]
     ready: cell_cart_item
     actions:
-      - {id: btn_checkout, label: Thanh toán, to: checkout}
+      - {id: btn_checkout, label: Checkout, to: checkout}
   coupon_invalid:
-    # từ trạng thái có hàng, nhập mã sai
-    name: Mã giảm giá sai
+    # from the state with items, enter a wrong code
+    name: Invalid coupon
     from: has_item
     steps:
       - tapOn: {id: input_coupon}
-      - inputText: SAIMA
+      - inputText: WRONGCODE
       - tapOn: {id: btn_apply_coupon}
     ready: txt_coupon_error

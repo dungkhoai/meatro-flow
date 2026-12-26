@@ -9,7 +9,7 @@ Mỗi mục một dòng, mục mới ở trên cùng:
 
 ## Cần port
 
-(chưa có)
+- [ ] 2026-12-26 · tính năng · mọi trang · app mặc định tiếng Anh, đổi Anh/Việt ngay ở thanh trạng thái; web chỉ có tiếng Việt và thông báo lỗi từ server hiện theo ngôn ngữ đã chọn (mặc định tiếng Anh) nên đang lẫn hai thứ tiếng. `/api/help` đang cố định tiếng Việt cho web, khi port thì trả theo ngôn ngữ · `crates/core/src/lang.rs`, `crates/core/src/http.rs`, `crates/app/src/frame.rs`
 
 ## Khác nhau có chủ ý, không port
 

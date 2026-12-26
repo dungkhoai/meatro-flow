@@ -1,12 +1,13 @@
 ---
-description: Tích hợp Meatro Flow vào app Android/iOS/web đang mở - tạo project, thêm SDK, khai báo các màn hình và nút chuyển màn từ code.
-argument-hint: "[android|ios|web] [app id hoặc url]"
+description: Integrate Meatro Flow into the open Android/iOS/web app - create a project, add the SDK, declare the screens and navigation buttons from the code.
+argument-hint: "[android|ios|web] [app id or url]"
 disable-model-invocation: true
 ---
 
-# Tích hợp Meatro Flow vào app này
+# Integrate Meatro Flow into this app
 
-Tham số người dùng đưa: `$ARGUMENTS` (có thể trống).
+Arguments from the user: `$ARGUMENTS` (may be empty).
 
-Chạy `mflow guide setup` rồi làm theo từng bước. Lệnh `mflow` báo chưa có trên máy thì đưa người dùng link cài app và dừng.
-Kết thúc thì đề xuất `/meatro-flow:capture --all` để chụp lần đầu (cần thiết bị, sẽ xóa dữ liệu app) và `/meatro-flow:viewer` để xem sơ đồ.
+Run `mflow guide setup` and follow it step by step. If `mflow` says it is not on this computer, give the user the link to install the app and stop.
+At the end suggest `/meatro-flow:capture --all` for the first capture (needs a device, erases the app's data) and `/meatro-flow:viewer` to see the map.
+Reply in the language the user writes in.

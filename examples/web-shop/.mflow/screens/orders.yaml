@@ -1,14 +1,14 @@
-# Màn "orders" (id = tên file). Code gắn screen_orders vào view gốc. Cú pháp: references/screens-yaml.md
+# Screen "orders" (id = file name). The code puts screen_orders on the root view. Syntax: references/screens-yaml.md
 
-name: Đơn hàng
-group: Tài khoản
+name: Orders
+group: Account
 files: [src/app.js]
 requires: [login]
 deepLink: /orders
-timeout: 10000 # API chậm: SDK gắn screen_orders__loading trong lúc tải
+timeout: 10000 # slow API: the SDK sets screen_orders__loading while loading
 ready: cell_order
 states:
   empty:
-    name: Chưa có đơn
+    name: No orders yet
     requires: [orders_empty]
     ready: txt_orders_empty

@@ -1,6 +1,8 @@
 //! Meatro Flow R: app desktop bằng Rust, giao diện gpui-kit. Một app quản lý mọi project trên máy;
 //! dữ liệu nằm ở `~/.meatro-flow/projects/`, agent nối vào qua MCP do app mở sẵn.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+#[macro_use(tr, trf)]
+extern crate mflow_core;
 mod agent;
 mod app;
 mod data;
@@ -37,7 +39,7 @@ fn only_one() -> Option<std::fs::File> {
     let f = std::fs::File::create(config_dir().join("app-r.lock")).ok()?;
     if f.try_lock().is_ok() { return Some(f); }
     let _ = std::fs::write(config_dir().join("app-r.show"), "");
-    println!("{NAME} đang chạy, đã gọi cửa sổ ra.");
+    println!("{}", trf!("{NAME} is already running, brought its window to the front.", "{NAME} đang chạy, đã gọi cửa sổ ra."));
     std::process::exit(0)
 }
 

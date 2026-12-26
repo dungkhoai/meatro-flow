@@ -4,7 +4,7 @@
   "status": 200,
   "delay": 800,
   "body": [
-    { "id": "DH-1024", "items": 2, "total": 498000, "status": "Đang giao" },
-    { "id": "DH-1019", "items": 1, "total": 149000, "status": "Đã giao" }
+    { "id": "SO-1024", "items": 2, "total": 49.8, "status": "Shipping" },
+    { "id": "SO-1019", "items": 1, "total": 14.9, "status": "Delivered" }
   ]
 }

@@ -8,18 +8,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 
 /**
- * Meatro Flow SDK cho Android.
+ * Meatro Flow SDK for Android.
  *
- * Quy ước: view gốc của mỗi màn hình có id `screen_<tên>`, phần tử gây chuyển màn có id riêng
- * (btn_, tab_, cell_, menu_, link_, card_, fab_, input_). Maestro tìm phần tử theo các id này.
+ * Convention: the root view of every screen has the id `screen_<name>`, and every element that navigates has its own id
+ * (btn_, tab_, cell_, menu_, link_, card_, fab_, input_). Maestro finds elements by these ids.
  *
  * Compose:
  *   Column(Modifier.mflowScreen("checkout")) {
  *       Button(onClick = onPay, modifier = Modifier.mflowAction("btn_pay")) { ... }
  *   }
  *
- * View XML: không cần SDK, đặt android:id="@+id/screen_checkout" cho layout gốc
- * và android:id="@+id/btn_pay" cho nút.
+ * View XML: no SDK needed, set android:id="@+id/screen_checkout" on the root layout
+ * and android:id="@+id/btn_pay" on the button.
  */
 object MeatroFlow {
     const val SCREEN_PREFIX = "screen_"
@@ -28,17 +28,17 @@ object MeatroFlow {
 
     fun screenTag(name: String): String = SCREEN_PREFIX + name
 
-    /** Đối số mflow truyền khi mở app (app.launchArgs trong screens.yaml), vd. "api" → URL server mock. */
+    /** Argument passed by mflow when it opens the app (app.launchArgs in screens.yaml), e.g. "api" → mock server URL. */
     @Suppress("DEPRECATION")
     fun arg(intent: Intent?, key: String): String? = intent?.extras?.get(key)?.toString()
 
-    /** Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item"). */
+    /** Names of the seeds requested by Maestro (launchApp.arguments.mflow_seed = "login,cart_has_item"). */
     fun seeds(intent: Intent?): List<String> =
         intent?.getStringExtra(SEED_ARG)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
 
     /**
-     * Nạp dữ liệu test thay cho bấm qua UI (subflow khai báo `seed: true` trong screens.yaml).
-     * Gọi trong Activity.onCreate của bản debug, trước setContent, khi savedInstanceState == null:
+     * Load test data instead of tapping through the UI (subflows with `seed: true` in screens.yaml).
+     * Call in Activity.onCreate of the debug build, before setContent, when savedInstanceState == null:
      *
      *   if (BuildConfig.DEBUG && savedInstanceState == null) MeatroFlow.seed(intent) { name ->
      *       when (name) {
@@ -47,7 +47,7 @@ object MeatroFlow {
      *       }
      *   }
      *
-     * Seed nên chạy đồng bộ (hoặc chặn tới khi xong) để màn đầu tiên đã thấy dữ liệu. Trả về các seed đã chạy.
+     * Seeds should run synchronously (or block until done) so the first screen already has the data. Returns the seeds that ran.
      */
     fun seed(intent: Intent?, run: (String) -> Unit): List<String> = seeds(intent).onEach(run)
 
@@ -55,13 +55,13 @@ object MeatroFlow {
     @Volatile private var api: String? = null
 
     /**
-     * Địa chỉ API: lúc mflow chụp (app.mock trong screens.yaml) là server mock, bình thường là [fallback].
-     * Gọi đầu Activity.onCreate của bản debug, trước khi tạo Retrofit/OkHttp; nơi tạo client sau đó gọi apiBase(fallback):
+     * API address: the mock server while mflow captures (app.mock in screens.yaml), normally [fallback].
+     * Call first in Activity.onCreate of the debug build, before Retrofit/OkHttp is created; the client code then calls apiBase(fallback):
      *
      *   MeatroFlow.apiBase(intent, BuildConfig.API_URL)          // MainActivity.onCreate
      *   Retrofit.Builder().baseUrl(MeatroFlow.apiBase(BuildConfig.API_URL))
      *
-     * Server mock dùng http://localhost (mflow tự adb reverse): bản debug cần cho phép cleartext tới localhost/10.0.2.2.
+     * The mock server uses http://localhost (mflow runs adb reverse): the debug build must allow cleartext to localhost/10.0.2.2.
      */
     fun apiBase(intent: Intent?, fallback: String): String {
         arg(intent, API_ARG)?.let { api = it }
@@ -75,12 +75,12 @@ object MeatroFlow {
 }
 
 /**
- * Đánh dấu view gốc của một màn hình. Bật luôn testTagsAsResourceId cho cả cây con,
- * để Maestro thấy testTag như resource-id (cần cho mflowAction bên trong).
- * Dialog và bottom sheet là cửa sổ riêng: gắn mflowScreen cho view gốc của chúng nữa.
+ * Marks the root view of a screen. Also turns on testTagsAsResourceId for the whole subtree,
+ * so Maestro sees testTag as a resource-id (needed by mflowAction inside it).
+ * Dialogs and bottom sheets are separate windows: put mflowScreen on their root view too.
  *
- * Màn lấy dữ liệu từ API: truyền `loading`. Khi đang tải, id là screen_<tên>__loading nên Maestro
- * chờ tới khi dữ liệu về mới coi là đã tới màn (và mới chụp):
+ * If the screen gets data from an API, pass `loading`. While loading the id is screen_<name>__loading, so Maestro
+ * waits for the data before it considers the screen reached (and captures it):
  *   Column(Modifier.mflowScreen("orders", loading = state.isLoading)) { ... }
  */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -89,5 +89,5 @@ fun Modifier.mflowScreen(name: String, loading: Boolean = false): Modifier =
         .semantics { testTagsAsResourceId = true }
         .testTag(MeatroFlow.screenTag(name) + if (loading) MeatroFlow.LOADING_SUFFIX else "")
 
-/** Đánh dấu phần tử gây chuyển màn (nút, tab, ô trong danh sách...). */
+/** Marks an element that navigates (button, tab, list item...). */
 fun Modifier.mflowAction(id: String): Modifier = this.testTag(id)

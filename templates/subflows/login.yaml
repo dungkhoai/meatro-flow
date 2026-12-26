@@ -1,5 +1,5 @@
-# Đăng nhập bằng tài khoản test. Điền id thật của các ô nhập trong app.
-# Không ghi mật khẩu thật vào đây: truyền qua biến môi trường, ví dụ
+# Sign in with the test account. Fill in the real ids of the app's input fields.
+# Do not write a real password here: pass it through environment variables, e.g.
 #   MAESTRO_TEST_USER=... MAESTRO_TEST_PASSWORD=... mflow capture cart
 appId: __APP_ID__
 ---

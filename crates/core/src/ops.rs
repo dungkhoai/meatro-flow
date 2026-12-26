@@ -27,7 +27,7 @@ pub fn run(e: &Entry, op: Op) -> Result<Value> {
             Op::DeleteImages(ids) => h.json("DELETE", &at("qc"), Some(&json!({ "ids": ids }))),
             Op::AddFile { file, name, meta, from } => {
                 let (video, _) = qc::check_name(&name)?;
-                if std::fs::metadata(&file)?.len() > qc::limit(video) { bail!("File quá lớn (tối đa {} MB).", qc::limit(video) >> 20); }
+                if std::fs::metadata(&file)?.len() > qc::limit(video) { bail!("{}", trf!("The file is too large (up to {} MB).", "File quá lớn (tối đa {} MB).", qc::limit(video) >> 20)); }
                 let g = |k: &str| meta.str(k).unwrap_or("").to_string();
                 let (of, t) = from.map_or_else(Default::default, |(i, t)| (i, t.to_string()));
                 h.upload(id, &file, &[("name", name), ("version", g("version")), ("screen", g("screen")), ("author", g("author")), ("from", of), ("t", t)])
@@ -73,13 +73,13 @@ pub fn diff(e: &Entry, screen: &str, a: u64, b: u64) -> Result<Value> {
 /// Lấy một khung hình của video thành ảnh EVD (cần ffmpeg ở máy đang ngồi).
 pub fn grab_frame(e: &Entry, video: &str, url: &str, t: f64) -> Result<Value> {
     let src = fetch(e, url)?;
-    if !src.exists() { bail!("Không có video {video}."); }
-    let part = std::env::temp_dir().join(format!("mflow-khung-{}.png", crate::remote::random(9)));
+    if !src.exists() { bail!("{}", trf!("No video {video}.", "Không có video {video}.")); }
+    let part = std::env::temp_dir().join(format!("mflow-frame-{}.png", crate::remote::random(9)));
     let r = command("ffmpeg").args(["-v", "error", "-y", "-ss", &t.max(0.).to_string(), "-i"]).arg(src).args(["-frames:v", "1"]).arg(&part).stdin(std::process::Stdio::null()).output();
     let out = match r {
-        Err(_) => Err(anyhow!("Cần cài ffmpeg để lấy khung hình. Hoặc chụp màn hình trình phát rồi dán vào đây bằng Ctrl+V.")),
-        Ok(o) if !o.status.success() || !part.exists() => Err(anyhow!("Không lấy được khung hình ở giây {t}: {}", String::from_utf8_lossy(&o.stderr).trim())),
-        Ok(_) => run(e, Op::AddFile { file: part.clone(), name: format!("khung-hinh-{t:.1}s.png"), meta: json!({}), from: Some((video.into(), t)) }),
+        Err(_) => Err(anyhow!("{}", tr!("ffmpeg is needed to extract frames. Or take a screenshot of the player and paste it here with Ctrl+V.", "Cần cài ffmpeg để lấy khung hình. Hoặc chụp màn hình trình phát rồi dán vào đây bằng Ctrl+V."))),
+        Ok(o) if !o.status.success() || !part.exists() => Err(anyhow!("{}", trf!("Could not extract the frame at second {t}: {}", "Không lấy được khung hình ở giây {t}: {}", String::from_utf8_lossy(&o.stderr).trim()))),
+        Ok(_) => run(e, Op::AddFile { file: part.clone(), name: format!("frame-{t:.1}s.png"), meta: json!({}), from: Some((video.into(), t)) }),
     };
     let _ = std::fs::remove_file(part);
     out

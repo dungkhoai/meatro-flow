@@ -43,7 +43,7 @@ fn render_images(shot: &Path, region: &Value, out: &Path) -> Result<Map<String, 
     let (px, py) = (js_round(rw as f64 * 0.25).max(24.0) as i64, js_round(rh as f64 * 0.25).max(24.0) as i64);
     let (cx, cy) = ((x - px).max(0), (y - py).max(0));
     let (cw, ch) = ((x + rw + px).min(src.w as i64) - cx, (y + rh + py).min(src.h as i64) - cy);
-    if cw <= 0 || ch <= 0 { bail!("vùng nằm ngoài ảnh"); }
+    if cw <= 0 || ch <= 0 { bail!("{}", tr!("the area is outside the image", "vùng nằm ngoài ảnh")); }
     let mut crop = src.crop(cx as usize, cy as usize, cw as usize, ch as usize);
     let stroke = |img: &mut Img, rx: i64, ry: i64, t: i64| {
         const RED: [u8; 4] = [230, 40, 40, 255];
@@ -75,13 +75,13 @@ fn qc_context(p: &Project, note: &Value) -> Value {
 }
 
 pub fn task_context(p: &Project, id: &str) -> Result<Value> {
-    let Some(note) = p.note(id) else { bail!("Không có task {id}.") };
+    let Some(note) = p.note(id) else { bail!("{}", trf!("No task {id}.", "Không có task {id}.")) };
     let screen = note.str("screen").and_then(|s| p.screens.get(s));
     let qc = truthy(note.get("image")).then(|| qc_context(p, note));
-    let resolve_cmd = format!("mflow resolve {id} \"<đã sửa gì>\"");
+    let resolve_cmd = trf!("mflow resolve {id} \"<what you changed>\"", "mflow resolve {id} \"<đã sửa gì>\"");
     let Some(s) = screen else {
         if qc.is_some() { return Ok(json!({ "task": note, "screen": null, "element": null, "code": [], "path": null, "apis": null, "commands": { "resolve": resolve_cmd }, "images": null, "qc": qc })); }
-        bail!("Task {id} gắn với màn \"{}\" không còn trong bản đồ màn hình.", note.str("screen").unwrap_or("undefined"));
+        bail!("{}", trf!("Task {id} is linked to screen \"{}\", which is no longer in the screen map.", "Task {id} gắn với màn \"{}\" không còn trong bản đồ màn hình.", note.str("screen").unwrap_or("undefined")));
     };
 
     let element = note.str("element").filter(|e| !e.is_empty()).map(|e| match s.actions.iter().find(|a| a.id.as_deref() == Some(e)) {
@@ -146,8 +146,8 @@ pub fn next_task<'a>(p: &'a Project, screen: Option<&str>, kind: Option<&str>) -
 }
 
 pub fn resolve_task(p: &mut Project, id: &str, resolution: &str, author: Option<&str>) -> Result<Value> {
-    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("Không có task {id}.") };
-    if resolution.trim().is_empty() { bail!("Cần mô tả đã sửa gì."); }
+    let Some(k) = p.notes.iter().position(|n| n.str("id") == Some(id)) else { bail!("{}", trf!("No task {id}.", "Không có task {id}.")) };
+    if resolution.trim().is_empty() { bail!("{}", tr!("A description of the fix is required.", "Cần mô tả đã sửa gì.")); }
     let by = author.map(str::to_string).or_else(user).unwrap_or_else(|| "agent".into());
     for (f, v) in [("status", "review".to_string()), ("resolution", resolution.trim().into()), ("resolvedBy", by), ("updated", now_z())] { p.notes[k][f] = json!(v); }
     save_notes(p)?;
@@ -155,7 +155,7 @@ pub fn resolve_task(p: &mut Project, id: &str, resolution: &str, author: Option<
 }
 
 fn type_vi(t: &str) -> &str {
-    match t { "bug" => "Lỗi", "design" => "Thiết kế", "copy" => "Nội dung chữ", "question" => "Câu hỏi", t => t }
+    match t { "bug" => tr!("Bug", "Lỗi"), "design" => tr!("Design", "Thiết kế"), "copy" => tr!("Copy", "Nội dung chữ"), "question" => tr!("Question", "Câu hỏi"), t => t }
 }
 
 /// Bản tóm tắt dạng Markdown cho agent đọc. mcp: ghi tên tool thay cho lệnh CLI.
@@ -166,71 +166,71 @@ pub fn task_to_markdown(ctx: &Value, root: &Path, mcp: bool) -> String {
     let has = |v: &Value, k: &str| truthy(v.get(k));
     let rel = |v: &Value, k: &str| show_path(root, Path::new(&g(v, k)));
     let (id, sid) = (g(t, "id"), g(s, "id"));
-    let resolve = if mcp { format!("resolve_task {{ id: \"{id}\", resolution: \"<đã sửa gì>\" }}") } else { g(&ctx["commands"], "resolve") };
+    let resolve = if mcp { trf!("resolve_task {{ id: \"{id}\", resolution: \"<what you changed>\" }}", "resolve_task {{ id: \"{id}\", resolution: \"<đã sửa gì>\" }}") } else { g(&ctx["commands"], "resolve") };
     let pct = |k: &str| format!("{}%", js_round(q.pointer(&format!("/region/{k}")).and_then(Value::as_f64).unwrap_or(0.0) * 100.0));
-    let mut l = vec![format!("# {id} · {} · {}", type_vi(&g(t, "type")), g(t, "status")), String::new(), format!("**Cần sửa:** {}", g(t, "text")), String::new()];
+    let mut l = vec![format!("# {id} · {} · {}", type_vi(&g(t, "type")), g(t, "status")), String::new(), trf!("**To fix:** {}", "**Cần sửa:** {}", g(t, "text")), String::new()];
     let mut qcl = vec![];
-    if has(q, "missing") { qcl = vec![String::new(), "## Ảnh của QC".into(), format!("- Không thấy ảnh {} trên máy này.", g(q, "id"))]; }
+    if has(q, "missing") { qcl = vec![String::new(), tr!("## Reported image", "## Ảnh của QC").into(), trf!("- Image {} was not found on this computer.", "- Không thấy ảnh {} trên máy này.", g(q, "id"))]; }
     else if !q.is_null() {
-        qcl = vec![String::new(), "## Ảnh của QC (chỗ lỗi nằm ở đây)".into()];
+        qcl = vec![String::new(), tr!("## Reported image (the bug is here)", "## Ảnh của QC (chỗ lỗi nằm ở đây)").into()];
         if has(q, "crop") {
-            qcl.push(format!("- Vùng lỗi (ảnh cắt): `{}`", rel(q, "crop")));
-            qcl.push(format!("- Toàn ảnh có khung đỏ: `{}`", rel(q, "annotated")));
+            qcl.push(trf!("- Bug area (cropped): `{}`", "- Vùng lỗi (ảnh cắt): `{}`", rel(q, "crop")));
+            qcl.push(trf!("- Full image with a red box: `{}`", "- Toàn ảnh có khung đỏ: `{}`", rel(q, "annotated")));
         } else {
-            qcl.push(format!("- Ảnh gốc: `{}`", rel(q, "file")));
-            if has(q, "region") { qcl.push(format!("- Vùng lỗi: trái {}, trên {}, rộng {}, cao {} của ảnh", pct("x"), pct("y"), pct("w"), pct("h"))); }
+            qcl.push(trf!("- Original image: `{}`", "- Ảnh gốc: `{}`", rel(q, "file")));
+            if has(q, "region") { qcl.push(trf!("- Bug area: left {}, top {}, width {}, height {} of the image", "- Vùng lỗi: trái {}, trên {}, rộng {}, cao {} của ảnh", pct("x"), pct("y"), pct("w"), pct("h"))); }
         }
-        if has(q, "version") { qcl.push(format!("- Bản build: {}", g(q, "version"))); }
-        if has(q, "note") { qcl.push(format!("- Ghi chú ảnh: {}", g(q, "note"))); }
-        if has(q, "from") { qcl.push(format!("- Lấy từ giây {} của video {}", q["from"]["t"], g(&q["from"], "image"))); }
+        if has(q, "version") { qcl.push(trf!("- Build: {}", "- Bản build: {}", g(q, "version"))); }
+        if has(q, "note") { qcl.push(trf!("- Image notes: {}", "- Ghi chú ảnh: {}", g(q, "note"))); }
+        if has(q, "from") { qcl.push(trf!("- From second {} of video {}", "- Lấy từ giây {} của video {}", q["from"]["t"], g(&q["from"], "image"))); }
     }
-    let reporter = format!("- Người báo: {}, lúc {}", g(t, "author"), g(t, "created"));
-    let fixed = has(t, "resolution").then(|| format!("- Đã sửa trước đó: {}", g(t, "resolution")));
+    let reporter = trf!("- Reported by: {}, at {}", "- Người báo: {}, lúc {}", g(t, "author"), g(t, "created"));
+    let fixed = has(t, "resolution").then(|| trf!("- Fixed before: {}", "- Đã sửa trước đó: {}", g(t, "resolution")));
     if s.is_null() {
         l.push(reporter);
         l.extend(fixed);
-        l.push("- QC chưa gắn màn: nhìn ảnh, tìm màn theo chữ trên ảnh (find_screens hoặc grep code). Không chắc là màn nào thì hỏi lại.".into());
+        l.push(tr!("- No screen linked: look at the image and find the screen by its text (find_screens or grep the code). If you are not sure which screen it is, ask.", "- QC chưa gắn màn: nhìn ảnh, tìm màn theo chữ trên ảnh (find_screens hoặc grep code). Không chắc là màn nào thì hỏi lại.").into());
         l.extend(qcl);
-        l.extend([String::new(), "## Sau khi sửa".into(), format!("`{resolve}`")]);
+        l.extend([String::new(), tr!("## After the fix", "## Sau khi sửa").into(), format!("`{resolve}`")]);
         return l.join("\n");
     }
     let rep = im.get("reported").unwrap_or(&Value::Null);
     let (capture, validate, compare) = if mcp {
         (format!("capture {{ screens: [\"{sid}\"], build: true }}"), format!("validate {{ screens: [\"{sid}\"], code: true }}"), format!("diff_screen {{ screen: \"{sid}\", a: \"v{}\", b: \"v{}\" }}", g(rep, "version"), g(im, "version")))
     } else { (g(&ctx["commands"], "capture"), "mflow validate --code".into(), g(rep, "compare")) };
-    l.push(format!("- Màn hình: {} (`{sid}`, view gốc `{}`)", g(s, "name"), if has(s, "tag") { g(s, "tag") } else { screen_tag(&sid) }));
-    if has(s, "source") { l.push(format!("- Khai báo màn (nút, trạng thái, ready): `{}`", g(s, "source"))); }
+    l.push(trf!("- Screen: {} (`{sid}`, root view `{}`)", "- Màn hình: {} (`{sid}`, view gốc `{}`)", g(s, "name"), if has(s, "tag") { g(s, "tag") } else { screen_tag(&sid) }));
+    if has(s, "source") { l.push(trf!("- Declaration (buttons, states, ready): `{}`", "- Khai báo màn (nút, trạng thái, ready): `{}`", g(s, "source"))); }
     if !ctx.arr("apis").is_empty() {
-        l.push(format!("- API của màn (mock): {}", ctx.arr("apis").iter().map(|a| format!("{} {} → {}", g(a, "method"), g(a, "path"), if has(a, "mock") { format!("`{}`", g(a, "mock")) } else { "chưa có mock".into() })).collect::<Vec<_>>().join(", ")));
+        l.push(trf!("- APIs of the screen (mocks): {}", "- API của màn (mock): {}", ctx.arr("apis").iter().map(|a| format!("{} {} → {}", g(a, "method"), g(a, "path"), if has(a, "mock") { format!("`{}`", g(a, "mock")) } else { tr!("no mock", "chưa có mock").into() })).collect::<Vec<_>>().join(", ")));
     }
     if has(s, "parent") {
-        l.push(format!("- Trạng thái: \"{}\" của màn `{}`{}. Chỉ sửa phần giao diện của trạng thái này, không làm hỏng trạng thái khác của màn.", g(s, "stateName"), g(s, "parent"), if has(s, "description") { format!(": {}", g(s, "description")) } else { String::new() }));
-        if !s.arr("requires").is_empty() { l.push(format!("- Dữ liệu của trạng thái: {}", s.arr("requires").iter().map(|r| format!("`{}`", text_of(r))).collect::<Vec<_>>().join(", "))); }
-        if has(s, "ready") { l.push(format!("- Phần tử chỉ có ở trạng thái này: `{}`", g(s, "ready"))); }
+        l.push(trf!("- State: \"{}\" of screen `{}`{}. Only change the UI of this state, and do not break the other states of the screen.", "- Trạng thái: \"{}\" của màn `{}`{}. Chỉ sửa phần giao diện của trạng thái này, không làm hỏng trạng thái khác của màn.", g(s, "stateName"), g(s, "parent"), if has(s, "description") { format!(": {}", g(s, "description")) } else { String::new() }));
+        if !s.arr("requires").is_empty() { l.push(trf!("- Data of the state: {}", "- Dữ liệu của trạng thái: {}", s.arr("requires").iter().map(|r| format!("`{}`", text_of(r))).collect::<Vec<_>>().join(", "))); }
+        if has(s, "ready") { l.push(trf!("- Element only present in this state: `{}`", "- Phần tử chỉ có ở trạng thái này: `{}`", g(s, "ready"))); }
     }
     if !e.is_null() {
-        l.push(format!("- Phần tử: {}`{}`{}", if has(e, "label") { format!("\"{}\" ", g(e, "label")) } else { String::new() }, g(e, "id"), if has(e, "to") { format!(" (mở màn `{}`)", g(e, "to")) } else { String::new() }));
+        l.push(trf!("- Element: {}`{}`{}", "- Phần tử: {}`{}`{}", if has(e, "label") { format!("\"{}\" ", g(e, "label")) } else { String::new() }, g(e, "id"), if has(e, "to") { trf!(" (opens screen `{}`)", " (mở màn `{}`)", g(e, "to")) } else { String::new() }));
     }
     l.push(reporter);
     l.extend(fixed);
     l.extend(qcl);
-    l.extend([String::new(), "## Vị trí trong code".into()]);
+    l.extend([String::new(), tr!("## Place in the code", "## Vị trí trong code").into()]);
     let files = s.arr("files").iter().map(|f| format!("`{}`", text_of(f))).collect::<Vec<_>>().join(", ");
-    if ctx.arr("code").is_empty() { l.push(format!("- Không tìm thấy id trong code. Files khai báo của màn: {}", if files.is_empty() { "(chưa khai báo)" } else { &files })); }
+    if ctx.arr("code").is_empty() { l.push(trf!("- The id was not found in the code. Files declared for the screen: {}", "- Không tìm thấy id trong code. Files khai báo của màn: {}", if files.is_empty() { tr!("(not declared)", "(chưa khai báo)") } else { &files })); }
     for c in ctx.arr("code") { l.push(format!("- `{}:{}` {}: `{}`", g(c, "file"), c["line"], g(c, "match"), take(&g(c, "text"), 140))); }
-    if im.is_null() { l.extend([String::new(), String::new(), "## Ảnh".into(), format!("- Màn chưa có ảnh. Chạy `{capture}` để chụp.")]); l.remove(l.len() - 4); }
+    if im.is_null() { l.extend([String::new(), String::new(), tr!("## Image", "## Ảnh").into(), trf!("- The screen has no screenshot. Run `{capture}` to capture it.", "- Màn chưa có ảnh. Chạy `{capture}` để chụp.")]); l.remove(l.len() - 4); }
     else {
-        l.extend([String::new(), if q.is_null() { "## Ảnh" } else { "## Ảnh app tự chụp của màn (để so)" }.into()]);
+        l.extend([String::new(), if q.is_null() { tr!("## Image", "## Ảnh") } else { tr!("## Captured screenshot of the screen (to compare)", "## Ảnh app tự chụp của màn (để so)") }.into()]);
         if has(im, "crop") {
-            l.push(format!("- Vùng cần sửa (ảnh cắt): `{}`", rel(im, "crop")));
-            l.push(format!("- Toàn màn có khung đỏ: `{}`", rel(im, "annotated")));
+            l.push(trf!("- Area to fix (cropped): `{}`", "- Vùng cần sửa (ảnh cắt): `{}`", rel(im, "crop")));
+            l.push(trf!("- Full screen with a red box: `{}`", "- Toàn màn có khung đỏ: `{}`", rel(im, "annotated")));
             let (px, sz) = (&im["pixels"], &im["size"]);
-            l.push(format!("- Vùng: x={}, y={}, rộng {}, cao {} px trên ảnh {}×{}", px["x"], px["y"], px["w"], px["h"], sz["width"], sz["height"]));
-            if has(im, "regionOnOldShot") { l.push("- Lưu ý: vùng được khoanh trên ảnh cũ; màn đã được chụp lại sau đó, vị trí có thể lệch.".into()); }
-            if !rep.is_null() { l.push(format!("- Ảnh lúc báo (v{}): `{}`, so với bản hiện tại: `{compare}`", g(rep, "version"), rel(rep, "file"))); }
-        } else { l.push(format!("- Ảnh màn hình: `{}` {}", rel(im, "screenshot"), if q.is_null() { "(task không khoanh vùng)" } else { "" })); }
+            l.push(trf!("- Area: x={}, y={}, width {}, height {} px on a {}×{} image", "- Vùng: x={}, y={}, rộng {}, cao {} px trên ảnh {}×{}", px["x"], px["y"], px["w"], px["h"], sz["width"], sz["height"]));
+            if has(im, "regionOnOldShot") { l.push(tr!("- Note: the area was drawn on an older image. The screen has been recaptured since, so the position may be off.", "- Lưu ý: vùng được khoanh trên ảnh cũ; màn đã được chụp lại sau đó, vị trí có thể lệch.").into()); }
+            if !rep.is_null() { l.push(trf!("- Image when reported (v{}): `{}`, compare with the current one: `{compare}`", "- Ảnh lúc báo (v{}): `{}`, so với bản hiện tại: `{compare}`", g(rep, "version"), rel(rep, "file"))); }
+        } else { l.push(trf!("- Screenshot: `{}` {}", "- Ảnh màn hình: `{}` {}", rel(im, "screenshot"), if q.is_null() { tr!("(no area marked)", "(task không khoanh vùng)") } else { "" })); }
     }
-    l.extend([String::new(), "## Cách tới màn hình".into(), ctx.str("path").unwrap_or("Không có đường vào màn này.").into(), String::new(), "## Sau khi sửa".into()]);
-    l.extend([format!("1. `{validate}`"), format!("2. `{capture}` (cần thiết bị; xóa dữ liệu app)"), format!("3. `{resolve}`")]);
+    l.extend([String::new(), tr!("## How to reach the screen", "## Cách tới màn hình").into(), ctx.str("path").unwrap_or(tr!("Nothing leads to this screen.", "Không có đường vào màn này.")).into(), String::new(), tr!("## After the fix", "## Sau khi sửa").into()]);
+    l.extend([format!("1. `{validate}`"), trf!("2. `{capture}` (needs a device; erases the app's data)", "2. `{capture}` (cần thiết bị; xóa dữ liệu app)"), format!("3. `{resolve}`")]);
     l.join("\n")
 }

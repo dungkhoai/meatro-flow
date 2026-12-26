@@ -64,7 +64,7 @@ pub fn load_set(p: &Project, name: &str) -> Result<Vec<Fixture>> {
     let mut out = vec![];
     for f in set_files(p, name) {
         let rel = show_path(&p.root, &f);
-        let raw: Value = serde_json::from_str(&std::fs::read_to_string(&f)?).map_err(|e| anyhow!("Mock lỗi JSON: {rel}: {e}"))?;
+        let raw: Value = serde_json::from_str(&std::fs::read_to_string(&f)?).map_err(|e| anyhow!("{}", trf!("Invalid JSON in mock: {rel}: {e}", "Mock lỗi JSON: {rel}: {e}")))?;
         let Some(path) = raw.get("path").filter(|v| truthy(Some(v))).map(text_of) else { continue };
         out.push(Fixture { method: raw.str("method").unwrap_or("GET").to_uppercase(), re: path_re(&path), path, file: rel, raw });
     }

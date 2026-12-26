@@ -1,20 +1,20 @@
-// App web mẫu cho meatro-flow: JS thuần, router theo URL. Sản phẩm và đơn hàng lấy từ API (/api, xem serve.mjs),
-// đăng nhập và giỏ hàng nằm trong localStorage.
-// Id cho Maestro gắn bằng SDK web (sdk/web/meatroflow.js): mflowScreen ở phần tử gốc mỗi màn, mflowAction ở nút.
+// Sample web app for meatro-flow: plain JS with a URL router. Products and orders come from an API (/api, see serve.mjs);
+// sign-in and the cart are in localStorage.
+// Ids for Maestro come from the web SDK (sdk/web/meatroflow.js): mflowScreen on each screen's root element, mflowAction on buttons.
 import { mflowScreen, mflowAction, seed, apiBase } from '/sdk/meatroflow.js';
 
 const at = (o) => Object.entries(o).map(([k, v]) => `${k}="${v}"`).join(' ');
 const A = (id) => at(mflowAction(id));
 
-// Lúc mflow chụp (app.mock trong screens.yaml), apiBase trả về server mock: http://localhost:4010/_mflow/<bộ>.
+// While mflow captures (app.mock in screens.yaml), apiBase returns the mock server: http://localhost:4010/_mflow/<sets>.
 const api = (p, init) => fetch(`${apiBase('/api')}${p}`, init).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${p}`))));
-const money = (n) => `${n.toLocaleString('vi-VN')}đ`;
+const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
 
-// Dữ liệu test: mflow mở trang với ?mflow=1&mflow_seed=... (subflow `seed: true` trong screens.yaml).
+// Test data: mflow opens the page with ?mflow=1&mflow_seed=... (`seed: true` subflows in screens.yaml).
 await seed((name) => {
   if (name === 'login') store.set('user', { email: 'test@example.com' });
   if (name === 'cart_has_item') store.set('cart', [1, 2]);
@@ -33,28 +33,28 @@ root.addEventListener('click', (e) => {
 const header = () => `
   <header>
     <b>Shop web</b>
-    <button ${A('tab_products')} data-go="/products">Sản phẩm</button>
-    <button ${A('tab_cart')} data-go="/cart">Giỏ hàng (${store.get('cart', []).length})</button>
-    <button ${A('tab_orders')} data-go="/orders">Đơn hàng</button>
+    <button ${A('tab_products')} data-go="/products">Products</button>
+    <button ${A('tab_cart')} data-go="/cart">Cart (${store.get('cart', []).length})</button>
+    <button ${A('tab_orders')} data-go="/orders">Orders</button>
   </header>`;
 
 const pages = {
   login: () => `
     <main ${at(mflowScreen('login'))} style="max-width:420px">
-      <h1>Đăng nhập</h1>
+      <h1>Sign in</h1>
       <form class="card" id="login-form">
         <div class="field"><input ${A('input_email')} type="email" placeholder="Email"></div>
-        <div class="field"><input ${A('input_password')} type="password" placeholder="Mật khẩu"></div>
-        <button class="btn" ${A('btn_login')} type="submit">Đăng nhập</button>
+        <div class="field"><input ${A('input_password')} type="password" placeholder="Password"></div>
+        <button class="btn" ${A('btn_login')} type="submit">Sign in</button>
       </form>
     </main>`,
 
   home: () => `${header()}
     <main ${at(mflowScreen('home'))}>
-      <h1>Xin chào 👋</h1>
+      <h1>Hello 👋</h1>
       <div class="card" style="display:flex;gap:16px;align-items:center">
-        <div class="grow" style="flex:1"><b>Bộ sưu tập mới</b><div style="color:#667085">Giảm 20% cho đơn đầu tiên</div></div>
-        <button class="btn" ${A('card_products')} data-go="/products">Mua ngay</button>
+        <div class="grow" style="flex:1"><b>New collection</b><div style="color:#667085">20% off your first order</div></div>
+        <button class="btn" ${A('card_products')} data-go="/products">Shop now</button>
       </div>
     </main>`,
 
@@ -62,8 +62,8 @@ const pages = {
     const list = PRODUCTS.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
     return `${header()}
     <main ${at(mflowScreen('products'))}>
-      <h1>Sản phẩm</h1>
-      <div class="field"><input ${A('input_search')} placeholder="Tìm sản phẩm" value="${q}"></div>
+      <h1>Products</h1>
+      <div class="field"><input ${A('input_search')} placeholder="Search products" value="${q}"></div>
       <div id="results">${results(list)}</div>
     </main>`;
   },
@@ -74,9 +74,9 @@ const pages = {
     <main ${at(mflowScreen('product'))}>
       <div class="split">
         <div class="tile"><div class="img" style="height:280px"></div></div>
-        <div class="card"><h1>${p.name}</h1><div class="price" style="font-size:22px">${money(p.price)}</div><div style="color:#667085">Còn ${p.stock} sản phẩm</div>
-          <p style="color:#667085">Chất liệu cotton, form vừa.</p>
-          <button class="btn" ${A('btn_add_to_cart')} data-add="${p.id}">Thêm vào giỏ</button></div>
+        <div class="card"><h1>${p.name}</h1><div class="price" style="font-size:22px">${money(p.price)}</div><div style="color:#667085">${p.stock} in stock</div>
+          <p style="color:#667085">Cotton, regular fit.</p>
+          <button class="btn" ${A('btn_add_to_cart')} data-add="${p.id}">Add to cart</button></div>
       </div>
     </main>`;
   },
@@ -85,21 +85,21 @@ const pages = {
     const items = store.get('cart', []).map((id) => PRODUCTS.find((p) => p.id === id)).filter(Boolean);
     if (!items.length) return `${header()}
       <main ${at(mflowScreen('cart'))}>
-        <h1>Giỏ hàng</h1>
-        <div class="card empty"><div class="dot"></div><b ${A('txt_cart_empty')}>Giỏ hàng trống</b>Thêm sản phẩm để bắt đầu mua sắm
-          <div style="margin-top:16px"><button class="btn ghost" ${A('btn_browse')} data-go="/products">Xem sản phẩm</button></div></div>
+        <h1>Cart</h1>
+        <div class="card empty"><div class="dot"></div><b ${A('txt_cart_empty')}>Your cart is empty</b>Add a product to start shopping
+          <div style="margin-top:16px"><button class="btn ghost" ${A('btn_browse')} data-go="/products">Browse products</button></div></div>
       </main>`;
     const total = items.reduce((t, p) => t + p.price, 0);
     return `${header()}
       <main ${at(mflowScreen('cart'))}>
-        <h1>Giỏ hàng</h1>
+        <h1>Cart</h1>
         <div class="split">
           <div class="card">${items.map((p) => `<div class="row" ${A('cell_cart_item')}><div class="img"></div><div class="grow"><b>${p.name}</b></div><span class="price">${money(p.price)}</span></div>`).join('')}</div>
           <div class="card">
-            <div style="display:flex;gap:8px"><input ${A('input_coupon')} placeholder="Mã giảm giá"><button class="btn ghost" ${A('btn_apply_coupon')}>Áp dụng</button></div>
+            <div style="display:flex;gap:8px"><input ${A('input_coupon')} placeholder="Coupon code"><button class="btn ghost" ${A('btn_apply_coupon')}>Apply</button></div>
             <div id="coupon-msg"></div>
-            <div class="total"><span>Tổng</span><span>${money(total)}</span></div>
-            <button class="btn" style="width:100%" ${A('btn_checkout')} data-go="/checkout">Thanh toán</button>
+            <div class="total"><span>Total</span><span>${money(total)}</span></div>
+            <button class="btn" style="width:100%" ${A('btn_checkout')} data-go="/checkout">Checkout</button>
           </div>
         </div>
       </main>`;
@@ -107,34 +107,34 @@ const pages = {
 
   checkout: () => `${header()}
     <main ${at(mflowScreen('checkout'))} style="max-width:560px">
-      <h1>Thanh toán</h1>
+      <h1>Checkout</h1>
       <div class="card">
-        <div class="field"><input placeholder="Địa chỉ giao hàng" value="12 Nguyễn Huệ, Q.1"></div>
-        <button class="btn" style="width:100%" ${A('btn_pay')}>Đặt hàng</button>
+        <div class="field"><input placeholder="Delivery address" value="12 Market Street"></div>
+        <button class="btn" style="width:100%" ${A('btn_pay')}>Place order</button>
       </div>
     </main>`,
 
   order_success: () => `${header()}
     <main ${at(mflowScreen('order_success'))}>
-      <div class="card ok"><div class="dot"></div><h1>Đặt hàng thành công</h1>
-        <button class="btn" ${A('btn_view_orders')} data-go="/orders">Xem đơn hàng</button></div>
+      <div class="card ok"><div class="dot"></div><h1>Order placed</h1>
+        <button class="btn" ${A('btn_view_orders')} data-go="/orders">View orders</button></div>
     </main>`,
 
-  // Đơn hàng tải từ API: trong lúc tải id là screen_orders__loading.
+  // Orders come from an API: while loading the id is screen_orders__loading.
   orders: (orders) => {
-    if (!orders) return `${header()}<main ${at(mflowScreen('orders', { loading: true }))}><h1>Đơn hàng</h1><div class="card"><div class="skeleton"></div><div class="skeleton"></div></div></main>`;
+    if (!orders) return `${header()}<main ${at(mflowScreen('orders', { loading: true }))}><h1>Orders</h1><div class="card"><div class="skeleton"></div><div class="skeleton"></div></div></main>`;
     return `${header()}
       <main ${at(mflowScreen('orders'))}>
-        <h1>Đơn hàng</h1>
+        <h1>Orders</h1>
         <div class="card">${orders.length
-          ? orders.map((o) => `<div class="row" ${A('cell_order')}><div class="grow"><b>${o.id}</b><div style="color:#667085">${o.status} · ${o.items} sản phẩm</div></div><span class="price">${money(o.total)}</span></div>`).join('')
-          : `<div class="empty"><div class="dot"></div><b ${A('txt_orders_empty')}>Bạn chưa có đơn hàng nào</b>Đơn hàng sẽ hiện ở đây sau khi bạn đặt</div>`}</div>
+          ? orders.map((o) => `<div class="row" ${A('cell_order')}><div class="grow"><b>${o.id}</b><div style="color:#667085">${o.status} · ${o.items} item${o.items === 1 ? '' : 's'}</div></div><span class="price">${money(o.total)}</span></div>`).join('')
+          : `<div class="empty"><div class="dot"></div><b ${A('txt_orders_empty')}>You have no orders yet</b>Your orders will appear here after you place one</div>`}</div>
       </main>`;
   },
 };
 
 function results(list) {
-  if (!list.length) return `<div class="card empty"><div class="dot"></div><b ${A('txt_no_result')}>Không tìm thấy sản phẩm</b>Thử từ khóa khác</div>`;
+  if (!list.length) return `<div class="card empty"><div class="dot"></div><b ${A('txt_no_result')}>No products found</b>Try another word</div>`;
   return `<div class="grid">${list.map((p) => `<div class="tile" ${A('cell_product')} data-go="/product/${p.id}"><div class="img"></div><b>${p.name}</b><div class="price">${money(p.price)}</div></div>`).join('')}</div>`;
 }
 
@@ -171,7 +171,7 @@ root.addEventListener('click', (e) => {
   const add = e.target.closest('[data-add]');
   if (add) { store.set('cart', [...store.get('cart', []), Number(add.dataset.add)]); go('/cart'); }
   if (e.target.closest('#btn_apply_coupon')) {
-    document.getElementById('coupon-msg').innerHTML = `<div class="error" ${A('txt_coupon_error')}>Mã giảm giá không hợp lệ hoặc đã hết hạn</div>`;
+    document.getElementById('coupon-msg').innerHTML = `<div class="error" ${A('txt_coupon_error')}>The coupon is invalid or has expired</div>`;
   }
   if (e.target.closest('#btn_pay')) {
     const cart = store.get('cart', []);

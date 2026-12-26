@@ -60,23 +60,23 @@ pub struct Init {
 }
 
 pub fn init_project(root: &Path, platform: Option<&str>, app_id: Option<&str>, url: Option<&str>, name: Option<&str>) -> Result<Init> {
-    if !root.is_dir() { bail!("Không có thư mục {}.", root.display()); }
+    if !root.is_dir() { bail!("{}", trf!("No folder {}.", "Không có thư mục {}.", root.display())); }
     let set = |v: Option<&str>| v.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
     let seen = detect(root);
-    let Some(platform) = set(platform).or(seen.platform.clone()) else { bail!("Không nhận ra {} là app Android, iOS hay web. Chọn đúng thư mục gốc của app, hoặc nói rõ platform.", root.display()) };
-    if !PLATFORMS.iter().any(|p| p.0 == platform) { bail!("platform phải là android, ios hoặc web."); }
+    let Some(platform) = set(platform).or(seen.platform.clone()) else { bail!("{}", trf!("{} does not look like an Android, iOS or web app. Choose the app's root folder, or set the platform.", "Không nhận ra {} là app Android, iOS hay web. Chọn đúng thư mục gốc của app, hoặc nói rõ platform.", root.display())) };
+    if !PLATFORMS.iter().any(|p| p.0 == platform) { bail!("{}", tr!("platform must be android, ios or web.", "platform phải là android, ios hoặc web.")); }
     let web = platform == "web";
     let Some(app) = set(if web { url } else { app_id }).or(seen.app.filter(|_| seen.platform.as_ref() == Some(&platform))) else {
-        if web { bail!("App web cần url (trang mở đầu tiên, vd http://localhost:5173)."); }
-        bail!("Không đọc được {} từ source, cần nói rõ.", if platform == "ios" { "bundle id" } else { "applicationId" });
+        if web { bail!("{}", tr!("A web app needs a url (the first page to open, e.g. http://localhost:5173).", "App web cần url (trang mở đầu tiên, vd http://localhost:5173).")); }
+        bail!("{}", trf!("Could not read {} from the source, please set it.", "Không đọc được {} từ source, cần nói rõ.", if platform == "ios" { "bundle id" } else { "applicationId" }));
     };
-    if app.contains(['\n', '"']) { bail!("Giá trị không hợp lệ: {app}"); }
+    if app.contains(['\n', '"']) { bail!("{}", trf!("Invalid value: {app}", "Giá trị không hợp lệ: {app}")); }
     let name = set(name).unwrap_or(seen.name);
     let fill = |s: &str| {
         let mut s = s.replace(".mflow/", "");
         if web {
             // Web: flow Maestro dùng `url:` thay cho `appId:`.
-            s = Regex::new(r"(?m)^( *)id: __APP_ID__.*$").unwrap().replace(&s, |c: &regex::Captures| format!("{0}url: {app}   # trang mở đầu tiên (dev server hoặc staging)\n{0}# screenSize: 1280x800   # cỡ trình duyệt khi chụp (mặc định 1024x768)", &c[1])).into_owned();
+            s = Regex::new(r"(?m)^( *)id: __APP_ID__.*$").unwrap().replace(&s, |c: &regex::Captures| format!("{0}url: {app}   # first page to open (dev server or staging)\n{0}# screenSize: 1280x800   # browser size when capturing (default 1024x768)", &c[1])).into_owned();
             s = Regex::new(r"(?m)^appId: __APP_ID__$").unwrap().replace(&s, NoExpand(&format!("url: {app}"))).into_owned();
         }
         s.replace("__APP_ID__", &app).replace("__PLATFORM__", &platform).replace("__APP_NAME__", &if Regex::new(r"^\p{L}[\p{L}\p{N} ._-]*$").unwrap().is_match(&name) { name.clone() } else { json!(name).to_string() })
@@ -100,17 +100,17 @@ pub fn init_project(root: &Path, platform: Option<&str>, app_id: Option<&str>, u
     let project = if old.is_some() { add_project(root)? } else { register(root, Some((&id, &dir)))? };
     let sdk = sdk_dir();
     let add = match platform.as_str() {
-        "android" => format!("copy {} vào app", sdk.join("android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt").display()),
-        "ios" => format!("thêm Swift package {}", sdk.join("ios").display()),
-        _ => format!("copy {} (và meatroflow.d.ts nếu dùng TypeScript) vào src/", sdk.join("web/meatroflow.js").display()),
+        "android" => trf!("copy {} into the app", "copy {} vào app", sdk.join("android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt").display()),
+        "ios" => trf!("add the Swift package {}", "thêm Swift package {}", sdk.join("ios").display()),
+        _ => trf!("copy {} (and meatroflow.d.ts if you use TypeScript) into src/", "copy {} (và meatroflow.d.ts nếu dùng TypeScript) vào src/", sdk.join("web/meatroflow.js").display()),
     };
     Ok(Init {
         root: root.into(),
         next: vec![
-            format!("Thêm SDK: {add}."),
-            format!("Gắn mflowScreen(\"home\") vào màn gốc, khai báo mỗi màn một file {}.", show_path(root, &dir.join("screens/<id>.yaml"))),
-            "mflow validate --code, rồi mflow capture home.".into(),
-            "Agent: nối vào app Meatro Flow qua MCP (xem trang đầu của app), hoặc dùng CLI: mflow guide.".into(),
+            trf!("Add the SDK: {add}.", "Thêm SDK: {add}."),
+            trf!("Attach mflowScreen(\"home\") to the root view, and declare each screen in its own file {}.", "Gắn mflowScreen(\"home\") vào màn gốc, khai báo mỗi màn một file {}.", show_path(root, &dir.join("screens/<id>.yaml"))),
+            tr!("mflow validate --code, then mflow capture home.", "mflow validate --code, rồi mflow capture home.").into(),
+            tr!("Agents: connect to the Meatro Flow app over MCP (see the app's home page), or use the CLI: mflow guide.", "Agent: nối vào app Meatro Flow qua MCP (xem trang đầu của app), hoặc dùng CLI: mflow guide.").into(),
         ],
         dir, project, files,
     })
@@ -134,13 +134,13 @@ fn listing(dir: &Path) -> Vec<(PathBuf, u64, Option<u64>)> {
 }
 /// Chép `.mflow/` trong source ra thư mục dữ liệu, so lại từng file rồi mới dùng bản mới. Bản trong source giữ nguyên, xem `drop_old`.
 pub fn move_out(e: &Entry) -> Result<Moved> {
-    if e.data.is_some() { bail!("Dữ liệu của {} đã nằm ngoài source: {}", e.name, e.dir().display()); }
+    if e.data.is_some() { bail!("{}", trf!("The data of {} is already outside the source: {}", "Dữ liệu của {} đã nằm ngoài source: {}", e.name, e.dir().display())); }
     let src = e.root.join(".mflow");
-    if e.missing() { bail!("Không thấy {}/screens.yaml.", src.display()); }
+    if e.missing() { bail!("{}", trf!("{}/screens.yaml not found.", "Không thấy {}/screens.yaml.", src.display())); }
     let _g = edit_lock(&src);
-    let Some(_busy) = try_capture_lock(&src) else { bail!("Project đang chụp. Chụp xong rồi chuyển.") };
+    let Some(_busy) = try_capture_lock(&src) else { bail!("{}", tr!("This project is being captured. Move it when the run is done.", "Project đang chụp. Chụp xong rồi chuyển.")) };
     let to = projects_dir().join(&e.id);
-    if to.exists() { bail!("Đã có thư mục {}. Xem lại rồi dời đi trước khi chuyển.", to.display()); }
+    if to.exists() { bail!("{}", trf!("The folder {} already exists. Check it and move it away first.", "Đã có thư mục {}. Xem lại rồi dời đi trước khi chuyển.", to.display())); }
     let part = projects_dir().join(format!(".{}.part", e.id));
     if part.exists() { std::fs::remove_dir_all(&part)?; }
     let copy = || -> Result<(usize, u64)> {
@@ -150,10 +150,10 @@ pub fn move_out(e: &Entry) -> Result<Moved> {
             std::fs::create_dir_all(out.parent().unwrap())?;
             std::fs::copy(f, &out)?;
             if let Some(t) = t { let _ = std::fs::File::options().write(true).open(&out).and_then(|h| h.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs_f64(f64::from_bits(*t) / 1000.0))); }
-            if std::fs::metadata(&out)?.len() != *n || sha1_file(&out)? != sha1_file(f)? { bail!("Chép {} không khớp, thử lại.", f.display()); }
+            if std::fs::metadata(&out)?.len() != *n || sha1_file(&out)? != sha1_file(f)? { bail!("{}", trf!("The copy of {} does not match, please try again.", "Chép {} không khớp, thử lại.", f.display())); }
         }
         // Có chương trình ghi vào bản cũ trong lúc chép: bản mới có thể thiếu.
-        if listing(&src) != l { bail!("Dữ liệu đang được ghi trong lúc chép. Đợi agent hoặc lượt chụp xong rồi thử lại."); }
+        if listing(&src) != l { bail!("{}", tr!("The data was being written during the copy. Wait for the agent or the run to finish, then try again.", "Dữ liệu đang được ghi trong lúc chép. Đợi agent hoặc lượt chụp xong rồi thử lại.")); }
         write_json(&part.join("project.json"), &json!({ "movedFrom": src, "movedAt": now_iso() }))?;
         Ok((l.len(), l.iter().map(|x| x.1).sum()))
     };
@@ -166,14 +166,14 @@ pub fn move_out(e: &Entry) -> Result<Moved> {
 }
 /// Xóa `.mflow/` cũ trong source sau khi đã chuyển. Có file sửa sau lúc chuyển thì dừng để người dùng xem.
 pub fn drop_old(e: &Entry) -> Result<u64> {
-    let Some(old) = e.leftover() else { bail!("Không còn bản cũ trong source.") };
+    let Some(old) = e.leftover() else { bail!("{}", tr!("There is no old copy left in the source.", "Không còn bản cũ trong source.")) };
     if std::fs::symlink_metadata(&old)?.is_symlink() { std::fs::remove_file(&old)?; return Ok(0); }
     let card: Value = serde_json::from_str(&std::fs::read_to_string(e.dir().join("project.json"))?)?;
     let at = card.str("movedAt").filter(|_| card.str("movedFrom") == old.to_str()).and_then(parse_time).map(|t| t.timestamp_millis() as f64);
-    let Some(at) = at else { bail!("{} không phải bản đã chuyển từ đây, xem lại rồi tự xóa.", old.display()) };
+    let Some(at) = at else { bail!("{}", trf!("{} is not the copy that was moved from here. Check it and delete it yourself.", "{} không phải bản đã chuyển từ đây, xem lại rồi tự xóa.", old.display())) };
     let l = listing(&old);
     let new: Vec<String> = l.iter().filter(|x| x.2.is_some_and(|t| f64::from_bits(t) > at)).map(|x| show_path(&e.root, &x.0)).collect();
-    if !new.is_empty() { bail!("{} file trong bản cũ mới sửa sau khi chuyển ({}…). Xem lại rồi tự xóa {}.", new.len(), new[0], old.display()); }
+    if !new.is_empty() { bail!("{}", trf!("{} file‹s› in the old copy changed after the move ({}…). Check them, then delete {} yourself.", "{} file trong bản cũ mới sửa sau khi chuyển ({}…). Xem lại rồi tự xóa {}.", new.len(), new[0], old.display())); }
     std::fs::remove_dir_all(&old)?;
     Ok(l.iter().map(|x| x.1).sum())
 }

@@ -14,7 +14,7 @@ use mflow_core::{Result, anyhow, graph, ops};
 use mflow_core::jobs::{Job, Mode, Request};
 use mflow_core::registry::{Entry, config_dir, list_projects};
 use mflow_core::service::Service;
-use mflow_core::share::{NO_CAPTURE, Share};
+use mflow_core::share::{Share, no_capture};
 use mflow_core::util::{Json, mtime_ms};
 use serde_json::Value;
 use std::cell::Cell;
@@ -157,15 +157,18 @@ pub struct AppView {
     want: Option<String>,
 }
 
+fn search_hint(p: Page) -> &'static str { match p { Page::Tasks => tr!("Search in task text", "Tìm trong nội dung task"), Page::Qc => tr!("Search notes, screens, bugs", "Tìm ghi chú, màn, lỗi"), _ => tr!("Filter by screen, id or button", "Lọc màn, id, nút") } }
+fn composer_hint() -> &'static str { tr!("Message the agent… (Enter to send, Shift+Enter for a new line)", "Nhắn cho agent… (Enter để gửi, Shift+Enter xuống dòng)") }
+
 impl AppView {
     pub fn new(svc: Arc<Service>, port: Option<u16>, share: Arc<Share>, mut events: UnboundedReceiver<Ev>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Lọc màn, id, nút"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(search_hint(Page::Screens)));
         cx.subscribe_in(&search, window, |v: &mut Self, _, e: &InputEvent, w, cx| match e {
             InputEvent::Change => v.refresh_rows(cx),
             InputEvent::PressEnter { .. } if v.page == Page::Screens => if let (Some(Side::Screen(i, ..)), Some(d)) = (v.side.iter().find(|s| matches!(s, Side::Screen(..))), v.data.clone()) { v.select(d.screens[*i].str("id").unwrap_or(""), w, cx); },
             _ => {}
         }).detach();
-        let composer = cx.new(|cx| TextareaState::new(window, cx).placeholder("Nhắn cho agent… (Enter để gửi, Shift+Enter xuống dòng)").rows(2).submit_on_enter(true));
+        let composer = cx.new(|cx| TextareaState::new(window, cx).placeholder(composer_hint()).rows(2).submit_on_enter(true));
         cx.subscribe_in(&composer, window, |v: &mut Self, _, e: &InputEvent, _, cx| if matches!(e, InputEvent::PressEnter { shift: false, .. }) { v.send_message(cx); }).detach();
         // Ô nhập đang giữ focus bị gỡ khỏi màn (lưu xong, đóng hộp thoại): đưa focus về khung chính để phím tắt vẫn chạy.
         cx.on_focus_lost(window, |v, w, cx| w.focus(&v.focus, cx)).detach();
@@ -238,10 +241,10 @@ impl AppView {
         let new = self.svc.jobs(&e.id);
         self.opened = self.svc.queue(e).and_then(|q| q.opened());
         let done: Vec<String> = new.iter().filter(|j| !j.active() && self.jobs.iter().any(|o| o.id == j.id && o.active())).map(|j| match j.status {
-            "failed" => format!("{} lỗi: {}", j.id, j.error.as_deref().unwrap_or("xem Log chụp")),
-            "cancelled" => format!("Đã hủy {}", j.id),
-            _ if j.mode == Mode::Open => "Đã mở màn trên máy".into(),
-            _ => { let (d, f) = j.progress.as_ref().map_or((0, 0), |p| (count(p, "/done"), count(p, "/failed"))); format!("Chụp xong {d} màn{}", if f > 0 { format!(", {f} màn lỗi") } else { String::new() }) }
+            "failed" => trf!("{} failed: {}", "{} lỗi: {}", j.id, j.error.as_deref().unwrap_or(tr!("see the capture log", "xem Log chụp"))),
+            "cancelled" => trf!("Cancelled {}", "Đã hủy {}", j.id),
+            _ if j.mode == Mode::Open => tr!("Screen opened on the device", "Đã mở màn trên máy").into(),
+            _ => { let (d, f) = j.progress.as_ref().map_or((0, 0), |p| (count(p, "/done"), count(p, "/failed"))); trf!("Captured {d} screen‹s›{}", "Chụp xong {d} màn{}", if f > 0 { trf!(", {f} failed", ", {f} màn lỗi") } else { String::new() }) }
         }).collect();
         let bad = new.iter().any(|j| j.status == "failed" && self.jobs.iter().any(|o| o.id == j.id && o.active()));
         self.jobs = new;
@@ -253,11 +256,11 @@ impl AppView {
     pub fn capturing(&self, id: &str) -> Option<&'static str> {
         let has = |l: &Option<Vec<String>>| l.as_ref().is_some_and(|l| l.iter().any(|x| x == id));
         if let Some(j) = self.running().filter(|j| j.mode != Mode::Open) {
-            if has(&j.pending) && j.progress.as_ref().is_some_and(|p| p.arr("current").iter().any(|x| x.as_str() == Some(id))) { return Some("đang chụp…"); }
-            if has(&j.pending) || (j.pending.is_none() && has(&j.screens)) { return Some("chờ chụp"); }
+            if has(&j.pending) && j.progress.as_ref().is_some_and(|p| p.arr("current").iter().any(|x| x.as_str() == Some(id))) { return Some(tr!("capturing…", "đang chụp…")); }
+            if has(&j.pending) || (j.pending.is_none() && has(&j.screens)) { return Some(tr!("waiting to capture", "chờ chụp")); }
         }
         let stale = self.data.as_ref().and_then(|d| d.screen(id)).is_some_and(|s| !s["stale"].is_null());
-        self.jobs.iter().any(|j| j.status == "queued" && (j.mode == Mode::All || has(&j.screens) || (j.mode == Mode::Stale && stale))).then_some("trong hàng đợi")
+        self.jobs.iter().any(|j| j.status == "queued" && (j.mode == Mode::All || has(&j.screens) || (j.mode == Mode::Stale && stale))).then_some(tr!("in the queue", "trong hàng đợi"))
     }
 
     // ---------- project ----------
@@ -307,7 +310,7 @@ impl AppView {
         let (id, e) = (e.id.clone(), e.clone());
         let job = away(move || (if e.host.is_none() { graph::stamp(&e.dir()) } else { 0 }, Data::load(&e).map_err(|e| e.to_string())));
         cx.spawn(async move |this, cx| {
-            let (at, r) = job.await.unwrap_or_else(|| (0, Err("Đọc dữ liệu bị lỗi.".into())));
+            let (at, r) = job.await.unwrap_or_else(|| (0, Err(tr!("Could not read the data.", "Đọc dữ liệu bị lỗi.").into())));
             this.update(cx, |v, cx| {
                 v.loading = false;
                 if v.current.as_ref().is_some_and(|c| c.id == id) {
@@ -341,7 +344,7 @@ impl AppView {
             let mut rest = 3;
             loop {
                 let (h, p, s) = (host.clone(), id.clone(), since.clone());
-                match away(move || h.wait(&p, &s).map_err(|e| e.to_string())).await.unwrap_or_else(|| Err("Lỗi kết nối.".into())) {
+                match away(move || h.wait(&p, &s).map_err(|e| e.to_string())).await.unwrap_or_else(|| Err(tr!("Connection error.", "Lỗi kết nối.").into())) {
                     Ok(now) => {
                         (since, rest) = (now, 3);
                         if this.update(cx, |v, cx| {
@@ -397,6 +400,20 @@ impl AppView {
         self.refresh_rows(cx);
     }
 
+    /// Đổi ngôn ngữ ngay, không cần mở lại app. Chữ được đọc lại mỗi lần vẽ, trừ chữ gợi ý trong các ô nhập sống lâu.
+    pub fn set_lang(&mut self, vi: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Err(e) = mflow_core::lang::set(vi) { self.say(e.to_string(), false, cx); }
+        let page = self.page;
+        self.search.update(cx, |s, cx| s.set_placeholder(search_hint(page), window, cx));
+        self.composer.update(cx, |s, cx| s.set_placeholder(composer_hint(), window, cx));
+        self.help = crate::help::Help::new(window, cx);
+        (self.group_pick, self.modal) = (None, None);
+        self.qc.relabel();
+        // Cảnh báo, lý do lỗi do lõi viết sẵn thành chữ: đọc lại dữ liệu.
+        self.load(cx);
+        cx.refresh_windows();
+    }
+
     // ---------- đi lại ----------
     pub fn go(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         if self.page == page { return; }
@@ -404,7 +421,7 @@ impl AppView {
         self.draft = None;
         self.search.update(cx, |s, cx| {
             s.set_value("", window, cx);
-            s.set_placeholder(match page { Page::Tasks => "Tìm trong nội dung task", Page::Qc => "Tìm ghi chú, màn, lỗi", _ => "Lọc màn, id, nút" }, window, cx);
+            s.set_placeholder(search_hint(page), window, cx);
         });
         if page == Page::Runs { self.load_run(cx); }
         if page == Page::Home { self.refresh_summaries(cx); self.refresh_hosts(cx); }
@@ -490,7 +507,7 @@ impl AppView {
     /// Chạy `job` ở luồng nền rồi báo kết quả về giao diện.
     pub fn act<T: Send + 'static>(&mut self, cx: &mut Context<Self>, job: impl FnOnce() -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
         let t = away(job);
-        cx.spawn(async move |this, cx| { let r = t.await.unwrap_or_else(|| Err(anyhow!("Việc này bị lỗi giữa chừng."))); this.update(cx, |v, cx| { done(v, r, cx); cx.notify(); }).ok(); }).detach();
+        cx.spawn(async move |this, cx| { let r = t.await.unwrap_or_else(|| Err(anyhow!("{}", tr!("Something went wrong partway through.", "Việc này bị lỗi giữa chừng.")))); this.update(cx, |v, cx| { done(v, r, cx); cx.notify(); }).ok(); }).detach();
     }
     /// Sửa dữ liệu của project đang mở; lỗi thì hiện ra, xong thì đọc lại.
     pub fn change<T: Send + 'static>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&Entry) -> Result<T> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>, &mut Context<Self>) + 'static) {
@@ -510,14 +527,14 @@ impl AppView {
     }
     /// Xếp lượt chụp (hoặc mở màn). Lỗi trả về để hộp thoại hiện ra.
     pub fn enqueue(&mut self, r: Request, cx: &mut Context<Self>) {
-        if self.client() { return self.say(NO_CAPTURE, false, cx); }
+        if self.client() { return self.say(no_capture(), false, cx); }
         let (Some(e), svc) = (self.current.clone(), self.svc.clone()) else { return };
         let open = r.mode == Mode::Open;
         self.act(cx, move || svc.enqueue(&e, r), move |v, r, cx| match r {
             Ok((j, merged, _)) => {
                 if matches!(v.modal, Some(crate::modal::Modal::Capture(_))) { v.modal = None; }
                 v.log_job = Some(j.id.clone());
-                v.say(if merged { format!("Đã gộp vào lượt đang chờ ({})", j.id) } else if open { format!("Đang mở màn trên máy ({})", j.id) } else { format!("Đã xếp lượt chụp {}", j.id) }, true, cx);
+                v.say(if merged { trf!("Added to the run already waiting ({})", "Đã gộp vào lượt đang chờ ({})", j.id) } else if open { trf!("Opening the screen on the device ({})", "Đang mở màn trên máy ({})", j.id) } else { trf!("Capture run {} queued", "Đã xếp lượt chụp {}", j.id) }, true, cx);
                 v.refresh_jobs(cx);
             }
             Err(e) => if matches!(v.modal, Some(crate::modal::Modal::Capture(_))) { v.modal_error(e.to_string(), cx) } else { v.say(e.to_string(), false, cx) },
@@ -528,7 +545,7 @@ impl AppView {
         if let Err(e) = q.cancel(id) { self.say(e.to_string(), false, cx); }
         self.refresh_jobs(cx);
     }
-    pub fn copy(&mut self, s: impl Into<String>, cx: &mut Context<Self>) { cx.write_to_clipboard(ClipboardItem::new_string(s.into())); self.say("Đã copy", true, cx); }
+    pub fn copy(&mut self, s: impl Into<String>, cx: &mut Context<Self>) { cx.write_to_clipboard(ClipboardItem::new_string(s.into())); self.say(tr!("Copied", "Đã copy"), true, cx); }
 
     // ---------- ảnh ----------
     /// Ảnh đã thu nhỏ còn cạnh dài `max`, giải nén ở luồng nền; lần đầu trả None rồi tự vẽ lại khi xong.
@@ -571,13 +588,13 @@ impl AppView {
     pub fn forget_pic(&mut self, url: &str, max: usize, cx: &mut Context<Self>) {
         if let Some(p) = self.pics.remove(&self.pic_key(url, max)) { self.pic_bytes -= p.bytes; if let Some(i) = p.img { cx.drop_image(i, None); } }
     }
-    pub fn pic_error(&self) -> &'static str { if self.client() { "Không tải được ảnh" } else { "Thiếu file ảnh" } }
+    pub fn pic_error(&self) -> &'static str { if self.client() { tr!("Could not load the image", "Không tải được ảnh") } else { tr!("Image file missing", "Thiếu file ảnh") } }
     pub fn next_frame(&mut self) { self.frame += 1; }
     pub fn thumb(&mut self, url: Option<&str>, w: f32, h: f32, cx: &mut Context<Self>) -> Div {
         let b = div().flex_none().w(px(w)).h(px(h)).overflow_hidden().bg(CHROME).flex().items_center().justify_center().text_size(px(11.));
         match url {
             Some(u) => match self.pic(u, 480, cx) { Some(p) => b.child(img(p).size_full().object_fit(ObjectFit::Contain)), None if self.pic_failed(u, 480) => b.child(text(self.pic_error(), MUTED)), None => b },
-            None => b.child(text("Chưa có ảnh", MUTED)),
+            None => b.child(text(tr!("No screenshot yet", "Chưa có ảnh"), MUTED)),
         }
     }
 }
@@ -606,7 +623,7 @@ fn fetch_later(job: Job0) {
 
 /// Báo của hệ điều hành. Chỉ để gọi người dùng quay lại app, không hiện được thì thôi.
 fn notify(m: &Value, project: &str) {
-    let kind = match m.str("kind") { Some("approval") => "Agent xin chụp", Some("question") => "Agent hỏi", _ => "Agent báo" };
+    let kind = match m.str("kind") { Some("approval") => tr!("Agent asks to capture", "Agent xin chụp"), Some("question") => tr!("Agent has a question", "Agent hỏi"), _ => tr!("Agent update", "Agent báo") };
     let (title, body) = (format!("{kind} · {project}"), crate::agent::brief(m));
     let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
     let r = if cfg!(target_os = "macos") { mflow_core::util::command("osascript").args(["-e", &format!("display notification {} with title {}", quote(&body), quote(&title))]).spawn() }

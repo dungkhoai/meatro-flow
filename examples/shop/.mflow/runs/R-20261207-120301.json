@@ -110,7 +110,7 @@
     {
       "screen": "promo_legacy",
       "status": "failed",
-      "error": "Màn \"promo_legacy\" không có đường vào. Thêm action trỏ tới nó hoặc deepLink trong screens.yaml.",
+      "error": "Screen \"promo_legacy\" cannot be reached. Add an action that points to it, or a deepLink to its declaration.",
       "failure": null,
       "path": null,
       "ms": 0

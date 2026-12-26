@@ -1,10 +1,10 @@
-// Meatro Flow SDK cho iOS.
+// Meatro Flow SDK for iOS.
 //
-// Quy ước: view gốc của mỗi màn hình có accessibilityIdentifier `screen_<tên>`, phần tử gây
-// chuyển màn có id riêng (btn_, tab_, cell_, menu_, link_, card_, input_). Maestro tìm theo id này.
+// Convention: the root view of every screen has the accessibilityIdentifier `screen_<name>`, and every element
+// that navigates has its own id (btn_, tab_, cell_, menu_, link_, card_, input_). Maestro finds elements by these ids.
 //
 // SwiftUI:
-//   VStack { Button("Đặt hàng", action: pay).mflowAction("btn_pay") }
+//   VStack { Button("Place order", action: pay).mflowAction("btn_pay") }
 //       .mflowScreen("checkout")
 //
 // UIKit:
@@ -23,7 +23,7 @@ public enum MeatroFlow {
     public static let seedArgument = "mflow_seed"
     public static let loadingSuffix = "__loading"
 
-    /// Đối số mflow truyền khi mở app (app.launchArgs trong screens.yaml), vd. "api" → URL server mock.
+    /// Argument passed by mflow when it opens the app (app.launchArgs in screens.yaml), e.g. "api" → mock server URL.
     public static func arg(_ key: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
         for (i, a) in arguments.enumerated() {
             if a.hasPrefix("\(key)=") || a.hasPrefix("-\(key)=") { return String(a.split(separator: "=", maxSplits: 1)[1]) }
@@ -32,8 +32,8 @@ public enum MeatroFlow {
         return UserDefaults.standard.string(forKey: key)
     }
 
-    /// Tên các seed Maestro yêu cầu (launchApp.arguments.mflow_seed = "login,cart_has_item").
-    /// Đọc từ launch arguments (`-mflow_seed a,b` hoặc `mflow_seed=a,b`) hoặc UserDefaults.
+    /// Names of the seeds requested by Maestro (launchApp.arguments.mflow_seed = "login,cart_has_item").
+    /// Read from launch arguments (`-mflow_seed a,b` or `mflow_seed=a,b`) or UserDefaults.
     public static func seeds(arguments: [String] = ProcessInfo.processInfo.arguments) -> [String] {
         var raw = UserDefaults.standard.string(forKey: seedArgument)
         for (i, arg) in arguments.enumerated() {
@@ -46,8 +46,8 @@ public enum MeatroFlow {
         return (raw ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// Nạp dữ liệu test thay cho bấm qua UI (subflow khai báo `seed: true` trong screens.yaml).
-    /// Gọi lúc app khởi động, chỉ trong bản debug:
+    /// Load test data instead of tapping through the UI (subflows with `seed: true` in screens.yaml).
+    /// Call when the app starts, debug build only:
     ///
     ///     #if DEBUG
     ///     MeatroFlow.seed { name in
@@ -66,12 +66,12 @@ public enum MeatroFlow {
     }
     public static let apiArgument = "api"
 
-    /// Địa chỉ API: lúc mflow chụp (app.mock trong screens.yaml) là server mock http://localhost:<port>/_mflow/<bộ>,
-    /// bình thường là `fallback`. Dùng ở nơi tạo client API:
+    /// API address: while mflow captures (app.mock in screens.yaml) the mock server http://localhost:<port>/_mflow/<sets>,
+    /// normally `fallback`. Use it where the API client is created:
     ///
     ///     let base = URL(string: MeatroFlow.apiBase("https://api.example.com/"))!
     ///
-    /// Simulator gọi được localhost; bản debug cần NSAllowsLocalNetworking trong ATS (Info.plist).
+    /// The simulator can reach localhost; the debug build needs NSAllowsLocalNetworking in ATS (Info.plist).
     public static func apiBase(_ fallback: String) -> String {
         guard let v = arg(apiArgument), !v.isEmpty else { return fallback }
         return fallback.hasSuffix("/") && !v.hasSuffix("/") ? v + "/" : v
@@ -79,16 +79,16 @@ public enum MeatroFlow {
 }
 
 public extension View {
-    /// Đánh dấu view gốc của một màn hình. `.contain` giữ các phần tử con vẫn bấm/tìm được riêng,
-    /// thay vì để id của màn hình đè lên toàn bộ con.
-    /// Màn lấy dữ liệu từ API: `.mflowScreen("orders", loading: vm.isLoading)`; đang tải thì id là
-    /// screen_<tên>__loading, Maestro chờ tới khi dữ liệu về mới coi là đã tới màn.
+    /// Marks the root view of a screen. `.contain` keeps child elements tappable and findable on their own
+    /// instead of letting the screen's id replace theirs.
+    /// A screen that gets data from an API: `.mflowScreen("orders", loading: vm.isLoading)`; while loading the id is
+    /// screen_<name>__loading, so Maestro waits for the data before it considers the screen reached.
     func mflowScreen(_ name: String, loading: Bool = false) -> some View {
         accessibilityElement(children: .contain)
             .accessibilityIdentifier(MeatroFlow.screenTag(name) + (loading ? MeatroFlow.loadingSuffix : ""))
     }
 
-    /// Đánh dấu phần tử gây chuyển màn (nút, tab, ô trong danh sách...).
+    /// Marks an element that navigates (button, tab, list item...).
     func mflowAction(_ id: String) -> some View {
         accessibilityIdentifier(id)
     }
@@ -96,7 +96,7 @@ public extension View {
 
 #if canImport(UIKit)
 public extension UIViewController {
-    /// Gọi trong viewDidLoad (loading: true), gọi lại với loading: false khi dữ liệu đã về.
+    /// Call in viewDidLoad (loading: true), and again with loading: false when the data has arrived.
     func mflowScreen(_ name: String, loading: Bool = false) {
         view.accessibilityIdentifier = MeatroFlow.screenTag(name) + (loading ? MeatroFlow.loadingSuffix : "")
     }

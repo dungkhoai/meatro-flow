@@ -8,9 +8,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 const FRESH_MS: f64 = 10.0 * 60.0 * 1000.0; // file tạm vừa ghi có thể đang được dùng
-pub const ITEMS: [(&str, &str); 8] = [
-    ("twins", "Bản trùng của ảnh mới nhất"), ("webp", "Ảnh PNG đổi được sang WebP"), ("pack", "Log lỗi chưa nén"), ("versions", "Bản ảnh cũ"), ("logs", "Log của màn chụp lỗi"), ("temp", "Tệp tạm"), ("qc", "Ảnh EVD đã xong"), ("unused", "Ảnh không còn dùng"),
-];
+pub fn items() -> [(&'static str, &'static str); 8] { [
+    ("twins", tr!("Duplicates of the latest screenshots", "Bản trùng của ảnh mới nhất")), ("webp", tr!("PNG images to convert to WebP", "Ảnh PNG đổi được sang WebP")), ("pack", tr!("Uncompressed failure logs", "Log lỗi chưa nén")), ("versions", tr!("Old versions", "Bản ảnh cũ")), ("logs", tr!("Logs of failed screens", "Log của màn chụp lỗi")), ("temp", tr!("Temporary files", "Tệp tạm")), ("qc", tr!("Finished EVD images", "Ảnh EVD đã xong")), ("unused", tr!("Unused images", "Ảnh không còn dùng")),
+] }
 
 #[derive(Clone, Debug)]
 struct Item { id: Option<String>, v: Option<u64>, file: PathBuf, size: u64 }
@@ -24,7 +24,7 @@ pub struct Plan {
 impl Plan {
     /// (mục, nhãn, số file, dung lượng)
     pub fn summary(&self) -> Vec<(&'static str, &'static str, usize, u64)> {
-        self.items.iter().map(|(k, l)| (*k, ITEMS.iter().find(|i| i.0 == *k).unwrap().1, l.len(), l.iter().map(|x| x.size).sum())).collect()
+        self.items.iter().map(|(k, l)| (*k, items().iter().find(|i| i.0 == *k).unwrap().1, l.len(), l.iter().map(|x| x.size).sum())).collect()
     }
     pub fn to_json(&self) -> Value {
         json!({ "keep": self.keep, "runs": self.runs, "total": self.total, "parts": self.parts, "items": self.summary().into_iter().map(|(k, _, n, b)| (k.to_string(), json!({ "count": n, "bytes": b }))).collect::<Map<_, _>>() })
@@ -96,9 +96,9 @@ pub fn plan(p: &Project, keep: Option<f64>, runs: Option<f64>) -> Result<Plan> {
 
 /// Dọn các mục được chọn. Trả về (đã giảm, còn lại). Đang có lượt chụp thì không dọn, vì lượt đó đang ghi vào cùng thư mục.
 pub fn clean(p: &Project, items: &[String], keep: Option<f64>, runs: Option<f64>) -> Result<(u64, u64)> {
-    let Some(_busy) = try_capture_lock(&p.dir) else { bail!("Đang có lượt chụp của project này. Chờ chụp xong rồi dọn.") };
+    let Some(_busy) = try_capture_lock(&p.dir) else { bail!("{}", tr!("This project is being captured. Clean it when the run is done.", "Đang có lượt chụp của project này. Chờ chụp xong rồi dọn.")) };
     let pl = plan(p, keep, runs)?;
-    if items.is_empty() || items.iter().any(|k| !ITEMS.iter().any(|i| i.0 == k)) { bail!("Chọn mục cần dọn: {}.", ITEMS.map(|i| i.0).join(", ")); }
+    if items.is_empty() || items.iter().any(|k| !self::items().iter().any(|i| i.0 == k)) { bail!("{}", trf!("Choose what to clean: {}.", "Chọn mục cần dọn: {}.", self::items().map(|i| i.0).join(", "))); }
     let has = |k: &str| items.iter().any(|i| i == k);
     let mut shots = read_shots(p)?;
     let mut remove: Vec<PathBuf> = vec![];
@@ -132,7 +132,7 @@ pub fn remember_limits(p: &Project, keep: f64, runs: f64) -> Result<()> {
     for (k, v) in [("keepVersions", keep.max(1.0) as u64), ("keepRunArtifacts", runs.max(0.0) as u64)] { text = set_app_key(&text, k, &v.to_string()); }
     // Bản sửa phải đọc lại ra đúng số; không thì thôi, giữ file cũ.
     let v = crate::yaml::parse(&text)?;
-    if v.pointer("/app/keepVersions").and_then(Value::as_f64) != Some(keep.max(1.0).trunc()) { bail!("Không ghi được giới hạn vào screens.yaml, thêm app.keepVersions bằng tay."); }
+    if v.pointer("/app/keepVersions").and_then(Value::as_f64) != Some(keep.max(1.0).trunc()) { bail!("{}", tr!("Could not write the limits to screens.yaml. Add app.keepVersions by hand.", "Không ghi được giới hạn vào screens.yaml, thêm app.keepVersions bằng tay.")); }
     Ok(std::fs::write(p.screens_file(), text)?)
 }
 fn set_app_key(text: &str, key: &str, value: &str) -> String {

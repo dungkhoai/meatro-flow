@@ -1,28 +1,28 @@
 {
  "commands": [
   {
-   "title": "Bắt đầu",
+   "title": "Getting started",
    "items": [
     {
      "cmd": "init",
      "usage": "init [--platform <android|ios|web>] …",
-     "about": "Tạo project cho source code ở thư mục đang đứng. Dữ liệu nằm ngoài source; loại app và id tự đọc từ file build.",
+     "about": "Create a project for the source code in the current folder. The data stays outside the source; app type and id are read from the build files.",
      "opts": [
       [
        "--platform",
-       "android, ios hoặc web (khi không tự nhận ra)"
+       "android, ios or web (when it is not detected)"
       ],
       [
        "--app-id",
-       "Android/iOS: id của app (khi không tự đọc được)"
+       "Android/iOS: the app id (when it cannot be read)"
       ],
       [
        "--url",
-       "web: địa chỉ khi chạy thử"
+       "web: address to open when running"
       ],
       [
        "--name",
-       "tên hiện trong app"
+       "name shown in the app"
       ]
      ],
      "ex": [
@@ -36,19 +36,19 @@
     },
     {
      "cmd": "projects",
-     "usage": "projects [add <thư mục> | move <id> | remove <id>]",
-     "about": "Xem, thêm hoặc bỏ project trong danh sách của app. Bỏ khỏi danh sách không xóa dữ liệu. move: chuyển dữ liệu cũ trong source ra thư mục chung trên máy.",
+     "usage": "projects [add <folder> | move <id> | remove <id>]",
+     "about": "List, add or remove projects in the app. Removing one from the list does not delete its data. move: moves old data out of the source into the shared folder on this computer.",
      "ex": [
       [
        "mflow projects"
       ],
       [
        "mflow projects add .",
-       "thêm thư mục đang đứng"
+       "add the current folder"
       ],
       [
        "mflow projects move <id>",
-       "chép ra ngoài, giữ bản cũ; thêm --yes để xóa bản cũ"
+       "copies it out and keeps the old copy; add --yes to delete the old copy"
       ],
       [
        "mflow projects remove <id>"
@@ -58,7 +58,7 @@
     {
      "cmd": "where",
      "usage": "where",
-     "about": "In thư mục dữ liệu của project. Mọi worktree của một repo dùng chung thư mục này.",
+     "about": "Print the project's data folder. Every worktree of a repo shares it.",
      "ex": [
       [
        "mflow where"
@@ -68,7 +68,7 @@
     {
      "cmd": "status",
      "usage": "status",
-     "about": "Tóm tắt project: lượt chụp gần nhất, task đang mở và chờ kiểm tra, màn cần chụp lại, lỗi bản đồ.",
+     "about": "Project summary: last run, tasks open and in review, screens that need recapturing, map errors.",
      "ex": [
       [
        "mflow status"
@@ -77,28 +77,28 @@
     },
     {
      "cmd": "guide",
-     "usage": "guide [<mục>]",
-     "about": "Tài liệu chi tiết: cách khai báo màn, viết mock, mẫu code Android/iOS/web, chụp ảnh, sửa task.",
+     "usage": "guide [<topic>]",
+     "about": "Detailed docs: declaring screens, writing mocks, Android/iOS/web code samples, capturing, fixing tasks.",
      "ex": [
       [
        "mflow guide",
-       "xem các mục"
+       "list the topics"
       ],
       [
        "mflow guide screens-yaml",
-       "cú pháp khai báo màn hình"
+       "syntax for declaring screens"
       ]
      ]
     }
    ]
   },
   {
-   "title": "Bản đồ màn hình",
+   "title": "Screen map",
    "items": [
     {
      "cmd": "show",
-     "usage": "show <màn>",
-     "about": "Mọi thứ về một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, ảnh, task.",
+     "usage": "show <screen>",
+     "about": "Everything about one screen: declaration file, path, where it is reached from, buttons, states, image, tasks.",
      "ex": [
       [
        "mflow show {screen}"
@@ -107,12 +107,12 @@
     },
     {
      "cmd": "path",
-     "usage": "path <màn>",
-     "about": "Các bước bấm để tới màn đó.",
+     "usage": "path <screen>",
+     "about": "The taps that lead to the screen.",
      "opts": [
       [
        "--yaml",
-       "in ra flow Maestro"
+       "print a Maestro flow"
       ]
      ],
      "ex": [
@@ -126,12 +126,12 @@
     },
     {
      "cmd": "validate",
-     "usage": "validate [<màn…>]",
-     "about": "Kiểm tra lỗi trong bản đồ. Chạy sau mỗi lần sửa file. Có tên màn thì cảnh báo chỉ in của màn đó.",
+     "usage": "validate [<screen…>]",
+     "about": "Check the map for errors. Run it after every edit. With screen names, only their warnings are printed.",
      "opts": [
       [
        "--code",
-       "đối chiếu id nút với source code"
+       "check button ids against the source code"
       ]
      ],
      "ex": [
@@ -145,21 +145,21 @@
     },
     {
      "cmd": "open",
-     "usage": "open <màn>",
-     "about": "Chạy app tới đúng màn đó rồi dừng để bạn bấm tay.",
-     "warn": "Android/iOS: xóa dữ liệu app trên máy đang nối trước khi chạy (phải đăng nhập lại).",
+     "usage": "open <screen>",
+     "about": "Run the app straight to that screen, then stop so you can use it by hand.",
+     "warn": "Android/iOS: erases the app's data on the connected device first (you will have to sign in again).",
      "opts": [
       [
        "--device",
-       "chọn máy"
+       "choose the device"
       ],
       [
        "--record",
-       "ghi API thật đi qua vào bộ mock này (project có app.mock)"
+       "record the real API traffic into this mock set (projects with app.mock)"
       ],
       [
        "--target",
-       "địa chỉ API thật khi ghi"
+       "real API address when recording"
       ]
      ],
      "ex": [
@@ -171,11 +171,11 @@
     {
      "cmd": "split",
      "usage": "split",
-     "about": "Tách khối screens: trong screens.yaml thành mỗi màn một file ở screens/.",
+     "about": "Split the screens: block of screens.yaml into one file per screen in screens/.",
      "opts": [
       [
        "--by-group",
-       "xếp vào thư mục con theo nhóm"
+       "put them in subfolders by group"
       ]
      ],
      "ex": [
@@ -190,11 +190,11 @@
     {
      "cmd": "graph",
      "usage": "graph",
-     "about": "Xuất toàn bộ bản đồ, ảnh và task ra JSON để dùng ở công cụ khác.",
+     "about": "Export the whole map, images and tasks as JSON for other tools.",
      "opts": [
       [
        "--out",
-       "ghi ra file"
+       "write to a file"
       ]
      ],
      "ex": [
@@ -206,63 +206,63 @@
    ]
   },
   {
-   "title": "Chụp ảnh",
+   "title": "Capturing",
    "items": [
     {
      "cmd": "capture",
-     "usage": "capture <màn…> | --stale | --changed | --all",
-     "about": "Chạy tới từng màn, chụp ảnh và so với bản trước. Mỗi lần chạy là một lượt chụp (R-…).",
-     "warn": "Android/iOS: xóa dữ liệu app trên máy đang nối trước khi chạy (phải đăng nhập lại).",
+     "usage": "capture <screen…> | --stale | --changed | --all",
+     "about": "Go to each screen, take a screenshot and compare it with the previous version. Each time is one run (R-…).",
+     "warn": "Android/iOS: erases the app's data on the connected device first (you will have to sign in again).",
      "opts": [
       [
        "--stale",
-       "chỉ màn cần chụp lại: code đã sửa, chưa có ảnh hoặc lượt trước lỗi"
+       "only screens that need it: code changed, no screenshot, or failed last run"
       ],
       [
        "--changed",
-       "chỉ màn bị ảnh hưởng bởi thay đổi trong git"
+       "only screens affected by changes in git"
       ],
       [
        "--base",
-       "dùng với --changed: so với nhánh hoặc commit này"
+       "with --changed: compare with this branch or commit"
       ],
       [
        "--all",
-       "mọi màn"
+       "every screen"
       ],
       [
        "--dry-run",
-       "chỉ xem sẽ chụp màn nào, không chạy"
+       "only show which screens would be captured, do not run"
       ],
       [
        "--build",
-       "build và cài app trước (app.build)"
+       "build and install the app first (app.build)"
       ],
       [
        "--label",
-       "đặt tên cho lượt chụp"
+       "name the run"
       ],
       [
        "--device",
-       "chọn máy"
+       "choose the device"
       ],
       [
        "--devices",
-       "chia cho nhiều máy chạy song song: auto hoặc id1,id2"
+       "split across devices in parallel: auto or id1,id2"
       ],
       [
        "--workers",
-       "web: số trình duyệt chạy song song (mặc định 4)"
+       "web: number of browsers in parallel (default 4)"
       ],
       [
        "--verbose",
-       "in cả log Maestro và build"
+       "print the full Maestro and build log"
       ]
      ],
      "ex": [
       [
        "mflow capture --stale --dry-run",
-       "xem trước, không chạm vào máy"
+       "preview, does not touch the device"
       ],
       [
        "mflow capture --stale"
@@ -271,14 +271,14 @@
        "mflow capture {screen}"
       ],
       [
-       "mflow capture --all --label \"Trước khi release\""
+       "mflow capture --all --label \"Before release\""
       ]
      ]
     },
     {
      "cmd": "runs",
      "usage": "runs [<R-id>]",
-     "about": "Danh sách lượt chụp, hoặc chi tiết một lượt: màn nào đổi, màn nào lỗi.",
+     "about": "List runs, or show one in detail: which screens changed and which failed.",
      "ex": [
       [
        "mflow runs"
@@ -287,8 +287,8 @@
     },
     {
      "cmd": "versions",
-     "usage": "versions <màn>",
-     "about": "Các bản ảnh đã chụp của một màn.",
+     "usage": "versions <screen>",
+     "about": "Screenshot versions of a screen.",
      "ex": [
       [
        "mflow versions {screen}"
@@ -297,8 +297,8 @@
     },
     {
      "cmd": "diff",
-     "usage": "diff <màn> [<vA>] [<vB>]",
-     "about": "So hai bản ảnh, xuất ảnh tô đỏ chỗ khác. Không ghi bản thì so bản trước với bản hiện tại.",
+     "usage": "diff <screen> [<vA>] [<vB>]",
+     "about": "Compare two versions and write an image with the differences in red. Without versions, compares the previous with the current one.",
      "ex": [
       [
        "mflow diff {screen}"
@@ -311,51 +311,51 @@
    ]
   },
   {
-   "title": "Task",
+   "title": "Tasks",
    "items": [
     {
      "cmd": "note",
-     "usage": "note <màn> \"<nội dung>\"",
-     "about": "Ghi một task lên màn hình.",
+     "usage": "note <screen> \"<text>\"",
+     "about": "Add a task to a screen.",
      "opts": [
       [
        "--type",
-       "bug, design, copy hoặc question"
+       "bug, design, copy or question"
       ],
       [
        "--element",
-       "id nút liên quan"
+       "id of the related button"
       ],
       [
        "--region",
-       "vùng trên ảnh x,y,w,h, tỉ lệ 0..1"
+       "area on the image x,y,w,h, fractions 0..1"
       ],
       [
        "--author",
-       "tên người ghi"
+       "name of the author"
       ]
      ],
      "ex": [
       [
-       "mflow note {screen} \"Nút bị lệch\" --type design"
+       "mflow note {screen} \"Button is misaligned\" --type design"
       ],
       [
-       "mflow note {screen} \"Sai màu\" --region 0.1,0.6,0.8,0.1"
+       "mflow note {screen} \"Wrong color\" --region 0.1,0.6,0.8,0.1"
       ]
      ]
     },
     {
      "cmd": "notes",
      "usage": "notes",
-     "about": "Danh sách task.",
+     "about": "List tasks.",
      "opts": [
       [
        "--screen",
-       "chỉ một màn"
+       "one screen only"
       ],
       [
        "--status",
-       "open, in_progress, review hoặc done"
+       "open, in_progress, review or done"
       ]
      ],
      "ex": [
@@ -367,7 +367,7 @@
     {
      "cmd": "task",
      "usage": "task <N-id>",
-     "about": "Đủ thông tin để sửa một task: nội dung, file và dòng code, đường đi, ảnh vùng lỗi.",
+     "about": "Everything needed to fix a task: text, source file and line, path, image of the bug area.",
      "ex": [
       [
        "mflow task N-1"
@@ -377,15 +377,15 @@
     {
      "cmd": "next",
      "usage": "next",
-     "about": "Task tiếp theo cần làm: task đang làm trước, rồi tới task mở cũ nhất.",
+     "about": "Next task to do: tasks in progress first, then the oldest open one.",
      "opts": [
       [
        "--screen",
-       "chỉ một màn"
+       "one screen only"
       ],
       [
        "--type",
-       "chỉ một loại"
+       "one type only"
       ]
      ],
      "ex": [
@@ -396,24 +396,24 @@
     },
     {
      "cmd": "resolve",
-     "usage": "resolve <N-id> \"<đã sửa gì>\"",
-     "about": "Báo đã sửa xong, chuyển task sang chờ kiểm tra.",
+     "usage": "resolve <N-id> \"<what you changed>\"",
+     "about": "Report a fix and move the task to review.",
      "opts": [
       [
        "--author",
-       "tên người sửa"
+       "name of the person who fixed it"
       ]
      ],
      "ex": [
       [
-       "mflow resolve N-1 \"Căn lại nút theo lề 16dp\""
+       "mflow resolve N-1 \"Aligned the button to the 16dp margin\""
       ]
      ]
     },
     {
      "cmd": "note-status",
-     "usage": "note-status <N-id> <trạng thái>",
-     "about": "Đổi trạng thái task: open, in_progress, review, done.",
+     "usage": "note-status <N-id> <status>",
+     "about": "Change a task's status: open, in_progress, review, done.",
      "ex": [
       [
        "mflow note-status N-1 done"
@@ -428,7 +428,7 @@
     {
      "cmd": "mock",
      "usage": "mock",
-     "about": "Các bộ mock, API trong mỗi bộ và nơi dùng.",
+     "about": "Mock sets, the APIs in each and where they are used.",
      "ex": [
       [
        "mflow mock"
@@ -438,11 +438,11 @@
     {
      "cmd": "mock serve",
      "usage": "mock serve",
-     "about": "Chạy server mock để thử tay.",
+     "about": "Run the mock server to try it by hand.",
      "opts": [
       [
        "--port",
-       "cổng"
+       "port"
       ]
      ],
      "ex": [
@@ -453,53 +453,53 @@
     },
     {
      "cmd": "mock record",
-     "usage": "mock record <bộ>",
-     "about": "App gọi API thật qua server này, response được lưu vào bộ mock.",
+     "usage": "mock record <set>",
+     "about": "The app calls the real API through this server, and the responses are saved to the mock set.",
      "opts": [
       [
        "--target",
-       "địa chỉ API thật"
+       "real API address"
       ]
      ],
      "ex": [
       [
-       "mflow mock record <bộ> --target https://api.vidu.com"
+       "mflow mock record <set> --target https://api.example.com"
       ]
      ]
     }
    ]
   },
   {
-   "title": "Hệ thống",
+   "title": "System",
    "items": [
     {
      "cmd": "serve",
      "usage": "serve",
-     "about": "Chạy phần lõi của app trên trình duyệt. App Meatro Flow đã tự chạy, thường không cần dùng.",
+     "about": "Run the core of the app in a browser. The Meatro Flow app already does this, so it is rarely needed.",
      "opts": [
       [
        "--port",
-       "cổng (mặc định 4600)"
+       "port (default 4600)"
       ],
       [
        "--host",
-       "địa chỉ (mặc định 127.0.0.1, chỉ máy này)"
+       "address (default 127.0.0.1, this computer only)"
       ],
       [
        "--jobs",
-       "cho bấm Chụp lại"
+       "allow Recapture"
       ],
       [
        "--devices",
-       "máy dùng để chụp"
+       "devices used for capturing"
       ],
       [
        "--workers",
-       "web: số trình duyệt song song"
+       "web: number of browsers in parallel"
       ],
       [
        "--watch",
-       "tự chụp mỗi khi sửa code; cũng xóa dữ liệu app trên máy"
+       "capture whenever the code changes; also erases the app's data on the device"
       ]
      ],
      "ex": [
@@ -511,37 +511,47 @@
     {
      "cmd": "clean",
      "usage": "clean",
-     "about": "Giảm dung lượng dữ liệu của project. Không có --yes thì chỉ xem trước.",
-     "warn": "Có --yes là xóa thật, không lấy lại được.",
+     "about": "Use less space for the project data. Without --yes, only a preview.",
+     "warn": "With --yes the files are really deleted and cannot be recovered.",
      "opts": [
       [
        "--keep",
-       "giữ mấy bản ảnh mỗi màn (mặc định 3)"
+       "versions to keep per screen (default 3)"
       ],
       [
        "--runs",
-       "giữ log lỗi của mấy lượt (mặc định 3)"
+       "runs whose failure logs are kept (default 3)"
       ],
       [
        "--only",
-       "chỉ dọn mục này: twins (ảnh trùng), webp (PNG sang WebP), pack (nén log), versions (ảnh cũ), logs, temp, qc (ảnh QC đã xong), unused (ảnh không còn dùng)"
+       "only these items: twins (duplicates), webp (PNG to WebP), pack (compress logs), versions (old screenshots), logs, temp, qc (finished EVD images), unused (images no longer used)"
       ],
       [
        "--yes",
-       "xóa thật"
+       "really delete"
       ]
      ],
      "ex": [
       [
        "mflow clean",
-       "xem trước"
+       "preview"
+      ]
+     ]
+    },
+    {
+     "cmd": "lang",
+     "usage": "lang [en|vi]",
+     "about": "Language of the app and of mflow. English by default.",
+     "ex": [
+      [
+       "mflow lang vi"
       ]
      ]
     },
     {
      "cmd": "version",
      "usage": "version",
-     "about": "Phiên bản đang dùng.",
+     "about": "Version in use.",
      "ex": [
       [
        "mflow version"
@@ -554,15 +564,15 @@
  "common": [
   [
    "--dir",
-   "thư mục app, khi không đứng sẵn trong đó"
+   "the app folder, when you are not already in it"
   ],
   [
    "--json",
-   "in JSON thay cho chữ (lệnh xem, chụp và task)"
+   "print JSON instead of text (commands that show, capture or handle tasks)"
   ],
   [
    "--help",
-   "in danh sách lệnh"
+   "print the list of commands"
   ]
  ]
 }

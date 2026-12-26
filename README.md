@@ -1,328 +1,334 @@
 # Meatro Flow
 
-Bản đồ toàn bộ màn hình của app Android, iOS và web: mỗi màn có ảnh chụp thật, mỗi mũi tên
-cho biết nút nào mở màn nào. Mỗi màn hình có sẵn đường đi [Maestro](https://maestro.dev), nên **một lệnh là chụp lại
-đúng màn đó**, và mỗi task sửa lỗi gắn vào màn hình kèm cách đi tới nó.
+**English** · [Tiếng Việt](README.vi.md)
 
-![Sơ đồ màn hình, đường đi tới màn Thanh toán](docs/images/flow.png)
+A map of every screen in your Android, iOS or web app: each screen has a real screenshot, and each arrow
+shows which button opens which screen. Every screen comes with its [Maestro](https://maestro.dev) path, so **one command recaptures
+exactly that screen**, and every bug is attached to a screen together with the way to reach it.
 
-Có ba cách dùng, chung một bộ dữ liệu:
+![Screen map with the path to the Checkout screen](docs/images/flow.png)
 
-- **App Meatro Flow R** cho Linux, macOS, Windows: quản lý mọi project trên máy.
-- **Lệnh `mflow`** cho terminal và CI, kèm **bản web** (`mflow serve`) xem bằng trình duyệt.
-- **MCP** để agent (Claude Code, Codex, Cursor…) đọc bản đồ, sửa task và xin chụp lại.
+Three ways to use it, all on the same data:
 
-## Cài đặt
+- **The Meatro Flow R app** for Linux, macOS and Windows: manages every project on your computer.
+- **The `mflow` command** for the terminal and CI, with a **web viewer** (`mflow serve`) for the browser.
+- **MCP**, so agents (Claude Code, Codex, Cursor…) can read the map, fix tasks and ask to recapture.
 
-Tải ở trang [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest). App đã kèm lệnh `mflow`, không cần Node.
+## Install
 
-| Máy | File | Cài |
+Download from [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest). The app includes the `mflow` command; Node is not needed.
+
+| Computer | File | Install |
 |---|---|---|
 | Ubuntu, Debian | `…-linux-amd64.deb` | `sudo apt install ./Meatro-Flow-R-*-linux-amd64.deb` |
-| Linux khác | `…-linux-amd64.tar.gz` | giải nén rồi chạy `./install.sh`, cài vào `~/.local` |
-| macOS (Apple Silicon, Intel) | `…-mac-arm64.dmg`, `…-mac-x86_64.dmg` | kéo vào Applications. Lần đầu: System Settings → Privacy & Security → **Open Anyway** |
-| Windows | `…-win-x64.exe` | chạy bộ cài. SmartScreen: **More info → Run anyway** |
+| Other Linux | `…-linux-amd64.tar.gz` | extract and run `./install.sh`; installs into `~/.local` |
+| macOS (Apple Silicon, Intel) | `…-mac-arm64.dmg`, `…-mac-x86_64.dmg` | drag into Applications. First time: System Settings → Privacy & Security → **Open Anyway** |
+| Windows | `…-win-x64.exe` | run the installer. SmartScreen: **More info → Run anyway** |
 
-Bản macOS và Windows chưa ký số nên có cảnh báo ở lần mở đầu. File `SHA256SUMS.txt` để đối chiếu file tải về.
-Bản `.deb` có sẵn lệnh `mflow`; máy khác thì trang **Hướng dẫn** trong app ghi sẵn dòng lệnh để dùng `mflow`.
+The macOS and Windows builds are not signed, so the system warns you the first time. Use `SHA256SUMS.txt` to check your download.
+The `.deb` puts `mflow` on your PATH; on other systems the app's **Help** page has the line that makes `mflow` available.
 
-Chụp màn hình cần thêm [Maestro](https://maestro.dev) (Java 17+), và `adb` cho Android hoặc Xcode cho iOS. App web chỉ cần
-Maestro. Lấy khung hình từ video cần `ffmpeg`. Xem màn, task, EVD thì không cần gì thêm.
+Capturing screens also needs [Maestro](https://maestro.dev) (Java 17+), plus `adb` for Android or Xcode for iOS. Web apps need only
+Maestro. Taking frames from a video needs `ffmpeg`. Viewing screens, tasks and EVD needs nothing else.
 
-## Ảnh chụp
+The app and `mflow` are in English by default. To switch to Vietnamese, click **English** in the status bar or run `mflow lang vi`.
 
-Chụp từ app với project mẫu `examples/shop`. Ảnh màn hình bên trong là ảnh minh họa.
+## Screenshots
 
-**Trang đầu**: mọi project trên máy, việc đang chờ bạn, cách nối agent.
+Taken in the app with the sample project `examples/shop`. The phone screens inside are demo images.
 
-![Trang đầu với danh sách project](docs/images/home.png)
+**Projects**: every project on your computer, what is waiting for you, and how to connect an agent.
 
-**Trạng thái của màn**: giỏ trống, có hàng, mã giảm giá sai nằm chung một cụm. Khung bên phải có hàng ảnh các trạng thái,
-bấm để xem và ghi task cho từng trạng thái.
+![First page with the list of projects](docs/images/home.png)
 
-![Cụm trạng thái của màn Giỏ hàng](docs/images/states.png)
+**Screen states**: empty cart, cart with items and invalid coupon sit together in one group. The panel on the right shows the images of all the states;
+click one to view it and add tasks to that state.
 
-**Khoanh vùng cần sửa**: kéo lên ảnh, ô nhập hiện ngay cạnh vùng. Bấm vào vùng đã có để sửa.
+![The states of the Cart screen](docs/images/states.png)
 
-<img src="docs/images/region.png" alt="Khoanh vùng và tạo task trên ảnh màn hình" width="430">
+**Mark what needs fixing**: drag on the image and the form opens right next to the area. Click an existing area to edit it.
 
-**Lưới màn hình**: lọc nhanh màn cần chụp lại, đổi ở lượt gần nhất, lỗi đường đi, có task mở.
+<img src="docs/images/region.png" alt="Marking an area and creating a task on a screenshot" width="430">
 
-![Lưới màn hình theo nhóm](docs/images/screens.png)
+**Screen grid**: quick filters for screens that need recapturing, changed in the last run, have path errors or have open tasks.
 
-**Bảng task**: kéo thả đổi trạng thái, ảnh cắt đúng vùng lỗi. Cột *Chờ kiểm tra* mở ảnh trước và sau để chấm Đạt hoặc Chưa đạt.
+![Screens in a grid, by group](docs/images/screens.png)
 
-![Bảng task](docs/images/tasks.png)
+**Task board**: drag to change the status; each card shows the image cropped to the problem. *In review* opens the before and after images so you can mark Pass or Fail.
 
-**EVD**: ảnh và video chụp từ bản build đang test, gom theo bản build. Khoanh lỗi ngay trên ảnh, lỗi vào thẳng bảng task.
+![Task board](docs/images/tasks.png)
 
-![Lưới ảnh EVD theo bản build](docs/images/evd.png)
+**EVD** (evidence): images and videos from the build being tested, grouped by build. Mark bugs on the image and they go straight to the task board.
 
-**So sánh phiên bản**: song song, trượt, hoặc ảnh khác biệt. Khung cam là vùng thay đổi.
+![Grid of EVD images by build](docs/images/evd.png)
 
-![So sánh trước và sau khi sửa](docs/images/compare.png)
+**Compare versions**: side by side, slide, or difference. The orange box is the area that changed.
 
-![Ảnh khác biệt theo pixel](docs/images/compare-diff.png)
+![Before and after a fix](docs/images/compare.png)
 
-**Lượt chụp**: màn nào đổi, màn nào lỗi. Màn lỗi cho biết bước Maestro lỗi và kẹt ở nút nào, có nút Tạo task.
+![Pixel difference](docs/images/compare-diff.png)
 
-![Lượt chụp với màn lỗi đường đi](docs/images/runs.png)
+**Runs**: which screens changed and which failed. A failed screen shows the Maestro step that failed and the button it got stuck on, with a Create task button.
 
-**Làm việc giữa hai máy**: chia sẻ project cho máy khác qua mạng nội bộ, Cloudflare hoặc ngrok.
+![A run with a path error](docs/images/runs.png)
 
-<img src="docs/images/host.png" alt="Hộp Cho máy khác kết nối" width="620">
+**Working between two computers**: share projects with another computer over the local network, Cloudflare or ngrok.
 
-## App desktop
+<img src="docs/images/host.png" alt="The Let others connect dialog" width="620">
 
-App **Meatro Flow R** quản lý mọi project trên máy ở một nơi. Dữ liệu nằm ngoài source code (xem *Dữ liệu ở đâu* bên dưới);
-project chỉ làm việc với app qua **MCP** (agent) hoặc **CLI** `mflow` (terminal, CI), không phải chép skill vào repo.
+## Desktop app
 
-- **Trang đầu**: mọi project và việc đang chờ bạn (câu hỏi của agent, xin chụp, task chờ kiểm tra, lượt chụp lỗi).
-- **Trang Agent** của mỗi project: nhắn việc, giao task, trả lời câu hỏi, duyệt lượt chụp và chọn máy.
-- **Trong project**: thanh bên là cây màn hình (chấm vàng = cần chụp lại, đỏ = lượt gần nhất lỗi), panel dưới có Vấn đề và Log chụp.
-  `Ctrl+P` tìm màn/task/project, `Ctrl+Shift+P` chạy lệnh, `Ctrl+B` ẩn thanh bên, `Ctrl+J` ẩn panel (macOS: `Cmd`). Đổi theme
-  ở góc phải thanh trạng thái.
-- Đóng cửa sổ là thoát app, agent mất kết nối tới khi mở lại. Đang chụp thì app hỏi trước khi thoát.
-- App dùng cổng 4610 (đổi bằng biến `MFLOW_APP_PORT`), chỉ nhận kết nối từ chính máy này. Mở http://127.0.0.1:4610 bằng
-  trình duyệt là có bản web. Cổng bận thì app dùng cổng trống kế tiếp và ghi rõ ở trang Hướng dẫn.
-- Ảnh chụp lưu dạng WebP không mất dữ liệu; lần chụp đầu đổi luôn ảnh PNG cũ của project. Bản Electron 0.5.0 không so sánh
-  được ảnh WebP, nên đã chụp bằng bản Rust thì đừng quay lại bản cũ cho project đó.
+**Meatro Flow R** manages every project on your computer in one place. The data lives outside your source code (see *Where the data is* below);
+projects talk to the app only through **MCP** (agents) or the **`mflow` CLI** (terminal, CI). There is no skill to copy into the repo.
 
-### Dữ liệu ở đâu
+- **Projects**: every project and what is waiting for you (questions from agents, capture requests, tasks to review, failed runs).
+- **Agent** page of each project: send messages, hand over tasks, answer questions, approve captures and choose the device.
+- **Inside a project**: the sidebar is the screen tree (yellow dot = needs recapture, red = failed in the last run); the bottom panel has Problems and the Capture log.
+  `Ctrl+P` finds screens/tasks/projects, `Ctrl+Shift+P` runs a command, `Ctrl+B` hides the sidebar, `Ctrl+J` hides the panel (macOS: `Cmd`). Change the theme
+  and language at the right of the status bar.
+- Closing the window quits the app, and agents are disconnected until you open it again. If a capture is running, the app asks before quitting.
+- The app uses port 4610 (change it with `MFLOW_APP_PORT`) and only accepts connections from this computer. Open http://127.0.0.1:4610 in a
+  browser for the web viewer. If the port is busy the app uses the next free one and shows it on the Help page.
+- Screenshots are saved as lossless WebP; the first capture also converts the project's old PNG images. The old Electron 0.5.0 app cannot compare
+  WebP images, so do not go back to it for a project you have captured with this version.
 
-Dữ liệu của mỗi project nằm ở `~/.meatro-flow/projects/<id>/`, không ghi gì vào source code. Đổi chỗ bằng biến `MFLOW_DATA_DIR`.
+### Where the data is
 
-- **Tạo project**: kéo thư mục source code vào trang đầu, hoặc bấm *Chọn thư mục source code…*. App tự đọc loại app
-  (Android, iOS, web), id và tên từ file build; đọc không ra mới hỏi. Terminal: `mflow init`, hoặc `meatro-flow-r <thư mục>`.
-- **Worktree và bản clone** của cùng một repo (cùng `origin` hoặc cùng `.git`) dùng chung một bộ dữ liệu. Agent làm ở worktree
-  nào thì code được đọc và build từ worktree đó. Monorepo: mỗi thư mục app là một project.
-- **Project cũ** còn `.mflow/` trong source vẫn dùng được tại chỗ. Trang đầu có nút *Chuyển ra ngoài source…*
-  (`mflow projects move <id>`): chép, so lại từng file rồi mới dùng bản mới. Bản trong source giữ nguyên tới khi bạn bấm
-  *Xóa bản cũ trong source…*.
-- Agent sửa bản đồ bằng tool MCP `read_file`, `write_file`; terminal dùng `mflow where` để biết thư mục.
-- Dữ liệu không còn đi theo git: máy khác hoặc đồng nghiệp không tự thấy, sao lưu thì chép thư mục trên. Bản Electron 0.5.0
-  và CLI cũ không đọc được project đã chuyển.
+Each project's data is in `~/.meatro-flow/projects/<id>/`. Nothing is written to your source code. Change the location with `MFLOW_DATA_DIR`.
 
-Tài liệu bên dưới viết `.mflow/…` là nói thư mục dữ liệu này.
+- **Create a project**: drop the source folder on the Projects page, or click *Choose a source folder…*. The app reads the platform
+  (Android, iOS, web), id and name from the build files and asks only when it cannot. Terminal: `mflow init`, or `meatro-flow-r <folder>`.
+- **Worktrees and clones** of the same repo (same `origin` or same `.git`) share one set of data. When an agent works in a worktree,
+  the code is read and built from that worktree. Monorepo: each app folder is its own project.
+- **Older projects** that still have `.mflow/` in the source keep working where they are. The Projects page has *Move out of source…*
+  (`mflow projects move <id>`): it copies the data and checks every file before using the new copy. The copy in the source stays until you click
+  *Delete old copy in source…*.
+- Agents edit the map with the MCP tools `read_file` and `write_file`; in the terminal `mflow where` prints the folder.
+- The data no longer travels with git: other computers and teammates do not get it automatically. To back it up, copy the folder above. The old Electron 0.5.0
+  app and the old CLI cannot read a project that has been moved.
 
-### Nối agent qua MCP
+Wherever the text below says `.mflow/…`, it means this data folder.
 
-App phải đang mở. Chạy một lần cho mọi project (đúng địa chỉ ở trang đầu của app):
+### Connect an agent with MCP
+
+The app must be open. Run once for all projects (the exact address is on the app's Projects page):
 
 ```bash
 claude mcp add --transport http --scope user meatro-flow http://127.0.0.1:4610/mcp   # Claude Code
 codex mcp add meatro-flow --url http://127.0.0.1:4610/mcp                             # Codex
 ```
 
-Cursor và agent khác: xem mục "Kết nối agent" ở trang đầu của app. Rồi mở agent trong thư mục app và nhắn
-"Nhận việc từ app Meatro Flow". Agent không tự chạy khi bạn nhắn: nó phải đang mở và đang chờ việc.
+For Cursor and other agents see "Connect an agent" on the Projects page. Then open the agent in your app's folder and say
+"Take work from the Meatro Flow app". An agent does not start by itself when you send a message: it must be open and waiting for work.
 
-| Nhóm | Tool |
+| Group | Tools |
 |---|---|
-| Project | `list_projects`, `init_project`, `project_status`, `guide` |
-| Màn hình | `find_screens`, `show_screen`, `validate`, `diff_screen` |
-| Chụp | `capture` (Android/iOS: app hỏi bạn trước), `wait`, `get_run` |
-| Task | `list_tasks`, `get_task`, `create_task`, `resolve_task` |
-| Người dùng | `wait_for_user`, `ask_user`, `notify_user` |
+| Projects | `list_projects`, `init_project`, `project_status`, `guide` |
+| Screens | `find_screens`, `show_screen`, `validate`, `diff_screen` |
+| Map files | `read_file`, `write_file` |
+| Capture | `capture` (Android/iOS: the app asks you first), `wait`, `get_run` |
+| Tasks | `list_tasks`, `get_task`, `create_task`, `resolve_task` |
+| You | `wait_for_user`, `ask_user`, `notify_user` |
 
-Agent chỉ có CLI: `mflow guide` in cùng nội dung hướng dẫn.
+Agents that only have the CLI: `mflow guide` prints the same guide.
 
-### Plugin Claude Code
+### Claude Code plugin
 
-Dành cho người làm việc trong Claude Code bằng lệnh `mflow`, không cần mở app. Plugin dùng `mflow` đi kèm app, nên
-[cài app](#cài-đặt) trước; để `mflow` ở chỗ khác thì đặt biến `MFLOW_BIN`.
+For working in Claude Code with the `mflow` command, without opening the app. The plugin uses the `mflow` that comes with the app, so
+[install the app](#install) first; if `mflow` is somewhere else, set `MFLOW_BIN`.
 
 ```
 /plugin marketplace add dungkhoai/meatro-flow
 /plugin install meatro-flow@meatro-tools
-# một bước (Claude Code 2.1.275+):
+# in one step (Claude Code 2.1.275+):
 /plugin install meatro-flow --marketplace dungkhoai/meatro-flow
 ```
 
-| Lệnh | Việc |
+| Command | What it does |
 | --- | --- |
-| `/meatro-flow:setup` | Tích hợp vào app đang mở: tạo project, thêm SDK, tìm màn và nút trong code, khai báo, validate |
-| `/meatro-flow:capture [màn…\|--stale\|--all]` | Chụp lại (mặc định màn cần chụp lại), hỏi trước khi xóa dữ liệu app |
-| `/meatro-flow:fix [N-id\|next]` | Sửa task: ảnh vùng lỗi, `file:dòng`, sửa, chụp lại, diff, resolve |
-| `/meatro-flow:viewer [--jobs]` | Mở bản web |
-| `/meatro-flow:status` | Tóm tắt task chờ QC, màn cần chụp, lỗi đường đi, cảnh báo |
+| `/meatro-flow:setup` | Integrate the open app: create the project, add the SDK, find screens and buttons in the code, declare them, validate |
+| `/meatro-flow:capture [screen…\|--stale\|--all]` | Recapture (by default the screens that need it); asks before erasing the app's data |
+| `/meatro-flow:fix [N-id\|next]` | Fix a task: image of the problem area, `file:line`, fix, recapture, diff, resolve |
+| `/meatro-flow:viewer [--jobs]` | Open the web viewer |
+| `/meatro-flow:status` | Summary of tasks to review, screens to recapture, path errors, warnings |
 
-Skill `meatro-flow:meatro-flow` tự dùng khi Claude sửa màn hình, giữ bản đồ khớp code. Đang dùng plugin 0.5.0 trở xuống thì cập nhật:
-`claude plugin marketplace update meatro-tools`, rồi `claude plugin update meatro-flow@meatro-tools`. Bản cũ mang CLI viết bằng JS, không đọc
-được project có dữ liệu ngoài source.
+The skill `meatro-flow:meatro-flow` is used automatically when Claude edits screens, so the map stays in step with the code. If you have plugin 0.5.0 or older, update it:
+`claude plugin marketplace update meatro-tools`, then `claude plugin update meatro-flow@meatro-tools`. The old plugin carries a CLI written in JS that cannot read
+projects whose data is outside the source.
 
-### Làm việc giữa hai máy
+### Working between two computers
 
-Máy có project và thiết bị là **máy host**, máy kia là **client**. Cả hai chạy Meatro Flow R.
+The computer that has the projects and devices is the **host**, the other one is the **client**. Both run Meatro Flow R.
 
-1. Máy host: trang Project → **Cho máy khác kết nối…** → chọn đường kết nối → **Bật host** → đánh dấu project → điền tên người rồi **Tạo link**.
-2. Client: trang Project → **Nối tới máy host…** → dán link. Nối được nhiều máy host cùng lúc.
+1. Host: Projects page → **Let others connect…** → choose a connection → **Start hosting** → tick the projects → type a name and **Create link**.
+2. Client: Projects page → **Connect to a host…** → paste the link. You can connect to several hosts at once.
 
-Làm được cả trong app lẫn trên bản web. Máy client không mở được app thì chạy `mflow serve` rồi nối từ trình duyệt.
+Both steps work in the app and in the web viewer. If the client computer cannot run the app, run `mflow serve` and connect from the browser.
 
-| Đường kết nối | Cần gì | Lưu ý |
+| Connection | What you need | Notes |
 |---|---|---|
-| Mạng nội bộ | cùng Wi-Fi hoặc VPN | `http`, không mã hóa; cổng 4620 (đổi bằng `MFLOW_SHARE_PORT`), tường lửa phải cho qua |
-| Cloudflare | cài `cloudflared`, không cần tài khoản | địa chỉ đổi mỗi lần bật; file tối đa 100 MB; Cloudflare chỉ dành loại tunnel này cho thử nghiệm |
-| ngrok | cài `ngrok` và `ngrok config add-authtoken` | địa chỉ cố định; bản miễn phí giới hạn dung lượng và số yêu cầu mỗi tháng |
+| Local network | the same Wi-Fi or VPN | `http`, not encrypted; port 4620 (change it with `MFLOW_SHARE_PORT`), the firewall must allow it |
+| Cloudflare | `cloudflared` installed, no account | the address changes every time; files up to 100 MB; Cloudflare offers this kind of tunnel for testing only |
+| ngrok | `ngrok` installed and `ngrok config add-authtoken` | fixed address; the free plan limits traffic and requests per month |
 
-- Client làm được mọi việc trên project được chia sẻ, trừ chụp lại, mở màn trên thiết bị và hủy lượt chụp. Máy host chặn các việc này, không chỉ ẩn nút.
-- **Người có link nhắn được cho agent, mà agent thì sửa code trên máy host.** Chỉ gửi link cho người bạn tin. Mỗi người một link, thu hồi riêng được.
-- Dữ liệu nằm ở máy host. Client chỉ giữ tạm ảnh đã xem (tối đa khoảng 500 MB).
-- Mạng nội bộ đang bật lúc tắt app thì lần sau tự bật lại. Cloudflare và ngrok thì phải bấm bật.
+- A client can do everything in the shared projects except recapture, open a screen on a device and cancel a run. The host blocks these; it does not just hide the buttons.
+- **Anyone with a link can message the agent, and the agent edits code on the host.** Send links only to people you trust. Use one link per person; each can be revoked separately.
+- The data stays on the host. A client only caches images it has viewed (up to about 500 MB).
+- If local-network hosting was on when you quit the app, it turns on again next time. Cloudflare and ngrok must be started by hand.
 
-## Xem thử ngay
+## Try it now
 
-Tải mã nguồn về rồi mở project mẫu bằng lệnh `mflow` đã cài:
+Get the source and open the sample project with the `mflow` you installed:
 
 ```
 git clone https://github.com/dungkhoai/meatro-flow && cd meatro-flow
-mflow serve --dir examples/shop      # bản web ở http://127.0.0.1:4600; hoặc kéo thư mục examples/shop vào app
+mflow serve --dir examples/shop      # web viewer at http://127.0.0.1:4600; or drop the examples/shop folder on the app
 ```
 
-App web chụp thật bằng Maestro, không cần thiết bị (app mẫu cần Node để chạy):
+The web app is captured for real with Maestro, no device needed (the sample app needs Node to run):
 
 ```
-node examples/web-shop/serve.mjs &                               # app ở http://localhost:5180
-mflow capture --all --dir examples/web-shop --workers 2          # Chromium headless song song
+node examples/web-shop/serve.mjs &                               # the app at http://localhost:5180
+mflow capture --all --dir examples/web-shop --workers 2          # headless Chromium in parallel
 mflow serve --dir examples/web-shop
 ```
 
-## Tích hợp vào một app
+## Integrate it into your app
 
-Cách nhanh nhất: nối agent qua MCP, mở agent trong thư mục app và nhắn "tạo bản đồ màn hình cho app này bằng Meatro Flow".
-Làm tay thì theo các bước sau.
+The fastest way: connect an agent with MCP, open it in your app's folder and say "create a screen map for this app with Meatro Flow".
+By hand:
 
-1. **Cài app** từ [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest), có kèm lệnh `mflow`.
-2. **Tạo project**: kéo thư mục source code vào trang đầu của app, hoặc chạy trong thư mục đó:
+1. **Install the app** from [Releases](https://github.com/dungkhoai/meatro-flow/releases/latest); it includes `mflow`.
+2. **Create the project**: drop the source folder on the app's Projects page, or run in that folder:
    ```
-   mflow init                                                    # tự đọc loại app và id từ file build
-   mflow init --platform android --app-id com.yourcompany.app    # khi không tự đọc được
+   mflow init                                                    # reads the platform and id from the build files
+   mflow init --platform android --app-id com.yourcompany.app    # when they cannot be read
    mflow init --platform web --url http://localhost:5173
    ```
-   Không ghi gì vào source code. `mflow where` in ra thư mục dữ liệu vừa tạo.
-3. **Thêm SDK**
-   - Android: copy `sdk/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt` vào module app
-     (hoặc thêm `sdk/android/meatroflow` làm module). App dùng View XML thì không cần SDK, chỉ đặt id.
-   - iOS: Xcode → Add Package Dependencies → Add Local… → chọn `sdk/ios`, rồi `import MeatroFlow`.
-   - Web: copy `sdk/web/meatroflow.js` (và `.d.ts`) vào `src/`, rồi `<main {...mflowScreen('cart')}>`.
-     SDK gắn thuộc tính HTML `id` vì Maestro web đọc `id` trước `aria-label`/`data-testid`. Seed và
-     `app.launchArgs` đi qua query URL. Chi tiết: `skill/meatro-flow/references/web.md`.
-4. **Gắn id và khai báo màn hình**: theo `CONVENTIONS.md`, hoặc nhờ agent: "gắn mflow cho toàn bộ màn hình hiện có".
-   Agent đọc cách làm bằng tool `guide` (CLI: `mflow guide`).
-5. **Kiểm tra và chụp**:
+   Nothing is written to your source code. `mflow where` prints the new data folder.
+3. **Add the SDK**
+   - Android: copy `sdk/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt` into your app module
+     (or add `sdk/android/meatroflow` as a module). Apps with View XML do not need the SDK, only ids.
+   - iOS: Xcode → Add Package Dependencies → Add Local… → choose `sdk/ios`, then `import MeatroFlow`.
+   - Web: copy `sdk/web/meatroflow.js` (and the `.d.ts`) into `src/`, then `<main {...mflowScreen('cart')}>`.
+     The SDK sets the HTML `id` attribute because Maestro web reads `id` before `aria-label`/`data-testid`. Seeds and
+     `app.launchArgs` go through the URL query. Details: `skill/meatro-flow/references/web.md`.
+4. **Attach ids and declare the screens**: follow `CONVENTIONS.md`, or ask an agent: "add mflow to all the existing screens".
+   The agent reads how to do it with the `guide` tool (CLI: `mflow guide`).
+5. **Check and capture**:
    ```
    mflow validate --code
    mflow capture --all
    mflow serve
    ```
 
-## Lệnh
+## Commands
 
-| Lệnh | Việc nó làm |
+| Command | What it does |
 | --- | --- |
-| `mflow init [--platform android\|ios --app-id <id>]` | Tạo project cho source code đang đứng, dữ liệu nằm ngoài source |
-| `mflow init --platform web --url <url>` | Như trên, cho app web |
-| `mflow where` | In thư mục dữ liệu của project |
-| `mflow guide [<mục>]` | Hướng dẫn cho agent chỉ dùng CLI |
-| `mflow validate [<màn...>] [--code]` | Kiểm tra bản đồ màn hình; `--code` đối chiếu id trong source. Có `<màn>`: mọi lỗi + cảnh báo của riêng màn đó. Lỗi kèm file khai báo |
-| `mflow status` | Tóm tắt gọn: lượt chụp gần nhất (lỗi), task chờ QC/đang mở, màn cần chụp lại, lỗi bản đồ |
-| `mflow show <màn>` | Một màn: file khai báo, đường đi, vào từ đâu, nút, trạng thái, API/mock đã dùng, ảnh, task |
-| `mflow split [--by-group]` | Tách khối `screens:` của screens.yaml cũ thành mỗi màn một file |
-| `mflow mock [serve\|record <bộ>]` | Bộ mock API; chạy server mock để thử; ghi API thật thành mock |
-| `mflow path <màn> [--yaml]` | In đường đi tới màn (dạng chữ hoặc flow Maestro) |
-| `mflow open <màn> [--device <id>]` | Chạy app tới màn rồi dừng |
-| `mflow capture <màn...> [--label "Build 1.4"]` | Một **lượt chạy**: tới từng màn, chụp, so với phiên bản trước; khác thì lưu thành phiên bản mới và đẩy task sang "chờ kiểm tra" |
-| `mflow capture --stale [--build]` | Chỉ chụp màn cần chụp lại; `--build` chạy `app.build` trước |
-| `mflow capture --changed [--base main]` | Chỉ chụp màn có file đã sửa (theo `git diff`) |
-| `mflow capture --all [--devices auto] [--workers N]` | Chụp toàn bộ; nhiều máy hoặc web thì chạy song song |
-| `mflow capture <tham số> --dry-run` | Chỉ in màn nào sẽ chụp, gộp thành flow nào (không chạy Maestro) |
-| `mflow runs [<R-id>]` | Danh sách lượt chạy, hoặc chi tiết một lượt: màn đổi (vN → vM, % pixel khác), màn lỗi (step Maestro lỗi, kẹt ở nút nào) |
-| `mflow versions <màn>` | Các phiên bản ảnh của màn và lượt chạy tạo ra |
-| `mflow diff <màn> [vA] [vB]` | So 2 phiên bản theo pixel, xuất ảnh diff và khung vùng thay đổi |
-| `mflow note <màn> "<nội dung>" [--element] [--region x,y,w,h] [--type] [--author]` | Tạo ghi chú/task; `--region` khoanh vùng trên ảnh (tỉ lệ 0..1). Trên viewer: kéo chuột trên ảnh |
-| `mflow notes [--screen] [--status]` | Liệt kê task kèm đường đi tới màn |
-| `mflow note-status <N-id> <open\|in_progress\|review\|done>` | Đổi trạng thái task |
-| `mflow task <N-id> [--json]` | Ngữ cảnh cho agent: nội dung, `file:dòng`, đường đi, ảnh khung đỏ + **ảnh cắt vùng cần sửa** |
-| `mflow next [--screen] [--type] [--json]` | Task tiếp theo cần làm, kèm ngữ cảnh như `task` |
-| `mflow resolve <N-id> "<đã sửa gì>"` | Ghi cách sửa, chuyển task sang review |
-| `mflow clean [--keep 3] [--runs 3] [--only <mục>] [--yes]` | Dọn dung lượng: ảnh trùng, ảnh cũ, log màn lỗi, tệp tạm. Không có `--yes` thì chỉ in ra sẽ xóa gì |
-| `mflow graph [--out file.json]` | Xuất toàn bộ dữ liệu dạng JSON (cho viewer/công cụ; agent dùng `status`/`show` cho gọn) |
-| `mflow serve [--port 4600] [--jobs] [--watch]` | Mở web viewer cho mọi project trên máy; `--jobs` cho phép chụp từ viewer, `--watch` tự chụp khi sửa code |
-| `mflow projects [add <thư mục> \| move <id> \| remove <id>]` | Danh sách project; `move` chuyển `.mflow/` cũ trong source ra ngoài |
+| `mflow init [--platform android\|ios --app-id <id>]` | Create a project for the source code in the current folder; the data stays outside the source |
+| `mflow init --platform web --url <url>` | The same, for a web app |
+| `mflow where` | Print the project's data folder |
+| `mflow guide [<topic>]` | Guide for agents that only use the CLI |
+| `mflow validate [<screen...>] [--code]` | Check the screen map; `--code` checks ids against the source. With `<screen>`: all errors + warnings of those screens only. Errors include the declaration file |
+| `mflow status` | Short summary: last run (failures), tasks to review/open, screens to recapture, map errors |
+| `mflow show <screen>` | One screen: declaration file, path, where it is reached from, buttons, states, APIs/mocks used, image, tasks |
+| `mflow split [--by-group]` | Split the `screens:` block of an old screens.yaml into one file per screen |
+| `mflow mock [serve\|record <set>]` | API mock sets; run the mock server to try it; record the real API into mocks |
+| `mflow path <screen> [--yaml]` | Print the path to a screen (as text or as a Maestro flow) |
+| `mflow open <screen> [--device <id>]` | Run the app to that screen, then stop |
+| `mflow capture <screen...> [--label "Build 1.4"]` | One **run**: go to each screen, take a screenshot, compare with the previous version; if it differs, save a new version and move its tasks to "In review" |
+| `mflow capture --stale [--build]` | Only the screens that need it; `--build` runs `app.build` first |
+| `mflow capture --changed [--base main]` | Only screens whose files changed (from `git diff`) |
+| `mflow capture --all [--devices auto] [--workers N]` | Everything; runs in parallel with several devices or on the web |
+| `mflow capture <arguments> --dry-run` | Only print which screens would be captured and in which flows (does not run Maestro) |
+| `mflow runs [<R-id>]` | List runs, or show one: changed screens (vN → vM, % of pixels), failed screens (Maestro step, button it got stuck on) |
+| `mflow versions <screen>` | Screenshot versions of a screen and the runs that made them |
+| `mflow diff <screen> [vA] [vB]` | Compare two versions by pixel; writes a diff image and boxes around the changed areas |
+| `mflow note <screen> "<text>" [--element] [--region x,y,w,h] [--type] [--author]` | Create a note/task; `--region` marks an area on the image (fractions 0..1). In the viewer: drag on the image |
+| `mflow notes [--screen] [--status]` | List tasks with the path to their screen |
+| `mflow note-status <N-id> <open\|in_progress\|review\|done>` | Change a task's status |
+| `mflow task <N-id> [--json]` | Context for agents: text, `file:line`, path, image with a red box + **image cropped to the area to fix** |
+| `mflow next [--screen] [--type] [--json]` | Next task to do, with the same context as `task` |
+| `mflow resolve <N-id> "<what you changed>"` | Record the fix and move the task to review |
+| `mflow clean [--keep 3] [--runs 3] [--only <items>] [--yes]` | Free up space: duplicate images, old images, failure logs, temporary files. Without `--yes`, only prints what would be deleted |
+| `mflow graph [--out file.json]` | Export everything as JSON (for viewers/tools; agents use the shorter `status`/`show`) |
+| `mflow serve [--port 4600] [--jobs] [--watch]` | Open the web viewer for every project on this computer; `--jobs` allows capturing from the viewer, `--watch` captures when the code changes |
+| `mflow projects [add <folder> \| move <id> \| remove <id>]` | List of projects; `move` moves an old `.mflow/` out of the source |
+| `mflow lang [en\|vi]` | Language of the app and of `mflow` (default: English) |
 
-## Mỗi màn một file
+## One file per screen
 
-App web hay app lớn có hàng trăm màn, mỗi màn vài trạng thái: một file `screens.yaml` dài hàng nghìn dòng vừa khó
-sửa vừa tốn token khi agent đọc. Bản đồ vì vậy chia file:
+A web app or a large app has hundreds of screens, each with several states: one `screens.yaml` with thousands of lines is hard
+to edit and costs a lot of tokens when an agent reads it. So the map is split:
 
 ```
 .mflow/
-  screens.yaml              # app + subflows (ngắn, ít đổi)
+  screens.yaml              # app + subflows (short, rarely changes)
   screens/
-    home.yaml               # id màn = tên file
-    account/                # thư mục con = group mặc định
-      login.yaml            # màn login và các trạng thái login@fail, login@locked...
+    home.yaml               # screen id = file name
+    account/                # subfolder = default group
+      login.yaml            # the login screen and its states login@fail, login@locked...
       profile.yaml
 ```
 
-Sửa màn nào chỉ mở file của màn đó. Agent dùng `mflow show <màn>` để biết file khai báo, màn nào trỏ tới, nút,
-trạng thái, ảnh và task mà không phải đọc cả bản đồ; `validate` ghi kèm file của màn có lỗi. Sửa file của một màn
-(steps, ready, trạng thái) sau lần chụp thì `capture --stale` chụp lại đúng màn đó. Repo đang dùng khối `screens:`
-trong screens.yaml vẫn chạy; `mflow split` (hoặc `--by-group` để chia thư mục theo group) tách một lần, giữ comment.
+To change a screen, open only its file. Agents use `mflow show <screen>` to get its declaration file, the screens that lead to it, buttons,
+states, image and tasks without reading the whole map; `validate` prints the file of each screen with errors. If you edit a screen's file
+(steps, ready, states) after its last capture, `capture --stale` recaptures exactly that screen. Repos that use a `screens:` block
+in screens.yaml still work; `mflow split` (or `--by-group` for folders by group) splits it once and keeps the comments.
 
-## Trạng thái của màn
+## Screen states
 
-Một màn thường có nhiều dạng: giỏ trống / có hàng, danh sách chưa có đơn, tìm không thấy, form báo lỗi.
-Khai báo chúng trong `states:` của màn: mỗi trạng thái có id `<màn>@<tên>`, ảnh, phiên bản và task riêng,
-còn trên sơ đồ chúng nằm chung **một cụm, xếp hàng ngang** cạnh ảnh chính của màn. Panel của màn có hàng ảnh
-các trạng thái, bấm để chuyển và ghi task cho đúng trạng thái.
+A screen often has several forms: empty cart / with items, no orders yet, nothing found, form with errors.
+Declare them in the screen's `states:`. Each state has the id `<screen>@<name>` and its own image, versions and tasks,
+and on the map they sit in **one group, in a row** next to the screen's main image. The screen's panel shows the images
+of all the states; click one to switch and add tasks to exactly that state.
 
 ```yaml
-# .mflow/screens/cart.yaml: màn và mọi trạng thái của nó trong một file
-name: Giỏ hàng
-defaultState: Giỏ trống          # tên của ảnh chính
+# .mflow/screens/cart.yaml: the screen and all its states in one file
+name: Cart
+defaultState: Empty cart         # name of the main image
 ready: txt_cart_empty
 states:
-  has_item:                      # cart@has_item: khác dữ liệu
-    name: Có hàng
-    requires: [cart_has_item]    # subflow seed: app tự nạp giỏ có hàng
-    ready: cell_cart_item        # phần tử chỉ có ở trạng thái này
-    actions:                     # nút chỉ có khi giỏ có hàng
-      - { id: btn_checkout, label: Thanh toán, to: checkout }
-  coupon_invalid:                # cart@coupon_invalid: khác thao tác, đi tiếp từ has_item
-    name: Mã giảm giá sai
+  has_item:                      # cart@has_item: different data
+    name: With items
+    requires: [cart_has_item]    # seed subflow: the app fills the cart by itself
+    ready: cell_cart_item        # element that exists only in this state
+    actions:                     # buttons that exist only when the cart has items
+      - { id: btn_checkout, label: Checkout, to: checkout }
+  coupon_invalid:                # cart@coupon_invalid: different interaction, continues from has_item
+    name: Invalid coupon
     from: has_item
     steps:
       - tapOn: { id: input_coupon }
-      - inputText: SAIMA
+      - inputText: WRONGCODE
       - tapOn: { id: btn_apply_coupon }
     ready: txt_coupon_error
 ```
 
-Vào trạng thái bằng `requires` (dữ liệu khác), `steps` (thao tác trên màn) hoặc `from` (đi tiếp từ trạng thái
-khác). Nút chỉ có ở một trạng thái thì đặt trong `actions` của trạng thái đó: đường tới Thanh toán tự đi qua
-`cart@has_item` và kéo theo seed giỏ có hàng. Trạng thái chỉ khác thao tác được chụp chung flow với màn cha.
+Enter a state with `requires` (different data), `steps` (acting on the screen) or `from` (continue from another
+state). A button that exists in only one state goes in that state's `actions`: the path to Checkout then goes through
+`cart@has_item` by itself and brings the seeded cart with it. States that differ only by interaction are captured in the same flow as their screen.
 
-## Chụp nhanh và đúng màn
+## Capturing fast, and only what is needed
 
-**Chọn đúng màn.** `--stale` (nút *Màn cần chụp lại* trên viewer) chỉ chụp màn: chưa có ảnh, lượt trước lỗi,
-file code của màn sửa sau lần chụp gần nhất, hoặc có task dev báo đã sửa sau lần chụp. `--all` (*Chụp lại tất cả*)
-chụp lại toàn bộ.
+**Only the right screens.** `--stale` (*Screens that need it* in the app) captures only screens that have no screenshot, failed in the last run,
+have code changed since their last capture, or have a task reported fixed after it. `--all` captures
+everything.
 
-**Nhanh trên một máy.** App native chạy trên một thiết bị nên các màn phải chạy lần lượt; mflow giảm số lần
-mở app thay vì chạy song song:
+**Fast on one device.** A native app runs on one device, so screens must run one after another; mflow opens the app fewer times
+instead:
 
-- Màn nằm trên đường tới một màn sâu hơn được chụp **dọc đường** trong cùng flow (chỉ khi đường đi và subflow
-  giống hệt lúc chụp riêng, để ảnh không lệch). App mẫu: 16 ảnh (12 màn + 4 trạng thái) chỉ còn 9 lần mở app.
-- Mọi flow của một lượt chạy trong **một lần gọi Maestro** (khởi động Maestro và driver một lần).
-- Ảnh nào chụp xong được ghi ngay; flow dừng giữa đường thì các màn đã chụp trước đó vẫn được giữ.
-- **Không lặp lại đăng nhập, seed dữ liệu** (khai báo trong `subflows:`):
-  - `keep: true` (đăng nhập): mỗi máy chỉ chạy lần đầu, các flow sau cần đúng subflow đó thì mở lại app
-    không xóa dữ liệu. App mẫu: login từ 8 lần còn 4.
-  - `seed: true`: app bản debug tự nạp dữ liệu khi Maestro mở app với `mflow_seed=…` (`MeatroFlow.seed` trong SDK),
-    không bấm UI, ảnh vẫn sạch.
-  - `shell: ./seed.sh`: seed backend, chạy một lần cho cả lượt chụp.
+- Screens on the way to a deeper screen are captured **along the way** in the same flow (only when the path and subflows are
+  exactly the same as when captured alone, so images do not differ). Sample app: 16 images (12 screens + 4 states) take only 9 app launches.
+- All flows of a run go in **one Maestro call** (Maestro and its driver start once).
+- Every image is saved as soon as it is taken; if a flow stops partway, the screens captured before that are kept.
+- **No repeated sign-in or seeding** (declared in `subflows:`):
+  - `keep: true` (sign-in): runs only the first time on each device; later flows that need exactly that subflow reopen the app
+    without erasing its data. Sample app: sign-ins go from 8 to 4.
+  - `seed: true`: the debug build loads the data when Maestro opens it with `mflow_seed=…` (`MeatroFlow.seed` in the SDK),
+    no UI taps, and images stay clean.
+  - `shell: ./seed.sh`: seeds the backend, once for the whole run.
 
   ```yaml
   subflows:
@@ -331,44 +337,44 @@ mở app thay vì chạy song song:
     orders:        { shell: ./scripts/seed-orders.sh }
   ```
 
-**Màn lấy dữ liệu từ API.** Không chụp lúc còn loading: `mflowScreen("orders", loading = isLoading)` trong SDK
-(đang tải thì id là `screen_orders__loading`, Maestro tự chờ), hoặc `ready: cell_order` trong file của màn.
-API chậm: `timeout` cho màn hoặc `app.timeout`. API chập chờn: flow lỗi được chạy lại (`app.retries`, mặc định 1),
-màn qua ở lần chạy lại được đánh dấu *chập chờn*. Dữ liệu đổi liên tục: mock API (mục dưới), `shell` reset dữ
-liệu backend, `shotIgnore` cho vùng luôn đổi.
+**Screens that get data from an API.** To avoid capturing while loading: `mflowScreen("orders", loading = isLoading)` in the SDK
+(while loading the id is `screen_orders__loading`, so Maestro waits), or `ready: cell_order` in the screen's file.
+Slow API: `timeout` on the screen or `app.timeout`. Unreliable API: a failed flow is retried (`app.retries`, default 1), and
+a screen that passes on retry is marked *flaky*. Data that keeps changing: API mocks (next section), a `shell` subflow that resets the
+backend, or `shotIgnore` for areas that always change.
 
-**Song song khi có thể.** Nhiều thiết bị: `--devices auto` (hoặc `--devices id1,id2`) chia flow cho từng máy,
-flow lâu nhất trước. App web (`platform: web`, `url: …`): `--workers 10` chạy 10 trình duyệt headless cùng lúc.
+**In parallel when possible.** Several devices: `--devices auto` (or `--devices id1,id2`) splits the flows across devices,
+longest first. Web apps (`platform: web`, `url: …`): `--workers 10` runs 10 headless browsers at once.
 
-**Job từ viewer.** `mflow serve --jobs` bật nút *Chụp lại* (thanh trên), *Chụp lại màn này* (panel màn) và
-*Chụp lại n màn đang hiện* (trang Màn hình). Các job vào một hàng đợi, mỗi lúc chạy một job vì dùng chung thiết bị:
+**Capturing from the viewer.** The app has *Recapture…* buttons for a screen, for the screens shown in the grid and for everything that needs it;
+the web viewer gets them with `mflow serve --jobs`. Requests go into a queue and run one at a time, because they share the devices:
 
-- Yêu cầu mới được gộp vào job đang chờ.
-- Màn còn chờ chụp trong job đang chạy thì không chụp thêm lần nữa.
-- Job nhỏ (người bấm 1–3 màn) chạy trước job lớn.
+- A new request is merged into a job that is still waiting.
+- A screen already waiting in the running job is not captured twice.
+- Small jobs (a person asking for 1–3 screens) go before large ones.
 
-Tiến độ, màn đang chạy và log Maestro hiện ở thanh bên và trang Lượt chạy, có nút Hủy. `--watch` theo dõi file
-code của các màn: lưu file xong 4 giây thì tự tạo job *Màn cần chụp lại*, build trước bằng `app.build` nếu có
-khai báo (vd `./gradlew installDebug`). Job điều khiển thiết bị và xóa dữ liệu app, nên chỉ bật khi chạy `--jobs`.
+Progress, the current screen and the Maestro log are on the Runs page and in the Capture log panel, with a Cancel button. `--watch` follows the code
+files of the screens: 4 seconds after a file is saved it queues the screens that need recapturing, building first with `app.build` if it is
+declared (e.g. `./gradlew installDebug`). Jobs control the device and erase the app's data, so `mflow serve` runs them only with `--jobs`.
 
-## Mock API
+## API mocks
 
-Ảnh chụp với API thật đổi theo tồn kho, giờ, trạng thái đơn; mỗi lượt lại thành phiên bản mới. Bật `app.mock`
-thì lúc chụp mflow tự chạy một server mock, app gọi nó thay cho API thật, dữ liệu lấy từ file JSON của project:
+Screenshots taken with a real API change with stock, time and order status, so every run makes new versions. With `app.mock`
+on, mflow runs a mock server during capture and the app calls it instead of the real API. The data comes from the project's JSON files:
 
 ```
 .mflow/mocks/
-  base/                       # bộ nền, luôn dùng
+  base/                       # base set, always used
     GET products.json
     GET orders.json
-  orders_empty/               # chỉ chứa API khác bộ nền
+  orders_empty/               # only the APIs that differ from the base
     GET orders.json           # { "method": "GET", "path": "/orders", "body": [] }
 ```
 
 ```yaml
 # .mflow/screens.yaml
 app:
-  mock: { target: https://staging.example.com/api }   # target chỉ để `mflow mock record`
+  mock: { target: https://staging.example.com/api }   # target is only for `mflow mock record`
 subflows:
   orders_empty: { mock: true }
 ```
@@ -376,178 +382,178 @@ subflows:
 ```yaml
 # .mflow/screens/orders.yaml
 states:
-  empty: { name: Chưa có đơn, requires: [orders_empty], ready: txt_orders_empty }
+  empty: { name: No orders yet, requires: [orders_empty], ready: txt_orders_empty }
 ```
 
-- **Agent viết mock ngay lúc đọc code** để khai báo màn: từ lời gọi API (Retrofit, URLSession, fetch…) và model/DTO
-  trả về. Không cần chạy app hay gọi API thật để lấy dữ liệu, và không dựng lại ở mỗi lần chụp.
-- **Chọn bộ theo trạng thái/flow** qua `requires`, giống seed. Mỗi flow nhận địa chỉ riêng
-  (`http://localhost:4010/_mflow/base+orders_empty`) qua launch argument `api` (web: query URL), nên chạy song song
-  không lẫn dữ liệu. App đọc bằng `MeatroFlow.apiBase(...)` / `apiBase('/api')` của SDK.
-- Android: mflow tự `adb reverse` cổng, bản debug cần cho phép cleartext tới localhost. Web: server mock bật CORS.
-- API chưa có mock được báo trong lỗi của màn: `API chưa có mock: GET /me (thêm .mflow/mocks/base/GET me.json)`.
-- Khi code không đủ để biết response: `mflow open <màn> --record <bộ>` hoặc `mflow mock record <bộ>` ghi API thật
-  thành file mock.
+- **Agents write the mocks while they read the code** to declare a screen: from the API call (Retrofit, URLSession, fetch…) and the model/DTO
+  it returns. No need to run the app or call the real API to get data, and nothing is rebuilt for each capture.
+- **Choose the set per state/flow** with `requires`, just like seeds. Each flow gets its own address
+  (`http://localhost:4010/_mflow/base+orders_empty`) through the launch argument `api` (web: URL query), so parallel flows
+  do not mix data. The app reads it with the SDK's `MeatroFlow.apiBase(...)` / `apiBase('/api')`.
+- Android: mflow runs `adb reverse` for the port; the debug build must allow cleartext to localhost. Web: the mock server sends CORS headers.
+- An API without a mock is reported in the screen's error: `APIs without a mock: GET /me (add .mflow/mocks/base/GET me.json).`
+- When the code is not enough to know the response: `mflow open <screen> --record <set>` or `mflow mock record <set>` records the real API
+  into mock files.
 
-Chi tiết cách viết: `skill/meatro-flow/references/mocks.md`.
+How to write them: `skill/meatro-flow/references/mocks.md`.
 
-## Phiên bản ảnh và lượt chạy
+## Screenshot versions and runs
 
-Mỗi lần `mflow capture` là một lượt chạy (`R-20261207-103000`), ghi lại branch@commit, thiết bị và kết quả
-từng màn. Ảnh chỉ thành **phiên bản mới** (v1, v2, …) khi khác bản trước quá ngưỡng, có bỏ qua thanh trạng
-thái nên giờ/pin đổi không tạo bản mới. Màn chạy lỗi giữ lại output Maestro (step lỗi, ảnh lúc dừng) và
-cho biết kẹt ở nút nào trên màn nào.
+Every `mflow capture` is a run (`R-20261207-103000`) that records the branch@commit, the devices and the result of
+each screen. An image becomes a **new version** (v1, v2, …) only when it differs from the previous one by more than the threshold. The status
+bar is ignored, so a different clock or battery does not create a version. A failed screen keeps its Maestro output (the failed step, the image when it stopped) and
+says which button on which screen it got stuck on.
 
-Ảnh lưu trong `.mflow/shots/`, dạng WebP không mất dữ liệu, mỗi phiên bản đúng một file:
+Images are in `.mflow/shots/` as lossless WebP, exactly one file per version:
 
 ```
 shots/
-  index.json                         # mỗi màn: danh sách phiên bản (v, hash, file, giờ chụp, lượt, commit, % khác)
-  cart.webp                          # ảnh mới nhất, đường dẫn cố định
-  versions/cart/                     # các bản trước đó
-    cart_20261207-120301_v001.webp   # <màn>_<giờ chụp UTC, giống id lượt chạy>_vNNN.webp
+  index.json                         # per screen: list of versions (v, hash, file, time, run, commit, % different)
+  cart.webp                          # latest image, fixed path
+  versions/cart/                     # earlier versions
+    cart_20261207-120301_v001.webp   # <screen>_<capture time in UTC, like the run id>_vNNN.webp
 ```
 
-Xếp theo tên file là theo thời gian. Task lưu hash ảnh lúc báo, nên *Trước / sau* và `mflow diff` tìm đúng phiên
-bản qua `index.json`, không phụ thuộc tên file. Ảnh PNG của bản cũ vẫn đọc được, và được đổi sang WebP ở lần chụp kế tiếp.
+Sorting by file name sorts by time. A task stores the hash of the image it was reported on, so *before/after* and `mflow diff` find the right
+version through `index.json` whatever the file is called. PNG images from older versions can still be read and are converted to WebP at the next capture.
 
-Cấu hình (đều tùy chọn):
+Settings (all optional):
 
 ```yaml
 # .mflow/screens.yaml
 app:
-  shotIgnore: [{ x: 0, y: 0, w: 1, h: 0.045 }]   # vùng bỏ qua khi so ảnh (mặc định: thanh trạng thái)
-  shotThreshold: 0.001                           # > 0.1% pixel khác thì là phiên bản mới
-  keepVersions: 5                                # số phiên bản giữ lại mỗi màn (bản mà task đang mở cần thì luôn giữ)
-  keepRunArtifacts: 10                           # giữ log màn lỗi của bao nhiêu lượt chụp
+  shotIgnore: [{ x: 0, y: 0, w: 1, h: 0.045 }]   # areas ignored when comparing (default: the status bar)
+  shotThreshold: 0.001                           # more than 0.1% of pixels differ = new version
+  keepVersions: 5                                # versions kept per screen (versions an open task needs are always kept)
+  keepRunArtifacts: 10                           # how many runs keep the logs of failed screens
 ```
 
 ```yaml
 # .mflow/screens/home.yaml
-shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # banner tự chạy, giờ đếm ngược…
+shotIgnore: [{ x: 0, y: 0.1, w: 1, h: 0.25 }]    # moving banner, countdown…
 ```
 
-### Dọn dung lượng
+### Free up space
 
-`mflow clean` in ra từng mục chiếm bao nhiêu và sẽ xóa gì; thêm `--yes` để xóa. Trên app: nút **Dọn dung lượng…** ở trang
-Lượt chụp hoặc cạnh project ở trang đầu. Ảnh mà task chưa xong còn cần để so trước/sau luôn được giữ. Ảnh EVD đã xong và ảnh
-của màn đã xóa khỏi bản đồ chỉ bị dọn khi chọn riêng.
+`mflow clean` prints how much each item uses and what would be deleted; add `--yes` to delete. In the app: **Free up space…** on the
+Runs page or next to the project on the Projects page. Images that an unfinished task needs for before/after are always kept. Finished EVD images and images
+of screens removed from the map are deleted only if you select them.
 
-## Các trang
+## The pages
 
-App và bản web có cùng các trang và chức năng. Khác nhau ở hai chỗ: trên web chọn thư mục source trong một hộp duyệt thư mục (trình duyệt
-không cho kéo thả thư mục), và chế độ host chỉ bật được khi app đang mở, vì `mflow serve` không giữ đường kết nối.
-**Bản web** dùng khi máy không mở được app, hoặc để xem nhanh bằng trình duyệt: đang mở app thì
-vào http://127.0.0.1:4610, không thì chạy `mflow serve` rồi vào http://127.0.0.1:4600. Danh sách project dùng chung, lưu ở
-`~/.config/meatro-flow/projects.json`; `mflow init` và `mflow serve` trong thư mục app tự thêm app đó. Đã có server chạy ở cổng 4600 thì `mflow serve`
-ở app khác chỉ thêm app vào server đó. Với `--jobs`, job của các project chụp lần lượt vì dùng chung thiết bị.
+The app and the web viewer have the same pages and features. The web viewer's interface is still in Vietnamese only. Two other differences: in the browser you choose a source folder in a folder dialog (browsers
+do not reveal the path of a dropped folder), and hosting can only be turned on while the app is open, because `mflow serve` does not keep the connection.
+Use the **web viewer** when a computer cannot run the app, or for a quick look in the browser: with the app open go
+to http://127.0.0.1:4610, otherwise run `mflow serve` and go to http://127.0.0.1:4600. They share the list of projects, stored in
+`~/.config/meatro-flow/projects.json`; `mflow init` and `mflow serve` in an app folder add that app. If a server is already running on port 4600, `mflow serve`
+in another app only adds the app to it. With `--jobs`, projects are captured one after another because they share the devices.
 
-Thanh hoạt động bên trái mở các trang (trang **Agent** xem ở mục *App desktop*):
+The activity bar on the left opens the pages (for **Agent** see *Desktop app*):
 
-- **Màn hình, Sơ đồ**: các màn và nút chuyển màn. Bấm một màn thì đường đi tới nó sáng lên (tick
-  *Làm mờ màn không liên quan* để làm mờ phần còn lại), và dải **Chuỗi màn** hiện ở dưới: các màn dẫn tới nó, các màn đi tiếp được kèm nút phải bấm, các màn khác cũng dẫn vào. Bấm
-  một màn trong chuỗi (hoặc ←/→) thì khung chi tiết đổi và sơ đồ chạy tới màn đó, luồng đang theo giữ nguyên;
-  bấm đúp để chuyển sang luồng của màn đó.
-  Màn có trạng thái là một cụm viền tím, các trạng thái xếp hàng ngang.
-- **Màn hình, Lưới**: danh sách theo nhóm, lọc nhanh: đổi ở lượt gần nhất, lỗi đường đi, chưa có ảnh, có task mở.
-- **Task**: nút **Thêm task** (`Ctrl+N`, trên web là `N`) mở form chọn màn, ghi nội dung và khoanh vùng nếu cần. Bảng Mở / Đang làm / Chờ kiểm tra / Xong, kéo thả để đổi trạng thái, bấm thẻ để mở chi tiết, ảnh cắt đúng vùng lỗi. Có thêm dạng **Danh sách**: mỗi task một dòng,
-  bấm tiêu đề cột để sắp xếp, bấm ô trạng thái để đổi.
-  Cột Chờ kiểm tra cho QC: **Kiểm tra** mở ảnh lúc báo cạnh ảnh mới, chấm **Đạt** hoặc **Chưa đạt** kèm lý do;
-  **Kiểm tra lần lượt** đi hết cả cột bằng phím ←/→.
-  Hệ thống tự cho biết vùng task có thay đổi hay không. Copy danh sách dạng Markdown để dán Jira/Slack.
-- **EVD** (ảnh QC): lưới ảnh/video QC thêm từ bản build đang test (chọn file, kéo thả, `Ctrl+V`), gom theo bản build, màn hình,
-  tình trạng, ngày hoặc người thêm. Bấm ảnh rồi kéo để khoanh lỗi, ←/→ để sang ảnh khác. Video: dừng đúng lúc lỗi, bấm
-  *Khoanh lỗi ở khung hình này*. Lỗi vào thẳng bảng Task.
-- **Lượt chụp**: từng lượt với màn đổi (ảnh trước → sau), màn lỗi (step lỗi, ảnh lúc dừng, nút **Tạo task**).
-- **Hướng dẫn** (ⓘ): mọi lệnh `mflow` kèm ví dụ copy được, câu nhắn cho agent, phím tắt, cách làm từng việc. Có ô tìm.
-- **Vấn đề** (panel dưới, `Ctrl+J`): kết quả `validate --code` và lỗi đường đi gần nhất.
+- **Screens, Map**: screens and the buttons between them. Click a screen and the path to it lights up (tick
+  *Dim unrelated screens* to dim the rest), and the **Path** strip appears below: the screens that lead to it, the screens you can go to next with the button to press, and the other screens that also lead to it. Click
+  a screen in the strip (or use ←/→) and the details change and the map moves to it, while the path you are following stays;
+  double-click to follow that screen's path instead.
+  A screen with states is a group with a purple outline, the states in a row.
+- **Screens, Grid**: list by group with quick filters: changed in the last run, path errors, no screenshot yet, open tasks.
+- **Tasks**: **Add task** (`Ctrl+N`, `N` in the browser) opens a form to choose a screen, write the text and mark an area if needed. A board with Open / In progress / In review / Done: drag to change the status, click a card for details, with the image cropped to the problem. There is also a **List**: one task per row,
+  click a column header to sort, click the status to change it.
+  In review: **Review** opens the image from when it was reported next to the new one; mark **Pass** or **Fail** with a reason;
+  **Review all** goes through the whole column with ←/→.
+  The app tells you whether the task's area has changed. Copy the list as Markdown to paste into Jira/Slack.
+- **EVD**: a grid of images/videos added from the build being tested (choose files, drag and drop, `Ctrl+V`), grouped by build, screen,
+  status, date or person. Click an image and drag to mark a bug, ←/→ for the next image. Video: pause at the bug and mark
+  it on that frame. Bugs go straight to the task board.
+- **Runs**: each run with its changed screens (before → after) and failed screens (failed step, image when it stopped, **Create task**).
+- **Help**: every `mflow` command with examples to copy, what to say to an agent, shortcuts, and how to do each thing. With a search box.
+- **Problems** (bottom panel, `Ctrl+J`): results of `validate --code` and the latest path errors.
 
-Panel bên phải của mỗi màn có dải **phiên bản ảnh**; bấm một bản để mở màn so sánh: song song, trượt,
-hoặc ảnh khác biệt.
+Each screen's panel on the right has a strip of **screenshot versions**; click one to open the comparison: side by side, slide
+or difference.
 
-## Agent sửa task
+## Agents fixing tasks
 
-Khoanh vùng lỗi rồi bấm **Giao cho agent**: agent đang nối qua MCP nhận việc ngay. Hoặc bấm nút copy và dán vào agent.
-Agent chỉ có CLI thì làm theo thứ tự:
+Mark the problem area and click **Send to agent**: an agent connected through MCP gets the work right away. Or click the copy button and paste it into an agent.
+An agent with only the CLI follows these steps:
 
 ```
-mflow task N-1          # nội dung + file:dòng + đường đi + ảnh
-                        # .mflow/generated/tasks/N-1.crop.png  (chỉ vùng cần sửa)
-                        # .mflow/generated/tasks/N-1.png       (cả màn, khung đỏ)
-# ... sửa code ...
+mflow task N-1          # text + file:line + path + images
+                        # .mflow/generated/tasks/N-1.crop.png  (only the area to fix)
+                        # .mflow/generated/tasks/N-1.png       (the whole screen, red box)
+# ... fix the code ...
 mflow validate --code
-mflow capture checkout --label "Sửa N-1"   # chụp lại: tạo phiên bản mới
-mflow diff checkout     # xem đúng vùng đã đổi
-mflow resolve N-1 "Thêm imePadding cho Column, nút Đặt hàng không còn bị che"
+mflow capture checkout --label "Fix N-1"   # recapture: creates a new version
+mflow diff checkout     # see exactly what changed
+mflow resolve N-1 "Added imePadding to the Column, the Place order button is no longer covered"
 ```
 
-Mọi lệnh đọc dữ liệu có `--json` (`validate`, `path`, `notes`, `task`, `next`, `capture`, `note`, `resolve`, `runs`, `versions`, `diff`).
-`mflow task` còn trả ảnh lúc báo (nếu màn đã được chụp lại) và lệnh `mflow diff` để so.
-Với `capture --json`, log Maestro ra stderr, stdout chỉ có JSON.
+Every command that reads data has `--json` (`validate`, `path`, `notes`, `task`, `next`, `capture`, `note`, `resolve`, `runs`, `versions`, `diff`).
+`mflow task` also returns the image from when it was reported (if the screen has been recaptured) and the `mflow diff` command to compare.
+With `capture --json`, the Maestro log goes to stderr and stdout has only JSON.
 
-## Cấu trúc thư mục dữ liệu
+## The data folder
 
-"commit" bên dưới chỉ áp dụng cho project cũ còn để `.mflow/` trong source.
+"commit" below applies only to older projects that still keep `.mflow/` in the source.
 
 ```
 .mflow/
-  screens.yaml        # cấu hình app, subflow dùng chung (commit)
-  screens/<id>.yaml   # mỗi màn một file: nút, chuyển màn, trạng thái; thư mục con = nhóm (commit)
-  mocks/<bộ>/*.json   # mock API theo bộ, viết theo code gọi API (commit)
-  notes.yaml          # ghi chú và task (commit)
-  subflows/           # flow Maestro dùng chung: login, seed dữ liệu (commit)
-  shots/              # ảnh mới nhất + index.json (commit)
-    versions/<màn>/   # các bản trước: <màn>_<YYYYMMDD-HHMMSS>_vNNN.webp, giờ UTC (mặc định không commit, xem .gitignore)
-  qc/                 # ảnh/video QC thêm: images.yaml + files/ (commit nếu cả team cần xem, video có thể nặng)
-  runs/               # R-*.json: kết quả từng lượt chạy (commit)
-    R-*/<màn>/        # output Maestro của màn lỗi (không commit)
-  generated/          # flow Maestro, ảnh task, ảnh diff sinh tự động (không commit)
+  screens.yaml        # app settings, shared subflows (commit)
+  screens/<id>.yaml   # one file per screen: buttons, transitions, states; subfolder = group (commit)
+  mocks/<set>/*.json  # API mocks by set, written from the code that calls the API (commit)
+  notes.yaml          # notes and tasks (commit)
+  subflows/           # shared Maestro flows: sign-in, seeding (commit)
+  shots/              # latest images + index.json (commit)
+    versions/<screen>/ # earlier versions: <screen>_<YYYYMMDD-HHMMSS>_vNNN.webp, UTC (not committed by default, see .gitignore)
+  qc/                 # EVD images/videos: images.yaml + files/ (commit if the team needs them; videos can be large)
+  runs/               # R-*.json: result of each run (commit)
+    R-*/<screen>/     # Maestro output of failed screens (not committed)
+  generated/          # generated Maestro flows, task images, diff images (not committed)
 ```
 
-## Mã nguồn
+## Source code
 
-App, CLI, MCP và server mock viết bằng Rust, dùng chung một lõi; giao diện app dùng gpui-kit. Bản web là React.
+The app, CLI, MCP and mock server are written in Rust on one shared core; the app's UI uses gpui-kit. The web viewer is React.
 
-| Thư mục | Nội dung |
+| Folder | Contents |
 | --- | --- |
-| `crates/core/` | Lõi: bản đồ màn, chụp, so ảnh, task, server HTTP + MCP, mock, host/client |
-| `crates/cli/` | Lệnh `mflow` |
-| `crates/app/` | App desktop `meatro-flow-r` |
-| `viewer-src/`, `viewer/` | Bản web: mã nguồn React và bản build. Bản build được nhúng vào app và `mflow` |
-| `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` cho Compose |
-| `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` cho SwiftUI và UIKit |
-| `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` cho web (React, Vue, Svelte, Angular, JS thuần), không phụ thuộc gì |
-| `skill/meatro-flow/` | Hướng dẫn cho agent, nhúng vào tool `guide` của MCP và `mflow guide` |
-| `templates/` | File mẫu cho `mflow init` |
-| `examples/` | App mẫu: `shop` (Android, 13 màn + 4 trạng thái), `web-shop` (web chạy thật) |
-| `packaging/` | Đóng gói cho ba hệ điều hành |
-| `plugins/`, `.claude-plugin/` | Plugin Claude Code (chỉ có skill và script gọi `mflow` đã cài) và marketplace |
-| `CONVENTIONS.md` | Quy ước đặt id và khai báo cho team |
+| `crates/core/` | Core: screen map, capture, image comparison, tasks, HTTP + MCP server, mocks, host/client |
+| `crates/cli/` | The `mflow` command |
+| `crates/app/` | The desktop app `meatro-flow-r` |
+| `viewer-src/`, `viewer/` | Web viewer: React source and build. The build is embedded in the app and in `mflow` |
+| `sdk/android/` | `Modifier.mflowScreen` / `mflowAction` for Compose |
+| `sdk/ios/` | Swift package `MeatroFlow`: `.mflowScreen` / `.mflowAction` for SwiftUI and UIKit |
+| `sdk/web/` | `mflowScreen` / `mflowAction` / `seed` for the web (React, Vue, Svelte, Angular, plain JS), no dependencies |
+| `skill/meatro-flow/` | Guide for agents, embedded in the MCP `guide` tool and `mflow guide` |
+| `templates/` | Files created by `mflow init` |
+| `examples/` | Sample apps: `shop` (Android, 13 screens + 4 states), `web-shop` (a web app that really runs) |
+| `packaging/` | Packages for the three operating systems |
+| `plugins/`, `.claude-plugin/` | Claude Code plugin (only skills and a script that calls the installed `mflow`) and marketplace |
+| `CONVENTIONS.md` | Conventions for ids and declarations, for your team |
 
-Cần [Rust](https://rustup.rs); `rust-toolchain.toml` tự chọn đúng bản.
+You need [Rust](https://rustup.rs); `rust-toolchain.toml` picks the right version.
 
 ```bash
 # Ubuntu/Debian: sudo apt install libxkbcommon-x11-dev libxkbcommon-dev libwayland-dev libxcb1-dev libfontconfig-dev
-cargo run --release -p meatro-flow-r     # mở app
+cargo run --release -p meatro-flow-r     # open the app
 cargo build --release --workspace        # target/release/{meatro-flow-r,mflow}
-cargo test --workspace                   # test lõi, CLI, app
+cargo test --workspace                   # test the core, CLI and app
 ```
 
-Đóng gói ra `target/dist/` sau khi build release: `packaging/linux.sh`, `packaging/mac.sh`, hoặc
-`iscc /DVersion=<version> packaging\windows.iss`. `.github/workflows/rust.yml` chạy test, mở thử app và đóng gói trên cả ba hệ điều
-hành mỗi khi đẩy nhánh `main`; đẩy tag `v*` thì tạo thêm GitHub Release.
+Package into `target/dist/` after a release build: `packaging/linux.sh`, `packaging/mac.sh`, or
+`iscc /DVersion=<version> packaging\windows.iss`. `.github/workflows/rust.yml` runs the tests, starts the app and builds packages on all three operating
+systems on every push to `main`; pushing a `v*` tag also creates a GitHub Release.
 
-Sửa bản web (cần Node 20+):
+Working on the web viewer (needs Node 20+):
 
 ```
 npm install
-mflow serve --dir examples/shop    # server API ở cổng 4600
-npm run dev:viewer                 # Vite ở 5173, proxy /api và /p/<id>/api… sang 4600 (mở /p/<id>/)
-npm run build:viewer               # build ra viewer/ (nhớ commit), rồi build lại app và mflow
+mflow serve --dir examples/shop    # API server on port 4600
+npm run dev:viewer                 # Vite on 5173, proxies /api and /p/<id>/api… to 4600 (open /p/<id>/)
+npm run build:viewer               # builds into viewer/ (commit it), then rebuild the app and mflow
 ```
 
-## Chưa có trong bản này
+## Not in this version yet
 
-Theo lộ trình trong tài liệu thiết kế: `mflow scan` (đọc code tự sinh screens.yaml), `verify` và
-`explore` (kiểm chứng/khám phá chuyển màn khi chạy), vùng bấm trên ảnh,
-đồng bộ Jira/GitHub Issues.
+On the roadmap: `mflow scan` (generate screens.yaml from the code), `verify` and
+`explore` (check/discover transitions at run time), tappable areas on images,
+and sync with Jira/GitHub Issues.

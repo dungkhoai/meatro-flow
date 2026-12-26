@@ -65,7 +65,7 @@ fn du_lieu_ngoai_source_va_dung_chung_giua_cac_ban() {
     assert!(!open_folder(&main).unwrap().1);
     // Thư mục không rõ là app gì: hỏi, không tạo bừa.
     std::fs::create_dir_all(top.join("trong")).unwrap();
-    assert!(open_folder(&top.join("trong")).unwrap_err().to_string().contains("Không nhận ra"));
+    assert!(open_folder(&top.join("trong")).unwrap_err().to_string().contains("does not look like"));
     assert_eq!(list_projects().len(), 1);
 
     // ---- worktree (kể cả nằm trong source) và bản clone ----

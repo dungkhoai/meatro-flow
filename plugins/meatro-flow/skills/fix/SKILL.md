@@ -1,12 +1,13 @@
 ---
-description: Sửa một task/ghi chú trên màn hình (N-1) hoặc task tiếp theo - lấy vị trí code, ảnh vùng lỗi, sửa, chụp lại, báo đã sửa.
+description: Fix a task/note on a screen (N-1) or the next task - get the code location and an image of the problem area, fix, recapture, report it fixed.
 argument-hint: "[N-id | next]"
 disable-model-invocation: true
 ---
 
-# Sửa task trên màn hình
+# Fix a task on a screen
 
-Task: `$ARGUMENTS` (trống hoặc `next` = task tiếp theo).
+Task: `$ARGUMENTS` (empty or `next` = the next task).
 
-Làm theo `mflow guide tasks` (mục "Sửa task được giao"). Trống hoặc `next`: `mflow next`.
-Không còn task mở thì báo và dừng. Chụp lại cần thiết bị và người dùng đồng ý (xóa dữ liệu app).
+Follow `mflow guide tasks` ("Fixing an assigned task"). Empty or `next`: `mflow next`.
+If there are no open tasks, say so and stop. Recapturing needs a device and the user's consent (it erases the app's data).
+Reply in the language the user writes in.

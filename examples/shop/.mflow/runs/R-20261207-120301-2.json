@@ -1,6 +1,6 @@
 {
   "id": "R-20261207-120301-2",
-  "label": "Sửa N-1 nút Đặt hàng",
+  "label": "Fix N-1 Place order button",
   "trigger": "capture --changed",
   "device": null,
   "git": {

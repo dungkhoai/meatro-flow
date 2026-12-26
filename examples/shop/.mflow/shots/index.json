@@ -1,7 +1,7 @@
 {
   "login": {
     "file": "login.png",
-    "hash": "584bc8802fbad77b8d89e76c646b06cb91c9d97b",
+    "hash": "7a16199781bdcf301efc3365767b5c10d695b082",
     "capturedAt": "2026-12-07T12:03:01.658Z",
     "checkedAt": "2026-12-07T12:03:02.319Z",
     "changed": false,
@@ -10,7 +10,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "584bc8802fbad77b8d89e76c646b06cb91c9d97b",
+        "hash": "7a16199781bdcf301efc3365767b5c10d695b082",
         "file": "versions/login/login_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.658Z",
         "run": "R-20261207-120301",
@@ -21,7 +21,7 @@
   },
   "forgot_password": {
     "file": "forgot_password.png",
-    "hash": "b7fabc5d53bc18788054d307ba95f3f109611c1e",
+    "hash": "5d2c4eaaac2dc60e0ae9e6c32d7412ca85100761",
     "capturedAt": "2026-12-07T12:03:01.660Z",
     "checkedAt": "2026-12-07T12:03:02.351Z",
     "changed": false,
@@ -30,7 +30,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "b7fabc5d53bc18788054d307ba95f3f109611c1e",
+        "hash": "5d2c4eaaac2dc60e0ae9e6c32d7412ca85100761",
         "file": "versions/forgot_password/forgot_password_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.660Z",
         "run": "R-20261207-120301",
@@ -41,7 +41,7 @@
   },
   "home": {
     "file": "home.png",
-    "hash": "bab907e4efb70685955db5ef4e8ff8ac5f98054b",
+    "hash": "767cd2e05b0605f699b6e48de858f2d17b8c919f",
     "capturedAt": "2026-12-07T12:03:01.662Z",
     "checkedAt": "2026-12-07T12:03:02.375Z",
     "changed": false,
@@ -50,7 +50,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "bab907e4efb70685955db5ef4e8ff8ac5f98054b",
+        "hash": "767cd2e05b0605f699b6e48de858f2d17b8c919f",
         "file": "versions/home/home_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.662Z",
         "run": "R-20261207-120301",
@@ -61,7 +61,7 @@
   },
   "product_list": {
     "file": "product_list.png",
-    "hash": "ddc4a672a8fd48f4c1624ff33ba7b4518d31b54a",
+    "hash": "1a35b11374c9b9d75101dec960c329d2172862d0",
     "capturedAt": "2026-12-07T12:03:01.664Z",
     "checkedAt": "2026-12-07T12:03:02.396Z",
     "changed": false,
@@ -70,7 +70,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "ddc4a672a8fd48f4c1624ff33ba7b4518d31b54a",
+        "hash": "1a35b11374c9b9d75101dec960c329d2172862d0",
         "file": "versions/product_list/product_list_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.664Z",
         "run": "R-20261207-120301",
@@ -81,7 +81,7 @@
   },
   "product_detail": {
     "file": "product_detail.png",
-    "hash": "557d8b0bea4da009e9a09c69016edfb1607fa19b",
+    "hash": "ec34e847f9a2dacd3b57808604909c5d8ece218a",
     "capturedAt": "2026-12-07T12:03:02.416Z",
     "checkedAt": "2026-12-07T12:03:02.416Z",
     "changed": true,
@@ -90,7 +90,7 @@
     "versions": [
       {
         "v": 2,
-        "hash": "557d8b0bea4da009e9a09c69016edfb1607fa19b",
+        "hash": "ec34e847f9a2dacd3b57808604909c5d8ece218a",
         "file": "versions/product_detail/product_detail_20261207-120302_v002.png",
         "capturedAt": "2026-12-07T12:03:02.416Z",
         "run": "R-20261207-120302",
@@ -107,7 +107,7 @@
       },
       {
         "v": 1,
-        "hash": "05c8ce4253f710e1741f40548dee5750b41bb062",
+        "hash": "00207976a79f99eeb48db88a454abe6956092c01",
         "file": "versions/product_detail/product_detail_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.666Z",
         "run": "R-20261207-120301",
@@ -118,7 +118,7 @@
   },
   "cart": {
     "file": "cart.png",
-    "hash": "66748b62d6fcf95bcde5f7a0f6792b405a9223ee",
+    "hash": "1766a6aafd2ec8df6c83bb532c2499abdc06b926",
     "capturedAt": "2026-12-08T01:37:15.306Z",
     "checkedAt": "2026-12-08T01:37:15.306Z",
     "changed": true,
@@ -127,7 +127,7 @@
     "versions": [
       {
         "v": 2,
-        "hash": "66748b62d6fcf95bcde5f7a0f6792b405a9223ee",
+        "hash": "1766a6aafd2ec8df6c83bb532c2499abdc06b926",
         "file": "versions/cart/cart_20261208-013715_v002.png",
         "capturedAt": "2026-12-08T01:37:15.306Z",
         "run": null,
@@ -144,7 +144,7 @@
       },
       {
         "v": 1,
-        "hash": "7adb39e7a733dcbc622607c2750e91e622330cc9",
+        "hash": "be5bd34597dbd5848738bdd9d5559b6ad70c266d",
         "file": "versions/cart/cart_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.668Z",
         "run": "R-20261207-120301",
@@ -155,7 +155,7 @@
   },
   "checkout": {
     "file": "checkout.png",
-    "hash": "fb5298cc2b9f57bb7c6b4632dbafdc57894da417",
+    "hash": "a67c2684c3e759f2aaea821301861a1d5ffe5aee",
     "capturedAt": "2026-12-07T12:03:01.980Z",
     "checkedAt": "2026-12-07T12:03:02.473Z",
     "changed": false,
@@ -164,7 +164,7 @@
     "versions": [
       {
         "v": 2,
-        "hash": "fb5298cc2b9f57bb7c6b4632dbafdc57894da417",
+        "hash": "a67c2684c3e759f2aaea821301861a1d5ffe5aee",
         "file": "versions/checkout/checkout_20261207-120301_v002.png",
         "capturedAt": "2026-12-07T12:03:01.980Z",
         "run": "R-20261207-120301-2",
@@ -181,7 +181,7 @@
       },
       {
         "v": 1,
-        "hash": "60ee507ccccd1ab9e0f2ae614383c4e8432c6a1f",
+        "hash": "1e93d109849b0b9869638c6acea500c3ef9dafba",
         "file": "versions/checkout/checkout_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.669Z",
         "run": "R-20261207-120301",
@@ -192,7 +192,7 @@
   },
   "order_success": {
     "file": "order_success.png",
-    "hash": "d4c8c1d219a7bf7c435f3d3d0727e9ec363bcc43",
+    "hash": "473e8027dd04de568edab89322c4b8d88b90d276",
     "capturedAt": "2026-12-07T12:03:01.671Z",
     "checkedAt": "2026-12-07T12:03:02.496Z",
     "changed": false,
@@ -201,7 +201,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "d4c8c1d219a7bf7c435f3d3d0727e9ec363bcc43",
+        "hash": "473e8027dd04de568edab89322c4b8d88b90d276",
         "file": "versions/order_success/order_success_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.671Z",
         "run": "R-20261207-120301",
@@ -212,7 +212,7 @@
   },
   "profile": {
     "file": "profile.png",
-    "hash": "3deb8625210ce7c61d970090ae5b10ee6608f231",
+    "hash": "4718faaaeb34891540eaf6c7ee6ce2962e9123e8",
     "capturedAt": "2026-12-07T12:03:01.673Z",
     "checkedAt": "2026-12-07T12:03:02.515Z",
     "changed": false,
@@ -221,7 +221,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "3deb8625210ce7c61d970090ae5b10ee6608f231",
+        "hash": "4718faaaeb34891540eaf6c7ee6ce2962e9123e8",
         "file": "versions/profile/profile_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.673Z",
         "run": "R-20261207-120301",
@@ -232,7 +232,7 @@
   },
   "order_history": {
     "file": "order_history.png",
-    "hash": "3524600bcc6ca0797fb661d986f016433b47afe2",
+    "hash": "ebaa18f57f5156eb1ea612f71b497493e27d88b1",
     "capturedAt": "2026-12-07T12:03:01.675Z",
     "checkedAt": "2026-12-07T12:03:01.675Z",
     "changed": false,
@@ -241,7 +241,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "3524600bcc6ca0797fb661d986f016433b47afe2",
+        "hash": "ebaa18f57f5156eb1ea612f71b497493e27d88b1",
         "file": "versions/order_history/order_history_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.675Z",
         "run": "R-20261207-120301",
@@ -252,7 +252,7 @@
   },
   "order_detail": {
     "file": "order_detail.png",
-    "hash": "3fc6b52772ad5765a4afdc7834f2b74f820fe02d",
+    "hash": "05a17a3022a79312b8f78cdac446917c1b0a3192",
     "capturedAt": "2026-12-07T12:03:01.677Z",
     "checkedAt": "2026-12-07T12:03:02.536Z",
     "changed": false,
@@ -261,7 +261,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "3fc6b52772ad5765a4afdc7834f2b74f820fe02d",
+        "hash": "05a17a3022a79312b8f78cdac446917c1b0a3192",
         "file": "versions/order_detail/order_detail_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.677Z",
         "run": "R-20261207-120301",
@@ -272,7 +272,7 @@
   },
   "settings": {
     "file": "settings.png",
-    "hash": "dd5dee4c667ecb06a6625597b2be65cff66c7c22",
+    "hash": "1abdf4c70c16c132dffd9068c8b2ee2e4f672897",
     "capturedAt": "2026-12-07T12:03:02.553Z",
     "checkedAt": "2026-12-07T12:03:02.553Z",
     "changed": true,
@@ -281,7 +281,7 @@
     "versions": [
       {
         "v": 2,
-        "hash": "dd5dee4c667ecb06a6625597b2be65cff66c7c22",
+        "hash": "1abdf4c70c16c132dffd9068c8b2ee2e4f672897",
         "file": "versions/settings/settings_20261207-120302_v002.png",
         "capturedAt": "2026-12-07T12:03:02.553Z",
         "run": "R-20261207-120302",
@@ -298,7 +298,7 @@
       },
       {
         "v": 1,
-        "hash": "f056626f81820d4c12d90bf87668f10de276e2f5",
+        "hash": "28cbb8d3faeb839e1bee7ab4723e67b31a313e95",
         "file": "versions/settings/settings_20261207-120301_v001.png",
         "capturedAt": "2026-12-07T12:03:01.678Z",
         "run": "R-20261207-120301",
@@ -309,7 +309,7 @@
   },
   "cart@has_item": {
     "file": "cart@has_item.png",
-    "hash": "3d4e40ad920e1caa61e10907ac8b88ad8b2ce7c0",
+    "hash": "4b74f6f7f84065e5be71d97fc3c1ea5d45ddb1d7",
     "capturedAt": "2026-12-08T01:37:15.371Z",
     "checkedAt": "2026-12-08T01:37:15.371Z",
     "changed": false,
@@ -318,7 +318,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "3d4e40ad920e1caa61e10907ac8b88ad8b2ce7c0",
+        "hash": "4b74f6f7f84065e5be71d97fc3c1ea5d45ddb1d7",
         "file": "versions/cart@has_item/cart@has_item_20261208-013715_v001.png",
         "capturedAt": "2026-12-08T01:37:15.371Z",
         "run": null,
@@ -329,7 +329,7 @@
   },
   "cart@coupon_invalid": {
     "file": "cart@coupon_invalid.png",
-    "hash": "2c2598d75d7f03a538a01bdb1373bb5c639ca3b4",
+    "hash": "7ec6f14dadfb484e00c682149554359fe2cf2962",
     "capturedAt": "2026-12-08T01:37:15.389Z",
     "checkedAt": "2026-12-08T01:37:15.389Z",
     "changed": false,
@@ -338,7 +338,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "2c2598d75d7f03a538a01bdb1373bb5c639ca3b4",
+        "hash": "7ec6f14dadfb484e00c682149554359fe2cf2962",
         "file": "versions/cart@coupon_invalid/cart@coupon_invalid_20261208-013715_v001.png",
         "capturedAt": "2026-12-08T01:37:15.389Z",
         "run": null,
@@ -349,7 +349,7 @@
   },
   "order_history@empty": {
     "file": "order_history@empty.png",
-    "hash": "0263a5d9fd9c8624e4d71dbd4b9d10f53796a7ed",
+    "hash": "a52856b4c961d16083d399d3686a86b7c532c95d",
     "capturedAt": "2026-12-08T01:37:15.405Z",
     "checkedAt": "2026-12-08T01:37:15.405Z",
     "changed": false,
@@ -358,7 +358,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "0263a5d9fd9c8624e4d71dbd4b9d10f53796a7ed",
+        "hash": "a52856b4c961d16083d399d3686a86b7c532c95d",
         "file": "versions/order_history@empty/order_history@empty_20261208-013715_v001.png",
         "capturedAt": "2026-12-08T01:37:15.405Z",
         "run": null,
@@ -369,7 +369,7 @@
   },
   "product_list@search_empty": {
     "file": "product_list@search_empty.png",
-    "hash": "c2108f3388178069f8311a16a0b8b4b60dadffad",
+    "hash": "4084336dd62e2f2501aec5776ac675bc9dadf53f",
     "capturedAt": "2026-12-08T01:38:22.569Z",
     "checkedAt": "2026-12-08T01:38:22.569Z",
     "changed": false,
@@ -378,7 +378,7 @@
     "versions": [
       {
         "v": 1,
-        "hash": "c2108f3388178069f8311a16a0b8b4b60dadffad",
+        "hash": "4084336dd62e2f2501aec5776ac675bc9dadf53f",
         "file": "versions/product_list@search_empty/product_list@search_empty_20261208-013822_v001.png",
         "capturedAt": "2026-12-08T01:38:22.569Z",
         "run": null,

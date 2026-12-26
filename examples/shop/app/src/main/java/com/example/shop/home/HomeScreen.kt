@@ -1,4 +1,4 @@
-// Mã minh họa cho ví dụ meatro-flow (không build được độc lập).
+// Sample code for the meatro-flow example (does not build on its own).
 package com.example.shop.home
 
 import androidx.compose.foundation.layout.Column

@@ -1,4 +1,4 @@
-// Mã minh họa cho ví dụ meatro-flow (không build được độc lập).
+// Sample code for the meatro-flow example (does not build on its own).
 package com.example.shop.cart
 
 import androidx.compose.foundation.layout.Column
@@ -12,10 +12,10 @@ fun CartScreen(
     onApplyCoupon: (String) -> Unit,
     onCheckout: () -> Unit,
 ) {
-    // Cùng một view gốc cho mọi trạng thái; phần tử riêng của từng trạng thái có id riêng (ready trong screens.yaml).
+    // The same root view for every state; an element that exists in only one state has its own id (ready in the screen's file).
     Column(modifier = Modifier.mflowScreen("cart", loading = state.loading)) {
         if (state.items.isEmpty()) {
-            Text("Giỏ hàng trống", modifier = Modifier.mflowAction("txt_cart_empty"))
+            Text("Your cart is empty", modifier = Modifier.mflowAction("txt_cart_empty"))
             return@Column
         }
         state.items.forEach { CartItemRow(it, modifier = Modifier.mflowAction("cell_cart_item")) }

@@ -124,13 +124,13 @@ async fn answer(c: &Ctx, method: Method, m: &str, key: &str, tag: Option<String>
     let query: Map<String, Value> = url::form_urlencoded::parse(search.unwrap_or("").as_bytes()).map(|(k, v)| (k.into_owned(), json!(v))).collect();
     let full = format!("{path}{}", search.map(|s| format!("?{s}")).unwrap_or_default());
     if let Some(set) = key.strip_prefix("rec~") {
-        let Some(target) = c.target.clone() else { bail!("Ghi mock cần app.mock.target (địa chỉ API thật) hoặc --target.") };
-        if set.is_empty() || set.contains(['/', '\\']) || set.contains("..") { bail!("Tên bộ mock không hợp lệ: {set}"); }
+        let Some(target) = c.target.clone() else { bail!("{}", tr!("Recording mocks needs app.mock.target (the real API address) or --target.", "Ghi mock cần app.mock.target (địa chỉ API thật) hoặc --target.")) };
+        if set.is_empty() || set.contains(['/', '\\']) || set.contains("..") { bail!("{}", trf!("Invalid mock set name: {set}", "Tên bộ mock không hợp lệ: {set}")); }
         let (status, kind, data) = forward(target, method, full.clone(), headers, body).await?;
         let file = set_dir(&c.p, set).join(fixture_file(m, path, &query));
         write_json(&file, &to_fixture(m, path, &query, status, &kind, &data))?;
         let rel = show_path(&c.p.root, &file);
-        (c.log)(&format!("● ghi {m} {full} → {rel}"));
+        (c.log)(&trf!("● recorded {m} {full} → {rel}", "● ghi {m} {full} → {rel}"));
         c.traffic.lock().unwrap().recorded.push(json!({ "set": set, "method": m, "path": path, "file": rel }));
         return Ok(reply(status, &ctype(if kind.is_empty() { "application/octet-stream" } else { &kind }), data));
     }
@@ -159,9 +159,9 @@ async fn answer(c: &Ctx, method: Method, m: &str, key: &str, tag: Option<String>
     let mut t = c.traffic.lock().unwrap();
     if !t.misses.iter().any(|x| x.str("key") == Some(key) && x.str("method") == Some(m) && x.str("path") == Some(path)) {
         t.misses.push(json!({ "key": key, "tag": tag, "method": m, "path": path, "query": query, "suggest": suggest }));
-        (c.log)(&format!("⚠ Thiếu mock {m} {path} (bộ {}) → thêm {suggest}", if sets.is_empty() { "không có".into() } else { sets.join("+") }));
+        (c.log)(&trf!("⚠ No mock for {m} {path} (set {}) → add {suggest}", "⚠ Thiếu mock {m} {path} (bộ {}) → thêm {suggest}", if sets.is_empty() { tr!("none", "không có").into() } else { sets.join("+") }));
     }
-    Ok(error(404, format!("mflow mock: không có {m} {path} trong {}", if sets.is_empty() { "(không bộ nào)".into() } else { sets.join("+") })))
+    Ok(error(404, trf!("mflow mock: no {m} {path} in {}", "mflow mock: không có {m} {path} trong {}", if sets.is_empty() { tr!("(no sets)", "(không bộ nào)").into() } else { sets.join("+") })))
 }
 
 /// Địa chỉ app dùng để gọi server mock. Android: `adb reverse` rồi gọi localhost, không được thì máy ảo dùng 10.0.2.2.
@@ -183,7 +183,7 @@ impl Drop for MockHost {
 pub struct Mock { pub server: MockServer, host: MockHost }
 impl Mock {
     pub fn start(p: &Project, target: Option<String>, list: &[Option<String>], log: Log) -> Result<Self> {
-        let m = p.app.mock.as_ref().ok_or_else(|| anyhow!("Project chưa bật app.mock."))?;
+        let m = p.app.mock.as_ref().ok_or_else(|| anyhow!("{}", tr!("app.mock is not enabled for this project.", "Project chưa bật app.mock.")))?;
         let server = MockServer::start(p, m.port, target.or(m.target.clone()), m.passthrough, log)?;
         let host = MockHost::new(p, server.port, list);
         Ok(Self { server, host })

@@ -57,10 +57,10 @@ impl AppView {
         let Some(p) = self.svc.capturing() else {
             let n = self.online();
             if n == 0 { return true; }
-            self.confirm(format!("{n} máy đang nối vào máy này. Thoát bây giờ sẽ ngắt họ."), "Thoát", cx, |_, cx| cx.quit());
+            self.confirm(trf!("{n} computer‹s› connected to this one. Quitting now disconnects them.", "{n} máy đang nối vào máy này. Thoát bây giờ sẽ ngắt họ."), tr!("Quit", "Thoát"), cx, |_, cx| cx.quit());
             return false;
         };
-        self.confirm(format!("Đang chụp {p}. Thoát bây giờ sẽ ngắt lượt chụp."), "Thoát", cx, |_, cx| cx.quit());
+        self.confirm(trf!("Capturing {p}. Quitting now stops the run.", "Đang chụp {p}. Thoát bây giờ sẽ ngắt lượt chụp."), tr!("Quit", "Thoát"), cx, |_, cx| cx.quit());
         false
     }
     fn side_width(&self) -> f32 { self.store.f32("sideW", 250.).clamp(170., 520.) }
@@ -76,18 +76,18 @@ impl AppView {
         };
         let busy = self.jobs.iter().filter(|j| j.active()).count();
         col().flex_none().w(px(64.)).h_full().bg(CHROME).border_r_1().border_color(LINE)
-            .when(self.current.is_some(), |b| b.child(item(Page::Screens, "workflow", "Màn hình", 0, cx)).child(item(Page::Tasks, "list-todo", "Task", tasks, cx)).child(item(Page::Qc, "images", "EVD", 0, cx)).child(item(Page::Runs, "clock", "Lượt chụp", busy, cx)).child(item(Page::Agent, "bot", "Agent", self.agent.pending(), cx)))
-            .child(grow()).child(item(Page::Help, "circle-question-mark", "Hướng dẫn", 0, cx)).child(item(Page::Home, "folder", "Project", 0, cx))
+            .when(self.current.is_some(), |b| b.child(item(Page::Screens, "workflow", tr!("Screens", "Màn hình"), 0, cx)).child(item(Page::Tasks, "list-todo", tr!("Tasks", "Task"), tasks, cx)).child(item(Page::Qc, "images", "EVD", 0, cx)).child(item(Page::Runs, "clock", tr!("Runs", "Lượt chụp"), busy, cx)).child(item(Page::Agent, "bot", "Agent", self.agent.pending(), cx)))
+            .child(grow()).child(item(Page::Help, "circle-question-mark", tr!("Help", "Hướng dẫn"), 0, cx)).child(item(Page::Home, "folder", tr!("Projects", "Project"), 0, cx))
     }
     /// Ô tìm nằm giữa cửa sổ, đè lên thanh tiêu đề. Khung bọc không bắt chuột nên hai bên vẫn kéo được cửa sổ.
     fn finder(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let name = self.current.as_ref().filter(|_| self.page != Page::Home).map_or("Tìm project, lệnh".to_string(), |e| e.name.clone());
-        row().absolute().top_0().left_0().w_full().h(TITLE_BAR_HEIGHT).justify_center().child(row().id("tb-find").role(Role::Button).aria_label("Tìm màn, task, lệnh").w(px(520.)).max_w(relative(0.5)).h(px(24.)).px(px(8.)).gap(px(6.)).justify_center().rounded(px(5.)).border_1().border_color(BORDER).bg(BG).cursor_pointer().hover(|s| s.bg(HOVER)).occlude()
+        let name = self.current.as_ref().filter(|_| self.page != Page::Home).map_or(tr!("Find a project or command", "Tìm project, lệnh").to_string(), |e| e.name.clone());
+        row().absolute().top_0().left_0().w_full().h(TITLE_BAR_HEIGHT).justify_center().child(row().id("tb-find").role(Role::Button).aria_label(tr!("Find a screen, task or command", "Tìm màn, task, lệnh")).w(px(520.)).max_w(relative(0.5)).h(px(24.)).px(px(8.)).gap(px(6.)).justify_center().rounded(px(5.)).border_1().border_color(BORDER).bg(BG).cursor_pointer().hover(|s| s.bg(HOVER)).occlude()
             .child(icon("search").size(px(13.)).text_color(MUTED)).child(line(name, MUTED).text_size(px(12.)).min_w_0()).child(small(if cfg!(target_os = "macos") { "⌘P" } else { "Ctrl+P" }, MUTED).flex_none().ml(px(6.)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(|v, _, w, cx| v.open_palette(false, w, cx))))
     }
     fn sidebar(&mut self, d: &Arc<Data>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (name, search) = match self.page { Page::Screens => ("MÀN HÌNH", true), Page::Tasks => ("LỌC TASK", true), Page::Qc => ("EVD", true), Page::Runs => ("LƯỢT CHỤP", false), Page::Agent => ("AGENT", false), _ => return None };
+        let (name, search) = match self.page { Page::Screens => (tr!("SCREENS", "MÀN HÌNH"), true), Page::Tasks => (tr!("FILTER TASKS", "LỌC TASK"), true), Page::Qc => ("EVD", true), Page::Runs => (tr!("RUNS", "LƯỢT CHỤP"), false), Page::Agent => ("AGENT", false), _ => return None };
         let body = match self.page { Page::Screens => self.tree(cx), Page::Tasks => self.task_side(d, cx), Page::Qc => self.qc_side(d, cx), Page::Runs => self.run_side(d, cx), _ => self.agent_side(cx) };
         Some(col().flex_none().w(px(self.side_width())).h_full().bg(CHROME).child(text(name, MUTED).px(px(14.)).text_size(px(11.)).line_height(px(32.))).when(search, |b| b.child(div().px(px(10.)).pb(px(8.)).child(Input::new(&self.search).small().cleanable(true)))).child(body).into_any_element())
     }
@@ -107,7 +107,7 @@ impl AppView {
                     row().id(("side", k)).role(Role::Button).aria_label(name.clone()).w_full().h(px(24.)).gap(px(5.)).pr(px(10.)).pl(px(if state { 38. } else { 12. })).cursor_pointer().hover(|s| s.bg(HOVER)).when(on, |d| d.bg(SELECT))
                         .when(!state, |b| b.child(div().id(("twist", k)).size(px(16.)).flex().items_center().justify_center().when(*kids, |b| b.child(icon(if *open { "chevron-down" } else { "chevron-right" }).size(px(13.)).text_color(MUTED)).on_click(cx.listener(move |v, _, _, cx| { cx.stop_propagation(); v.toggle(key.clone(), cx); })))))
                         .child(div().flex_none().size(px(6.)).rounded_full().bg(if cap.is_some() { ACCENT } else if bad { DANGER } else if truthy(s.get("stale")) { WARN } else if s["shot"].is_null() { BORDER } else { OK }))
-                        .child(line(name, if on { STRONG } else if bad { DANGER } else if state { MUTED } else { TEXT }).flex_1().min_w_0()).when(cap == Some("đang chụp…"), |b| b.child(icon("camera").size(px(12.)).text_color(ACCENT))).when_some(d.open.get(&id), |d, n| d.child(chip(n.to_string(), ACCENT)))
+                        .child(line(name, if on { STRONG } else if bad { DANGER } else if state { MUTED } else { TEXT }).flex_1().min_w_0()).when(cap == Some(tr!("capturing…", "đang chụp…")), |b| b.child(icon("camera").size(px(12.)).text_color(ACCENT))).when_some(d.open.get(&id), |d, n| d.child(chip(n.to_string(), ACCENT)))
                         .on_click(cx.listener(move |v, _, w, cx| v.select(&id, w, cx)))
                 }
             })).collect()
@@ -120,18 +120,18 @@ impl AppView {
             let e = l.iter().filter(|x| x.0).count();
             let stale = d.count(Filter::Stale);
             let name = self.current.as_ref().map_or(String::new(), |e| e.name.clone());
-            b = b.child(row().id("st-project").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon("folder").size(px(13.))).child(name).on_click(cx.listener(|v, _, w, cx| v.go(Page::Home, w, cx)))).child(format!("{} màn", d.screens.len())).child(row().id("st-problems").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon("circle-x").size(px(13.))).child(e.to_string()).child(icon("triangle-alert").size(px(13.))).child((l.len() - e).to_string()).on_click(cx.listener(|v, _, _, cx| { v.bottom = if v.bottom == Some(Bottom::Problems) { None } else { Some(Bottom::Problems) }; cx.notify(); })))
-                .when(stale > 0, |b| b.child(div().id("st-stale").cursor_pointer().hover(|s| s.text_color(STRONG)).child(format!("{stale} cần chụp lại")).on_click(cx.listener(|v, _, w, cx| { v.go(Page::Screens, w, cx); v.filter = Filter::Stale; v.set_view(false, cx); v.refresh_rows(cx); }))));
+            b = b.child(row().id("st-project").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon("folder").size(px(13.))).child(name).on_click(cx.listener(|v, _, w, cx| v.go(Page::Home, w, cx)))).child(trf!("{} screen‹s›", "{} màn", d.screens.len())).child(row().id("st-problems").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon("circle-x").size(px(13.))).child(e.to_string()).child(icon("triangle-alert").size(px(13.))).child((l.len() - e).to_string()).on_click(cx.listener(|v, _, _, cx| { v.bottom = if v.bottom == Some(Bottom::Problems) { None } else { Some(Bottom::Problems) }; cx.notify(); })))
+                .when(stale > 0, |b| b.child(div().id("st-stale").cursor_pointer().hover(|s| s.text_color(STRONG)).child(trf!("{stale} to recapture", "{stale} cần chụp lại")).on_click(cx.listener(|v, _, w, cx| { v.go(Page::Screens, w, cx); v.filter = Filter::Stale; v.set_view(false, cx); v.refresh_rows(cx); }))));
         }
         if let Some(j) = self.running() {
             let t = j.progress.as_ref().map_or(String::new(), |p| format!(" {}/{}", count(p, "/done") + count(p, "/failed"), count(p, "/total")));
-            b = b.child(row().id("st-job").gap(px(5.)).cursor_pointer().text_color(ACCENT).child(icon("camera").size(px(13.))).child(format!("{} đang chạy{t}", j.id)).on_click(cx.listener(|v, _, _, cx| { v.bottom = if v.bottom == Some(Bottom::Log) { None } else { Some(Bottom::Log) }; cx.notify(); })));
+            b = b.child(row().id("st-job").gap(px(5.)).cursor_pointer().text_color(ACCENT).child(icon("camera").size(px(13.))).child(trf!("{} running{t}", "{} đang chạy{t}", j.id)).on_click(cx.listener(|v, _, _, cx| { v.bottom = if v.bottom == Some(Bottom::Log) { None } else { Some(Bottom::Log) }; cx.notify(); })));
         }
         if let Some(h) = self.current.as_ref().filter(|_| self.page != Page::Home).and_then(|e| e.host.as_ref()) {
-            let (t, c) = if self.offline.is_some() { (format!("Mất kết nối tới {}", h.name), DANGER) } else { (format!("Chế độ client · {}", h.name), ACCENT) };
+            let (t, c) = if self.offline.is_some() { (trf!("Lost connection to {}", "Mất kết nối tới {}", h.name), DANGER) } else { (trf!("Client mode · {}", "Chế độ client · {}", h.name), ACCENT) };
             b = b.child(row().id("st-client").gap(px(5.)).text_color(c).child(icon(if self.offline.is_some() { "unplug" } else { "monitor" }).size(px(13.))).child(t));
         }
-        b.child(grow()).children(self.share_chip(cx)).child(self.port.map_or("MCP chưa mở được".into(), |p| format!("MCP :{p}"))).child(row().id("st-theme").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon(if is_light() { "sun" } else { "moon" }).size(px(13.))).child(if is_light() { "Sáng" } else { "Tối" }).on_click(cx.listener(|v, _, w, cx| v.command("theme", w, cx)))).child(format!("v{}", env!("CARGO_PKG_VERSION")))
+        b.child(grow()).children(self.share_chip(cx)).child(self.port.map_or(tr!("MCP not available", "MCP chưa mở được").into(), |p| format!("MCP :{p}"))).child(row().id("st-theme").gap(px(5.)).cursor_pointer().hover(|s| s.text_color(STRONG)).child(icon(if is_light() { "sun" } else { "moon" }).size(px(13.))).child(if is_light() { tr!("Light", "Sáng") } else { tr!("Dark", "Tối") }).on_click(cx.listener(|v, _, w, cx| v.command("theme", w, cx)))).child(div().id("st-lang").role(Role::Button).aria_label(tr!("Đổi sang tiếng Việt", "Switch to English")).cursor_pointer().hover(|s| s.text_color(STRONG)).child(if mflow_core::lang::vi() { "Tiếng Việt" } else { "English" }).on_click(cx.listener(|v, _, w, cx| v.command("lang", w, cx)))).child(format!("v{}", env!("CARGO_PKG_VERSION")))
     }
 }
 
@@ -155,7 +155,7 @@ impl Render for AppView {
         let page = match (self.page, &d) {
             (Page::Home, _) => self.home_page(cx),
             (Page::Help, _) => self.help_page(cx),
-            (_, None) => col().flex_1().p(px(20.)).child(match &self.error { Some(e) => text(format!("Không mở được project: {e}"), DANGER), None => text("Đang đọc…", MUTED) }).into_any_element(),
+            (_, None) => col().flex_1().p(px(20.)).child(match &self.error { Some(e) => text(trf!("Could not open the project: {e}", "Không mở được project: {e}"), DANGER), None => text(tr!("Loading…", "Đang đọc…"), MUTED) }).into_any_element(),
             (Page::Screens, Some(d)) => self.screens_page(d, window, cx),
             (Page::Tasks, Some(d)) => self.tasks_page(d, room, cx),
             (Page::Runs, Some(d)) => self.runs_page(d, room, cx),
@@ -165,7 +165,7 @@ impl Render for AppView {
         let bottom = d.as_ref().zip(self.bottom).map(|(d, t)| self.bottom_panel(d, t, cx));
         let opened = d.as_ref().and_then(|d| self.opened_bar(d, cx));
         // Đọc lại bị lỗi (YAML đang sửa dở) thì vẫn hiện dữ liệu cũ, kèm lỗi.
-        let warn = self.offline.clone().map(|e| format!("{e} Đang thử nối lại, dữ liệu đang hiện là bản cũ.")).or(self.error.clone().map(|e| format!("Chưa đọc được bản mới: {e}"))).filter(|_| d.is_some()).map(|e| small(e, DANGER).flex_none().px(px(12.)).py(px(5.)).bg(DANGER.a(0x18)));
+        let warn = self.offline.clone().map(|e| trf!("{e} Trying to reconnect, showing the last data received.", "{e} Đang thử nối lại, dữ liệu đang hiện là bản cũ.")).or(self.error.clone().map(|e| trf!("Could not read the latest version: {e}", "Chưa đọc được bản mới: {e}"))).filter(|_| d.is_some()).map(|e| small(e, DANGER).flex_none().px(px(12.)).py(px(5.)).bg(DANGER.a(0x18)));
         let (h1, h2, h3) = (side.is_some().then(|| self.handle(Pane::Side, cx)), panel.is_some().then(|| self.handle(Pane::Panel, cx)), bottom.is_some().then(|| self.handle(Pane::Bottom, cx)));
         let (cell, me) = (self.room.clone(), cx.entity().downgrade());
         let measure = canvas(move |b, _, cx| { let w = f32::from(b.size.width); if (cell.get() - w).abs() > 0.5 { cell.set(w); cx.defer(move |cx| { me.update(cx, |_, cx| cx.notify()).ok(); }); } }, |_, _, _, _| {}).absolute().top_0().left_0().w_full().h(px(1.));
@@ -181,7 +181,7 @@ impl Render for AppView {
                 match e.keystroke.key.as_str() { "left" => v.step(-1, w, cx), "right" => v.step(1, w, cx), "f" if v.page == Page::Screens && v.modal.is_none() => v.fit_flow(cx), _ => {} }
             }))
             .child(TitleBar::new().on_close_window(cx.listener(|v, _, w, cx| if v.may_close(cx) { w.remove_window(); })).child(row().gap(px(8.)).child(icon("workflow").size(px(15.)).text_color(ACCENT)).child(text(NAME, STRONG).font_weight(FontWeight::SEMIBOLD)))
-                .when(d.is_some(), |b| b.child(row().gap(px(2.)).pr(px(6.)).child(icon_btn("tb-side", "panel-left", "Ẩn/hiện thanh bên (Ctrl+B)").on_click(cx.listener(|v, _, w, cx| v.command("side", w, cx)))).child(icon_btn("tb-bottom", "panel-bottom", "Ẩn/hiện panel dưới (Ctrl+J)").on_click(cx.listener(|v, _, w, cx| v.command("bottom", w, cx)))))))
+                .when(d.is_some(), |b| b.child(row().gap(px(2.)).pr(px(6.)).child(icon_btn("tb-side", "panel-left", tr!("Toggle sidebar (Ctrl+B)", "Ẩn/hiện thanh bên (Ctrl+B)")).on_click(cx.listener(|v, _, w, cx| v.command("side", w, cx)))).child(icon_btn("tb-bottom", "panel-bottom", tr!("Toggle bottom panel (Ctrl+J)", "Ẩn/hiện panel dưới (Ctrl+J)")).on_click(cx.listener(|v, _, w, cx| v.command("bottom", w, cx)))))))
             .child(self.finder(cx))
             .child(body).child(self.status(cx)).children(toast).children(modal)
     }

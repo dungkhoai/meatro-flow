@@ -19,17 +19,17 @@ pub fn stale_screens(p: &Project, shots: &Shots, runs: &[Value]) -> IndexMap<Str
     for s in p.screens.values().filter(|s| paths.has(&s.id)) {
         let mut why = vec![];
         let e = shots.get(&s.id);
-        if e.is_none() { why.push("chưa có ảnh".to_string()); }
-        if last.get(s.id.as_str()).is_some_and(|(_, x)| x.str("status") == Some("failed")) { why.push("lượt trước lỗi".into()); }
+        if e.is_none() { why.push(tr!("no screenshot", "chưa có ảnh").to_string()); }
+        if last.get(s.id.as_str()).is_some_and(|(_, x)| x.str("status") == Some("failed")) { why.push(tr!("failed last run", "lượt trước lỗi").into()); }
         if let Some(e) = e {
             let since = e.str("checkedAt").or(e.str("capturedAt")).and_then(parse_time).map_or(f64::NAN, |d| d.timestamp_millis() as f64);
             let edited: Vec<String> = s.files.iter().filter(|f| mtime_ms(&resolve(&p.root, f)).is_some_and(|t| t > since)).map(|f| base_name(f.as_ref())).collect();
-            if !edited.is_empty() { why.push(format!("sửa code: {}", edited.join(", "))); }
+            if !edited.is_empty() { why.push(trf!("code changed: {}", "sửa code: {}", edited.join(", "))); }
             // So nội dung khai báo, không so giờ sửa file.
-            if e.str("decl").is_some_and(|d| d != decl_hash(s)) { why.push(format!("sửa khai báo: {}", s.source)); }
+            if e.str("decl").is_some_and(|d| d != decl_hash(s)) { why.push(trf!("declaration changed: {}", "sửa khai báo: {}", s.source)); }
             let fixed: Vec<&str> = p.notes.iter().filter(|n| n.str("screen") == Some(&s.id) && truthy(n.get("resolution")) && n.str("status") == Some("review")
                 && n.str("updated").and_then(parse_time).is_some_and(|d| d.timestamp_millis() as f64 > since)).filter_map(|n| n.str("id")).collect();
-            if !fixed.is_empty() { why.push(format!("dev báo đã sửa {}", fixed.join(", "))); }
+            if !fixed.is_empty() { why.push(trf!("developer reported {} fixed", "dev báo đã sửa {}", fixed.join(", "))); }
         }
         if !why.is_empty() { out.insert(s.id.clone(), why); }
     }
@@ -96,7 +96,7 @@ pub fn changed_screens(p: &Project, base: Option<&str>) -> Result<Vec<String>> {
     let r = p.root.to_string_lossy();
     let a = output("git", &["-C", &r, "diff", "--name-only", "--relative", base.unwrap_or("HEAD")]);
     let b = output("git", &["-C", &r, "ls-files", "--others", "--exclude-standard"]);
-    let (Some(a), Some(b)) = (a, b) else { bail!("Không đọc được git diff. --changed chỉ dùng được trong git repo.") };
+    let (Some(a), Some(b)) = (a, b) else { bail!("{}", tr!("Could not read git diff. --changed only works in a git repo.", "Không đọc được git diff. --changed chỉ dùng được trong git repo.")) };
     let changed: HashSet<&str> = a.lines().chain(b.lines()).map(str::trim).filter(|l| !l.is_empty()).collect();
     Ok(p.screens.values().filter(|s| s.files.iter().any(|f| changed.contains(f.trim_start_matches("./"))) || (!s.source.ends_with("screens.yaml") && changed.contains(s.source.as_str()))).map(|s| s.id.clone()).collect())
 }

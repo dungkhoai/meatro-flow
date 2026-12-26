@@ -5,42 +5,42 @@ use crate::{Result, bail};
 use regex::Regex;
 
 pub const TOPICS: [(&str, &str); 9] = [
-    ("overview", "quy tắc chính khi thêm/sửa màn, nút, trạng thái, mock; đọc trước tiên"),
-    ("setup", "tích hợp vào app chưa có project"),
-    ("screens-yaml", "cú pháp đầy đủ của bản đồ màn hình"),
-    ("mocks", "viết mock API"),
-    ("android", "mẫu code Android"),
-    ("ios", "mẫu code iOS"),
-    ("web", "mẫu code web"),
-    ("capture", "chụp ảnh, đọc lỗi, chập chờn"),
-    ("tasks", "sửa task được giao"),
+    ("overview", "main rules for adding or changing screens, buttons, states and mocks; read this first"),
+    ("setup", "integrate into an app that has no project yet"),
+    ("screens-yaml", "full syntax of the screen map"),
+    ("mocks", "writing API mocks"),
+    ("android", "Android code samples"),
+    ("ios", "iOS code samples"),
+    ("web", "web code samples"),
+    ("capture", "capturing, reading failures, flaky screens"),
+    ("tasks", "fixing an assigned task"),
 ];
 
 /// Tài liệu gốc viết theo `.mflow/` trong repo (bản cũ); ở đây dữ liệu nằm ngoài source nên đổi thành đường dẫn trong thư mục dữ liệu.
 fn place(cli: bool) -> &'static str {
-    if cli { "> Các đường dẫn `screens/…`, `subflows/…`, `mocks/…`, `runs/…` bên dưới tính từ thư mục dữ liệu của project: `mflow where` in ra. Thư mục này nằm ngoài source code, mọi worktree của repo dùng chung, và không commit.\n\n" }
-    else { "> Các đường dẫn `screens/…`, `subflows/…`, `mocks/…`, `runs/…` bên dưới tính từ thư mục dữ liệu của project (dòng đầu của `project_status`). Thư mục này nằm ngoài source code, mọi worktree của repo dùng chung, và không commit. Đọc và sửa bằng `read_file`, `write_file`.\n\n" }
+    if cli { "> The paths `screens/…`, `subflows/…`, `mocks/…`, `runs/…` below are relative to the project's data folder: `mflow where` prints it. The folder is outside the source code, shared by every worktree of the repo, and not committed.\n\n" }
+    else { "> The paths `screens/…`, `subflows/…`, `mocks/…`, `runs/…` below are relative to the project's data folder (first line of `project_status`). The folder is outside the source code, shared by every worktree of the repo, and not committed. Read and edit it with `read_file` and `write_file`.\n\n" }
 }
 
 fn table() -> String {
-    format!(r#"> Bạn đang dùng Meatro Flow qua MCP. Tài liệu viết theo lệnh `mflow`; dùng tool tương ứng:
+    format!(r#"> You are using Meatro Flow through MCP. The docs are written for the `mflow` command; use the matching tool:
 >
-> | Trong tài liệu | Tool |
+> | In the docs | Tool |
 > |---|---|
 > | `mflow init` | `init_project` |
-> | `mflow show X`, `mflow path X` | `show_screen` (thêm `image: true` để xem ảnh) |
-> | `grep`/`ls` trong `screens/` | `find_screens` |
-> | mở, sửa, tạo, xóa file `screens/…`, `subflows/…`, `mocks/…` | `read_file`, `write_file` |
-> | `mflow validate [màn] --code` | `validate` |
-> | `mflow capture …` (`--stale`, `--all`, `--build`, `--dry-run`) | `capture`, rồi `wait` |
+> | `mflow show X`, `mflow path X` | `show_screen` (add `image: true` to see the image) |
+> | `grep`/`ls` in `screens/` | `find_screens` |
+> | open, edit, create, delete `screens/…`, `subflows/…`, `mocks/…` files | `read_file`, `write_file` |
+> | `mflow validate [screen] --code` | `validate` |
+> | `mflow capture …` (`--stale`, `--all`, `--build`, `--dry-run`) | `capture`, then `wait` |
 > | `mflow runs R-…`, `mflow diff X` | `get_run`, `diff_screen` |
 > | `mflow note`, `mflow notes`, `mflow task`, `mflow next`, `mflow resolve` | `create_task`, `list_tasks`, `get_task`, `resolve_task` |
 > | `mflow status` | `project_status` |
-> | "hỏi người dùng" | `ask_user` (hiện trên app), hoặc hỏi trong khung chat nếu người dùng đang ở đó |
+> | "ask the user" | `ask_user` (shown in the app), or ask in the chat if the user is there |
 >
-> Xin phép chụp: app tự hỏi người dùng khi bạn gọi `capture`, không cần hỏi thêm.
-> Lệnh chưa có tool (`split`, `open`, `mock record`): chạy `"{}" <lệnh> --dir <thư mục app>`.
-> SDK để chép vào app: `{}`.
+> Permission to capture: the app asks the user when you call `capture`, you do not need to ask as well.
+> Commands without a tool (`split`, `open`, `mock record`): run `"{}" <command> --dir <app folder>`.
+> SDK to copy into the app: `{}`.
 
 "#, cli_file(), sdk_dir().display())
 }
@@ -50,17 +50,17 @@ pub fn read_guide(topic: &str, cli: bool) -> Result<String> {
     let text = match topic {
         "overview" => skill("SKILL.md"),
         t if TOPICS.iter().any(|(k, _)| *k == t) => skill(&format!("references/{t}.md")),
-        _ => bail!("Không có mục \"{topic}\". Có: {}.", TOPICS.map(|t| t.0).join(", ")),
+        _ => bail!("No topic \"{topic}\". Available: {}.", TOPICS.map(|t| t.0).join(", ")),
     };
     let mut s = text.unwrap_or_default().replace("\r\n", "\n");
     let mut re = |pat: &str, to: &str| s = Regex::new(pat).unwrap().replace_all(&s, to).into_owned();
     re(r"`(?:references/)?(overview|screens-yaml|mocks|android|ios|web|capture|tasks)\.md`", "`guide(\"$1\")`");
     re(r"references/(overview|screens-yaml|mocks|android|ios|web|capture|tasks)\.md", "guide(\"$1\")");
-    re(r"`\.mflow/`", "thư mục dữ liệu");
+    re(r"`\.mflow/`", "the data folder");
     re(r"\.mflow/", "");
-    re(r"Tạo \.mflow:", "Tạo project:");
-    re(r"commit cùng\s+(?:code|repo)", "dùng chung cho mọi worktree");
-    re(r" trước khi commit\.", ".");
+    re(r"Create \.mflow:", "Create the project:");
+    re(r"committed with the\s+(?:code|repo)", "shared by every worktree");
+    re(r" before committing\.", ".");
     if cli { re(r#"guide\("([\w-]+)"\)"#, "mflow guide $1"); }
     let s = s.replace("{SDK}", &sdk_dir().to_string_lossy());
     let s = if matches!(topic, "android" | "ios") { s } else { place(cli).to_string() + &s };

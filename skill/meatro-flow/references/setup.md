@@ -1,52 +1,52 @@
-# Tích hợp Meatro Flow vào app này
+# Integrate Meatro Flow into this app
 
-Mục tiêu: sau khi xong, `mflow validate --code` không còn lỗi, và mở được viewer thấy đủ các màn chính.
-Trước khi bắt đầu chỉ đọc: `references/overview.md`, `references/screens-yaml.md` và file của **đúng nền tảng**
-(`references/android.md`, `ios.md` hoặc `web.md`). `references/mocks.md` chỉ đọc khi người dùng chọn mock API.
-Không đọc các reference khác (chụp ảnh, task): chưa cần cho setup.
+Goal: when done, `mflow validate --code` has no errors, and the viewer opens and shows all the main screens.
+Before starting read only: `references/overview.md`, `references/screens-yaml.md` and the file for **the right platform**
+(`references/android.md`, `ios.md` or `web.md`). Read `references/mocks.md` only when the user chooses API mocks.
+Do not read the other references (capture, tasks): setup does not need them.
 
-1. **Xác định nền tảng và app id.** Android: `applicationId` trong `app/build.gradle(.kts)`.
-   iOS: `PRODUCT_BUNDLE_IDENTIFIER` trong project. Web (`package.json` có react/vue/svelte/angular/next...):
-   URL dev server (cổng trong `vite.config`, script `dev`) hoặc staging. Có nhiều nền tảng hoặc không chắc thì hỏi.
-   Đã có `.mflow/screens.yaml` thì không init lại, chuyển sang bước 3. Còn khối `screens:` trong đó (bản cũ)
-   thì chạy `mflow split` để tách mỗi màn một file.
-2. **Tạo .mflow:** `mflow init --platform <android|ios> --app-id <id> --name "<tên app>"`,
-   web: `mflow init --platform web --url <http://localhost:5173> --name "<tên app>"`.
-3. **Thêm SDK** (chỉ vài dòng, không phụ thuộc gì):
-   - Android Compose: chép `{SDK}/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt`
-     vào module app (giữ package `dev.meatroflow` hoặc đổi theo package của app).
-   - iOS: thêm Swift package ở `{SDK}/ios` (local package), hoặc chép
-     `Sources/MeatroFlow/MeatroFlow.swift` vào target.
-   - Web: chép `{SDK}/web/meatroflow.js` (và `.d.ts` nếu TypeScript) vào `src/`.
-     Cách gắn theo framework, seed qua query URL: `references/web.md`.
-4. **Tìm các màn hình trong code.** Android: route của `NavHost`/`composable(...)`, Activity/Fragment,
-   `@Composable fun *Screen`, dialog/bottom sheet có nội dung riêng. iOS: `NavigationStack`/`navigationDestination`,
-   `.sheet`/`.fullScreenCover`, các `View` màn hình, UIViewController. Web: route trong React Router/
-   `app/` hoặc `pages/` của Next/Nuxt/SvelteKit, `vue-router`, Angular `Routes`; modal/drawer có nội dung riêng.
-   Route có trang riêng thì khai báo `deepLink: /đường-dẫn`.
-   Liệt kê cho người dùng: id đề xuất, tên, file, nhóm. **Hỏi xác nhận danh sách trước khi sửa code hàng loạt.**
-5. **Gắn id và khai báo.** Mỗi màn: `mflowScreen("<id>")` ở view gốc. Mỗi nút/tab/ô gây chuyển màn:
-   `mflowAction("<id>")` và một dòng trong `actions:` với `to:` là màn đích. Mỗi màn một file
-   `.mflow/screens/<id>.yaml`. Trên khoảng 30 màn thì chia thư mục con theo nhóm/module của code
-   (`screens/<nhóm>/<id>.yaml`, tên thư mục snake_case; thư mục là `group` nên bỏ `group` trong file); ít hơn thì để phẳng.
-   Làm theo từng nhóm: đọc code của nhóm → gắn id → viết file các màn của nhóm (và mock của chúng) → sang nhóm khác,
-   không dựng cả bản đồ trong một lần ghi và không giữ code của mọi màn trong đầu cùng lúc. Màn cần đăng nhập hoặc dữ liệu:
-   `requires:` + subflow trong `.mflow/subflows/` (hỏi tài khoản test, không tự bịa mật khẩu).
-   Màn có deep link thì khai báo `deepLink`.
-   Màn có nhánh UI khác nhau (empty view, error view, kết quả tìm rỗng, form lỗi): khai báo `states:` của màn
-   (`requires`/`steps` + `ready`), gắn id cho phần tử riêng của từng nhánh. Liệt kê các trạng thái tìm được
-   cùng danh sách màn ở bước 4 để người dùng chọn trạng thái nào cần chụp.
-   Màn tải dữ liệu từ API: truyền trạng thái tải vào `mflowScreen(..., loading = ...)` (hoặc `ready:` nếu không
-   dùng SDK) để không chụp lúc còn loading.
-   **Đăng nhập / dữ liệu mẫu:** hỏi người dùng rồi chọn cho từng subflow: đăng nhập còn sau khi mở lại app →
-   `keep: true`; được sửa code khởi động bản debug → `seed: true` + `MeatroFlow.seed` (nhanh nhất);
-   dữ liệu ở backend → `shell:`. Chi tiết trong `references/screens-yaml.md` và `references/android.md` / `ios.md`.
-   **Mock API** (hỏi người dùng có muốn chụp bằng dữ liệu cố định không; nên dùng khi màn gọi API): bật `app.mock`,
-   gắn `apiBase(...)` của SDK vào chỗ tạo client API (bản debug), rồi **ngay lúc đọc code mỗi màn** viết file
-   `.mflow/mocks/base/<METHOD> <path>.json` theo lời gọi API và model/DTO của màn đó; trạng thái cần dữ liệu khác
-   (trống, lỗi) có bộ riêng + subflow `mock: true`. Không gọi API thật để lấy dữ liệu. Cách viết:
+1. **Find the platform and app id.** Android: `applicationId` in `app/build.gradle(.kts)`.
+   iOS: `PRODUCT_BUNDLE_IDENTIFIER` in the project. Web (`package.json` with react/vue/svelte/angular/next...):
+   the dev server URL (port in `vite.config`, `dev` script) or staging. If there are several platforms or you are not sure, ask.
+   If `.mflow/screens.yaml` already exists do not init again, go to step 3. If it still has a `screens:` block (old format),
+   run `mflow split` to get one file per screen.
+2. **Create .mflow:** `mflow init --platform <android|ios> --app-id <id> --name "<app name>"`,
+   web: `mflow init --platform web --url <http://localhost:5173> --name "<app name>"`.
+3. **Add the SDK** (a few lines, no dependencies):
+   - Android Compose: copy `{SDK}/android/meatroflow/src/main/java/dev/meatroflow/MeatroFlow.kt`
+     into the app module (keep the package `dev.meatroflow` or change it to the app's package).
+   - iOS: add the Swift package at `{SDK}/ios` (local package), or copy
+     `Sources/MeatroFlow/MeatroFlow.swift` into the target.
+   - Web: copy `{SDK}/web/meatroflow.js` (and the `.d.ts` for TypeScript) into `src/`.
+     How to attach ids per framework and seed through the URL query: `references/web.md`.
+4. **Find the screens in the code.** Android: routes of `NavHost`/`composable(...)`, Activities/Fragments,
+   `@Composable fun *Screen`, dialogs/bottom sheets with their own content. iOS: `NavigationStack`/`navigationDestination`,
+   `.sheet`/`.fullScreenCover`, screen `View`s, UIViewControllers. Web: routes in React Router/
+   `app/` or `pages/` of Next/Nuxt/SvelteKit, `vue-router`, Angular `Routes`; modals/drawers with their own content.
+   A route with its own page gets `deepLink: /path`.
+   List for the user: proposed id, name, files, group. **Ask them to confirm the list before editing code in bulk.**
+5. **Attach ids and declare.** Each screen: `mflowScreen("<id>")` on the root view. Each button/tab/item that navigates:
+   `mflowAction("<id>")` and a line in `actions:` with `to:` set to the destination screen. One file per screen,
+   `.mflow/screens/<id>.yaml`. Above about 30 screens, use subfolders that follow the groups/modules of the code
+   (`screens/<group>/<id>.yaml`, snake_case folder names; the folder is the `group`, so leave `group` out of the file); below that keep it flat.
+   Work group by group: read the group's code → attach ids → write the group's screen files (and their mocks) → next group.
+   Do not write the whole map at once or hold the code of every screen in your head at the same time. Screens that need sign-in or data:
+   `requires:` + a subflow in `.mflow/subflows/` (ask for a test account, never invent a password).
+   Declare `deepLink` for screens that have one.
+   Screens with different UI branches (empty view, error view, no search results, form errors): declare the screen's `states:`
+   (`requires`/`steps` + `ready`) and attach an id to the element unique to each branch. List the states you find
+   along with the screens in step 4 so the user can choose which ones to capture.
+   Screens that load data from an API: pass the loading state to `mflowScreen(..., loading = ...)` (or `ready:` without
+   the SDK) so they are not captured while loading.
+   **Sign-in / sample data:** ask the user, then choose per subflow: sign-in survives reopening the app →
+   `keep: true`; you may edit the debug build's startup code → `seed: true` + `MeatroFlow.seed` (fastest);
+   data on the backend → `shell:`. Details in `references/screens-yaml.md` and `references/android.md` / `ios.md`.
+   **API mocks** (ask the user whether to capture with fixed data; recommended when screens call APIs): enable `app.mock`,
+   put the SDK's `apiBase(...)` where the API client is created (debug build), then **while reading each screen's code** write
+   `.mflow/mocks/base/<METHOD> <path>.json` from that screen's API calls and models/DTOs; a state that needs different data
+   (empty, error) has its own set + a `mock: true` subflow. Do not call the real API to get data. How to write them:
    `references/mocks.md`.
-6. **Kiểm tra:** `mflow validate --code` (lần này cần xem toàn bộ), sửa đến hết lỗi. Báo các cảnh báo còn lại và lý do.
-7. **Build & cài app cho job chụp:** hỏi lệnh build + cài app (vd `./gradlew installDebug`) rồi ghi vào `app.build`.
-8. Kết thúc: tóm tắt số màn/nút đã khai báo, đề xuất `mflow capture --all` để chụp lần đầu
-   (cần thiết bị, sẽ xóa dữ liệu app) và app Meatro Flow để xem sơ đồ.
+6. **Check:** `mflow validate --code` (this time you do need to see everything), fix until there are no errors. Report the remaining warnings and why.
+7. **Build & install for capturing:** ask for the command that builds and installs the app (e.g. `./gradlew installDebug`) and write it to `app.build`.
+8. Finish: summarize how many screens/buttons are declared, suggest `mflow capture --all` for the first capture
+   (needs a device, erases the app's data) and the Meatro Flow app to see the map.

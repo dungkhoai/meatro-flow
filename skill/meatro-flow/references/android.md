@@ -1,7 +1,7 @@
-# Android: mẫu code
+# Android: code samples
 
 SDK: `dev.meatroflow.mflowScreen` / `mflowAction` (file `MeatroFlow.kt`).
-`mflowScreen` bật `testTagsAsResourceId` cho cả cây con, nên Maestro thấy testTag như id.
+`mflowScreen` turns on `testTagsAsResourceId` for the whole subtree, so Maestro sees testTag as an id.
 
 ## Jetpack Compose
 
@@ -11,34 +11,34 @@ fun CheckoutScreen(onOrderPlaced: () -> Unit) {
     Scaffold(modifier = Modifier.mflowScreen("checkout")) { padding ->
         Column(Modifier.padding(padding)) {
             Button(onClick = onOrderPlaced, modifier = Modifier.mflowAction("btn_pay")) {
-                Text("Đặt hàng")
+                Text("Place order")
             }
         }
     }
 }
 ```
 
-- Gắn `mflowScreen` ở composable ngoài cùng của màn (Scaffold/Box/Column gốc), không gắn trong NavHost.
-- Ô trong `LazyColumn`: `Modifier.mflowAction("cell_product")` cho mọi ô, chọn bằng `index` trong `steps`.
-- `Dialog`, `ModalBottomSheet` là cửa sổ riêng: gắn `mflowScreen` cho nội dung bên trong chúng.
-- Tab dưới: `NavigationBarItem(modifier = Modifier.mflowAction("tab_cart"), ...)`.
-- Màn tải dữ liệu từ API: `Modifier.mflowScreen("orders", loading = state.isLoading)`. Đang tải thì id là
-  `screen_orders__loading`, Maestro chờ tới khi có dữ liệu mới coi là đã tới màn (không chụp skeleton).
-  Màn có nhiều trạng thái (loading → lỗi → rỗng) thì `loading` chỉ true khi đang gọi API.
+- Put `mflowScreen` on the outermost composable of the screen (root Scaffold/Box/Column), not in the NavHost.
+- Items in a `LazyColumn`: `Modifier.mflowAction("cell_product")` on every item, picked by `index` in `steps`.
+- `Dialog` and `ModalBottomSheet` are separate windows: put `mflowScreen` on the content inside them.
+- Bottom tabs: `NavigationBarItem(modifier = Modifier.mflowAction("tab_cart"), ...)`.
+- Screens that load data from an API: `Modifier.mflowScreen("orders", loading = state.isLoading)`. While loading the id is
+  `screen_orders__loading`, so Maestro waits for the data before it considers the screen reached (no skeleton screenshots).
+  If the screen has several phases (loading → error → empty), `loading` is true only while the API call is running.
 
-## Dữ liệu test (seed) và đối số khi mở app
+## Test data (seed) and launch arguments
 
-`subflows.<tên>.seed: true` làm Maestro mở app với extra `mflow_seed=<tên,...>`; `app.launchArgs` thêm extra khác
-(vd `api`). Xử lý trong Activity gốc, chỉ bản debug, trước `setContent`:
+`subflows.<name>.seed: true` makes Maestro open the app with the extra `mflow_seed=<name,...>`; `app.launchArgs` adds other extras
+(e.g. `api`). Handle them in the root Activity, debug build only, before `setContent`:
 
 ```kotlin
 override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     if (BuildConfig.DEBUG && savedInstanceState == null) {
-        MeatroFlow.apiBase(intent, BuildConfig.API_URL)   // ghi nhận server mock (app.mock), trước khi tạo Retrofit
+        MeatroFlow.apiBase(intent, BuildConfig.API_URL)   // picks up the mock server (app.mock), before Retrofit is created
         MeatroFlow.seed(intent) { name ->
             when (name) {
-                "login" -> runBlocking { session.signInTestUser() }       // chặn tới khi xong
+                "login" -> runBlocking { session.signInTestUser() }       // block until done
                 "cart_has_item" -> cart.add("DEMO-001")
             }
         }
@@ -47,13 +47,13 @@ override fun onCreate(savedInstanceState: Bundle?) {
 }
 ```
 
-Mock API (`app.mock`, xem `mocks.md`): nơi tạo Retrofit/Ktor dùng `MeatroFlow.apiBase(BuildConfig.API_URL)` thay cho
-hằng base URL; bình thường trả về chính `BuildConfig.API_URL`. Client tạo trong Hilt/Koin `@Singleton` vẫn đúng vì
-được tạo sau `onCreate` của Activity gốc. Server mock là `http://localhost:<port>` (mflow tự `adb reverse`, cả máy
-thật lẫn máy ảo), nên bản debug cần cho phép cleartext tới localhost:
+API mocks (`app.mock`, see `mocks.md`): where Retrofit/Ktor is created use `MeatroFlow.apiBase(BuildConfig.API_URL)` instead of the
+base URL constant; normally it returns `BuildConfig.API_URL` itself. Clients created in a Hilt/Koin `@Singleton` are fine because
+they are created after the root Activity's `onCreate`. The mock server is `http://localhost:<port>` (mflow runs `adb reverse` itself, for real
+devices and emulators), so the debug build must allow cleartext to localhost:
 
 ```xml
-<!-- src/debug/res/xml/network_security_config.xml, khai báo trong manifest debug -->
+<!-- src/debug/res/xml/network_security_config.xml, declared in the debug manifest -->
 <network-security-config>
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>
@@ -62,30 +62,30 @@ thật lẫn máy ảo), nên bản debug cần cho phép cleartext tới localh
 </network-security-config>
 ```
 
-Tắt cache HTTP (OkHttp `Cache`) hoặc dữ liệu offline (Room) khi đang chạy mflow (`MeatroFlow.apiBase(fallback) != fallback`),
-không thì màn có thể hiện dữ liệu cũ thay vì mock.
+Turn off the HTTP cache (OkHttp `Cache`) and offline data (Room) while mflow is running (`MeatroFlow.apiBase(fallback) != fallback`),
+otherwise a screen may show old data instead of the mock.
 
-Seed phải xong trước khi màn đầu hiện. Không ghi mật khẩu thật vào code; tài khoản test lấy từ BuildConfig debug.
-Máy ảo gọi server trên máy host qua `10.0.2.2`; máy thật: `adb reverse tcp:<port> tcp:<port>`.
+Seeding must finish before the first screen appears. Do not put real passwords in the code; take the test account from the debug BuildConfig.
+An emulator reaches a server on the host computer through `10.0.2.2`; a real device: `adb reverse tcp:<port> tcp:<port>`.
 
-## Trạng thái của màn (empty, lỗi, kết quả tìm rỗng)
+## Screen states (empty, error, no results)
 
-Mọi trạng thái dùng chung `mflowScreen("cart")` ở view gốc. Phần tử chỉ có ở một trạng thái gắn id riêng để
-khai báo `ready` cho trạng thái đó trong file của màn (`states.<tên>.ready`):
+All states share `mflowScreen("cart")` on the root view. An element that exists in only one state gets its own id so you can
+declare `ready` for that state in the screen's file (`states.<name>.ready`):
 
 ```kotlin
 Column(Modifier.mflowScreen("cart", loading = state.loading)) {
     when {
         state.error != null -> ErrorView(state.error, Modifier.mflowAction("txt_cart_error"))   // states.load_error
-        state.items.isEmpty() -> EmptyCart(Modifier.mflowAction("txt_cart_empty"))             // ảnh mặc định
+        state.items.isEmpty() -> EmptyCart(Modifier.mflowAction("txt_cart_empty"))             // main image
         else -> state.items.forEach { CartRow(it, Modifier.mflowAction("cell_cart_item")) }    // states.has_item
     }
 }
 ```
 
-Trạng thái do dữ liệu thì thêm nhánh tương ứng vào `MeatroFlow.seed` (`"cart_has_item" -> ...`,
-`"cart_load_error" -> fakeApi.failNext("cart")`). Trạng thái do thao tác (tìm, nhập sai) không cần sửa code,
-chỉ cần id cho ô nhập/nút dùng trong `steps`.
+For a state that comes from data, add the matching branch to `MeatroFlow.seed` (`"cart_has_item" -> ...`,
+`"cart_load_error" -> fakeApi.failNext("cart")`). A state that comes from interaction (search, wrong input) needs no code changes,
+only ids on the inputs/buttons used in `steps`.
 
 ## View XML / Fragment
 
@@ -96,13 +96,13 @@ chỉ cần id cho ô nhập/nút dùng trong `steps`.
 </androidx.constraintlayout.widget.ConstraintLayout>
 ```
 
-Không cần SDK: Maestro dùng tên resource id. Đã có id khác cho layout gốc thì bọc thêm một
-`FrameLayout` có id `screen_<tên>`, hoặc đổi id gốc nếu không ảnh hưởng code.
+No SDK needed: Maestro uses the resource id name. If the root layout already has another id, wrap it in a
+`FrameLayout` with the id `screen_<name>`, or change the root id if the code does not depend on it.
 
-## Navigation và deep link
+## Navigation and deep links
 
-- Navigation Compose / Navigation XML: route hoặc destination nên trùng id màn khi có thể
-  (`composable("checkout")`), để đọc code dễ đối chiếu.
-- Deep link khai báo trong manifest hoặc `navDeepLink { uriPattern = "shop://checkout" }` thì ghi
-  vào `deepLink` trong file của màn.
-- Deep link chỉ dành cho debug/test (seed dữ liệu) thì để trong `src/debug/`, không vào bản release.
+- Navigation Compose / Navigation XML: make the route or destination equal to the screen id when possible
+  (`composable("checkout")`), so the code is easy to match.
+- Deep links declared in the manifest or with `navDeepLink { uriPattern = "shop://checkout" }` go
+  in `deepLink` in the screen's file.
+- Deep links meant only for debug/test (seeding data) belong in `src/debug/`, not in the release build.

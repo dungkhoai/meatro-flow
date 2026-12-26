@@ -1,4 +1,4 @@
-# Ví dụ: app bán hàng Android (Jetpack Compose). Chạy: npm run demo
+# Example: an Android shopping app (Jetpack Compose). Try it: mflow serve --dir examples/shop
 app:
   id: com.example.shop
   name: Shop demo
@@ -9,13 +9,13 @@ app:
 subflows:
   login:
     file: subflows/login.yaml
-    keep: true # đăng nhập còn sau khi mở lại app: mỗi máy chỉ đăng nhập một lần mỗi lượt chụp
-    description: Đăng nhập bằng tài khoản test, kết thúc ở màn home
+    keep: true # sign-in survives reopening the app: each device signs in once per run
+    description: Sign in with the test account, ends on the home screen
   cart_has_item:
-    seed: true # app bản debug tự thêm hàng vào giỏ khi mở với mflow_seed=cart_has_item (SDK)
-    description: Giỏ hàng có sẵn 1 sản phẩm
+    seed: true # the debug build adds an item to the cart when opened with mflow_seed=cart_has_item (SDK)
+    description: The cart already has 1 item
   orders_empty:
     seed: true
-    description: Tài khoản chưa có đơn hàng nào
+    description: The account has no orders
 
-# Màn hình: mỗi màn một file .mflow/screens/<id>.yaml (cùng các trạng thái của nó).
+# Screens: one file per screen, .mflow/screens/<id>.yaml (with all its states).

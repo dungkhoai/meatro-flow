@@ -1,51 +1,51 @@
-# Mock API
+# API mocks
 
-Lúc chụp, app gọi server mock của mflow thay cho API thật, nên ảnh không đổi theo tồn kho, giờ, trạng thái đơn,
-và không cần backend hay tài khoản test. Dữ liệu là file JSON trong repo app, **viết một lần lúc đọc code**,
-commit cùng code, dùng lại ở mọi lượt chụp. Không gọi API thật để lấy dữ liệu, không dựng lại mock mỗi lần chụp.
+During capture the app calls mflow's mock server instead of the real API, so images do not change with stock, time or order status,
+and no backend or test account is needed. The data is JSON files in the map, **written once while reading the code**,
+committed with the code and reused by every capture run. Do not call the real API to get data, and do not rebuild mocks for each capture.
 
-## Bật
+## Enabling
 
 ```yaml
 app:
   mock:
-    target: https://staging.example.com/api   # tùy chọn: API thật, chỉ dùng cho `mflow mock record`
-    # arg: api          tên launch argument chứa địa chỉ mock (mặc định api)
-    # port: 4010        cổng server mock (bận thì lấy cổng trống)
-    # base: base        bộ nền, luôn dùng
-    # passthrough: true API chưa có mock thì gọi API thật thay vì báo thiếu (không khuyên dùng khi chụp)
-    # host: 10.0.2.2    địa chỉ app gọi tới máy chạy mflow, khi không tự đoán được
+    target: https://staging.example.com/api   # optional: the real API, used only by `mflow mock record`
+    # arg: api          name of the launch argument that carries the mock address (default api)
+    # port: 4010        mock server port (if busy, a free port is used)
+    # base: base        base set, always used
+    # passthrough: true an API without a mock goes to the real API instead of being reported (not recommended when capturing)
+    # host: 10.0.2.2    address the app uses to reach the computer running mflow, when it cannot be worked out
 
 subflows:
-  orders_empty: { mock: true }        # bộ .mflow/mocks/orders_empty/
+  orders_empty: { mock: true }        # the set .mflow/mocks/orders_empty/
   server_error: { mock: true }
 ```
 
 ```yaml
 # .mflow/screens/orders.yaml
-name: Đơn hàng
+name: Orders
 requires: [login]
 ready: cell_order
 states:
-  empty:  { name: Chưa có đơn, requires: [orders_empty], ready: txt_orders_empty }
-  error:  { name: Lỗi tải,     requires: [server_error], ready: btn_retry }
+  empty:  { name: No orders yet, requires: [orders_empty], ready: txt_orders_empty }
+  error:  { name: Load error,    requires: [server_error], ready: btn_retry }
 ```
 
-App lấy base URL qua SDK, chỉ đổi khi mflow chạy:
+The app gets its base URL through the SDK, which changes it only when mflow is running:
 
-| Nền tảng | Code |
+| Platform | Code |
 |---|---|
-| Android | `MeatroFlow.apiBase(intent, BuildConfig.API_URL)` đầu `onCreate` của Activity gốc; nơi tạo Retrofit dùng `MeatroFlow.apiBase(BuildConfig.API_URL)`. Debug cho phép cleartext tới `localhost` (android.md). |
-| iOS | `MeatroFlow.apiBase("https://api.example.com/")`. Debug bật `NSAllowsLocalNetworking` (ios.md). |
-| Web | `apiBase('/api')` từ `meatroflow.js`. Server mock bật CORS sẵn. |
+| Android | `MeatroFlow.apiBase(intent, BuildConfig.API_URL)` at the top of the root Activity's `onCreate`; where Retrofit is created use `MeatroFlow.apiBase(BuildConfig.API_URL)`. The debug build must allow cleartext to `localhost` (android.md). |
+| iOS | `MeatroFlow.apiBase("https://api.example.com/")`. The debug build enables `NSAllowsLocalNetworking` (ios.md). |
+| Web | `apiBase('/api')` from `meatroflow.js`. The mock server already sends CORS headers. |
 
-mflow tự lo phần còn lại: bật server, `adb reverse` cổng cho Android, truyền địa chỉ
-`http://<host>:<port>/_mflow/<bộ nền+bộ của các subflow mock>` qua launch argument `api` (web: query URL).
-Mỗi flow một địa chỉ riêng nên các trạng thái chạy song song không lẫn dữ liệu.
+mflow does the rest: starts the server, runs `adb reverse` for the port on Android, passes the address
+`http://<host>:<port>/_mflow/<base set + sets of the mock subflows>` as the launch argument `api` (web: URL query).
+Each flow has its own address, so states running in parallel do not mix data.
 
-## File mock
+## Mock files
 
-`.mflow/mocks/<bộ>/<METHOD> <đường dẫn>.json`, một file một API. Tên file chỉ để dễ tìm; khớp theo `method` + `path`.
+`.mflow/mocks/<set>/<METHOD> <path>.json`, one file per API. The file name is only for finding it; matching uses `method` + `path`.
 
 ```json
 {
@@ -60,67 +60,67 @@ Mỗi flow một địa chỉ riêng nên các trạng thái chạy song song kh
 }
 ```
 
-- `path`: đường dẫn **tính từ base URL của client** (Retrofit `@GET("orders")` với baseUrl `.../api/` → `/orders`).
-  Mẫu: `/orders/:id`, `/files/*`. Path cố định được ưu tiên hơn mẫu.
-- `query`: tùy chọn, chỉ khớp khi request có đủ các query này. Bỏ trống = mọi query (phân trang trả cùng một trang).
-- `status`: mặc định 200. Lỗi: `{ "status": 500, "body": { "message": "Lỗi máy chủ" } }`.
-- Body: `body` (JSON), `text` (chuỗi), hoặc `base64` (ảnh, file). `headers` để thêm header.
-- `delay` (ms): giữ trạng thái loading lâu hơn khi cần chụp nó. Bình thường bỏ trống.
-- Bộ sau đè bộ trước theo `method + path`: bộ `orders_empty` chỉ cần **một** file `GET orders.json` với `"body": []`,
-  mọi API khác lấy từ bộ nền.
-- Sửa file có tác dụng ngay, không cần khởi động lại gì.
+- `path`: the path **relative to the client's base URL** (Retrofit `@GET("orders")` with baseUrl `.../api/` → `/orders`).
+  Patterns: `/orders/:id`, `/files/*`. A fixed path wins over a pattern.
+- `query`: optional, matches only when the request has all of these query values. Empty = any query (pagination returns the same page).
+- `status`: default 200. Errors: `{ "status": 500, "body": { "message": "Server error" } }`.
+- Body: `body` (JSON), `text` (string) or `base64` (image, file). `headers` adds headers.
+- `delay` (ms): keeps the loading state longer when you need to capture it. Normally left out.
+- A later set overrides an earlier one by `method + path`: the set `orders_empty` needs only **one** file `GET orders.json` with `"body": []`,
+  every other API comes from the base set.
+- Edits take effect immediately, nothing needs restarting.
 
-## Viết mock từ code (cách làm chính)
+## Writing mocks from the code (the main way)
 
-Làm ngay khi khai báo/sửa một màn gọi API, trong cùng thay đổi:
+Do it when you declare/edit a screen that calls an API, in the same change:
 
-1. **Tìm lời gọi API của màn.** Theo `files` của màn → ViewModel/presenter → repository/use case → client:
-   - Android: interface Retrofit (`@GET("orders/{id}")`, `@Query`), Ktor `client.get("...")`, Apollo/GraphQL.
-   - iOS: `URLRequest(url: base.appendingPathComponent("orders"))`, Alamofire `AF.request`, enum `Endpoint`.
-   - Web: `fetch(\`${base}/orders\`)`, axios instance, React Query `queryFn`, client OpenAPI.
-   Ghi lại method, path (đổi `{id}` thành `:id`), query lọc quan trọng, và mọi API màn gọi khi mở (cả API phụ:
-   badge giỏ hàng, hồ sơ người dùng ở header).
-2. **Đọc kiểu response.** DTO/model: tên trường khi serialize (`@SerializedName("created_at")`, `@Json(name=)`,
-   `@SerialName`, `CodingKeys`, `keyDecodingStrategy = .convertFromSnakeCase`, interface TS), kiểu (số hay chuỗi,
-   ngày ISO 8601 hay epoch, enum viết hoa?), trường nào bắt buộc (non-null Kotlin, non-optional Swift),
-   bọc ngoài (`{ data: [...], meta: {...} }`, phân trang `{ items, next_cursor }`). Thiếu trường bắt buộc thì app
-   parse lỗi và màn hiện lỗi: kiểm tra kỹ phần này.
-3. **Viết dữ liệu.**
-   - Trông như thật, đúng ngôn ngữ của app (tên sản phẩm, tên người, địa chỉ tiếng Việt nếu app tiếng Việt).
-   - Cố định: ngày cụ thể, không "hôm nay", không số ngẫu nhiên. Ảnh: URL cố định đang dùng trong app (CDN staging),
-     hoặc `null`/rỗng nếu UI có placeholder. Ảnh mạng tải chậm làm ảnh chụp lệch thì để rỗng thay vì dùng URL lạ.
-   - Đủ để thấy bố cục: danh sách 3–6 phần tử, một tên dài để thấy xuống dòng/cắt chữ, đủ các trạng thái enum
-     mà UI tô màu khác nhau.
-   - Giữ nhất quán giữa các API (id trong danh sách khớp với chi tiết `/orders/:id`, tổng tiền khớp với các dòng).
-4. **Chia bộ.** Dữ liệu "bình thường" vào `base/`. Mỗi trạng thái cần dữ liệu khác (trống, lỗi, nhiều trang,
-   tài khoản hết hạn, VIP) là một bộ riêng chỉ chứa API khác đi, khai báo subflow `mock: true` cùng tên và thêm vào
-   `requires` của trạng thái. Đặt tên bộ theo dữ liệu (`orders_empty`, `cart_out_of_stock`), không theo màn.
-5. **Đăng nhập.** API đăng nhập/refresh token cũng là API: mock `POST /auth/login` trả token giả, `GET /me` trả hồ sơ.
-   Khi đó subflow `login` (bấm UI hoặc `seed`) chạy được mà không cần tài khoản thật.
-6. **Kiểm tra.** `mflow mock` liệt kê bộ và API; `mflow validate` báo JSON hỏng, thiếu `path`, subflow mock thiếu bộ.
-   Chụp thử màn đó. API còn thiếu được báo trong lỗi của màn (và cuối lệnh capture):
-   `API chưa có mock: GET /me (thêm .mflow/mocks/base/GET me.json)` → viết đúng file đó.
+1. **Find the screen's API calls.** From the screen's `files` → ViewModel/presenter → repository/use case → client:
+   - Android: Retrofit interface (`@GET("orders/{id}")`, `@Query`), Ktor `client.get("...")`, Apollo/GraphQL.
+   - iOS: `URLRequest(url: base.appendingPathComponent("orders"))`, Alamofire `AF.request`, an `Endpoint` enum.
+   - Web: `fetch(\`${base}/orders\`)`, axios instance, React Query `queryFn`, OpenAPI client.
+   Note the method, path (turn `{id}` into `:id`), important filter queries, and every API the screen calls when it opens (secondary ones too:
+   cart badge, user profile in the header).
+2. **Read the response type.** DTO/model: field names as serialized (`@SerializedName("created_at")`, `@Json(name=)`,
+   `@SerialName`, `CodingKeys`, `keyDecodingStrategy = .convertFromSnakeCase`, TS interface), types (number or string,
+   ISO 8601 date or epoch, upper-case enums?), required fields (non-null in Kotlin, non-optional in Swift),
+   wrappers (`{ data: [...], meta: {...} }`, pagination `{ items, next_cursor }`). If a required field is missing the app
+   fails to parse and the screen shows an error: check this part carefully.
+3. **Write the data.**
+   - Realistic and in the app's own language (product names, people's names, addresses).
+   - Fixed: concrete dates, no "today", no random numbers. Images: a fixed URL the app already uses (staging CDN),
+     or `null`/empty if the UI has a placeholder. If slow network images make screenshots differ, leave them empty rather than using an unknown URL.
+   - Enough to show the layout: 3–6 items in a list, one long name to show wrapping/truncation, every enum status
+     that the UI colors differently.
+   - Consistent across APIs (ids in the list match the detail `/orders/:id`, totals match the lines).
+4. **Split into sets.** "Normal" data goes in `base/`. Each state that needs different data (empty, error, many pages,
+   expired account, VIP) is its own set holding only the APIs that differ; declare a `mock: true` subflow with the same name and add it to
+   the state's `requires`. Name sets after the data (`orders_empty`, `cart_out_of_stock`), not the screen.
+5. **Sign-in.** Sign-in/refresh-token APIs are APIs too: mock `POST /auth/login` to return a fake token and `GET /me` to return a profile.
+   The `login` subflow (UI taps or `seed`) then works without a real account.
+6. **Check.** `mflow mock` lists the sets and APIs; `mflow validate` reports broken JSON, a missing `path`, a mock subflow without a set.
+   Capture that screen once. APIs still missing a mock are reported in the screen's error (and at the end of capture)
+   together with the file to add, e.g. `GET /me` → `.mflow/mocks/base/GET me.json`: write exactly that file.
 
-Đổi API trong code (thêm trường, đổi đường dẫn, đổi kiểu) thì sửa file mock trong cùng thay đổi, như sửa
-file khai báo màn khi đổi nút.
+When an API changes in the code (new field, new path, new type), edit the mock file in the same change, just as you edit
+the screen's file when a button changes.
 
-## Ghi từ API thật (khi code không đủ)
+## Recording from the real API (when the code is not enough)
 
-Khi response không suy ra được từ code (API bên thứ ba, JSON động, `Map<String, Any>`), và người dùng đồng ý dùng
-backend thật/staging:
+When the response cannot be worked out from the code (third-party API, dynamic JSON, `Map<String, Any>`) and the user agrees to use
+the real/staging backend:
 
 ```bash
-mflow open orders --record base          # mở app tới màn orders, API đi qua API thật và được lưu vào mocks/base/
-mflow mock record base --target https://staging.example.com/api   # chỉ chạy server ghi, tự thao tác app
+mflow open orders --record base          # opens the app at the orders screen; calls go through the real API and are saved to mocks/base/
+mflow mock record base --target https://staging.example.com/api   # only runs the recording server; you use the app yourself
 ```
 
-File ghi ra là JSON thường: xem lại, xóa dữ liệu cá nhân/token, rút gọn danh sách dài trước khi commit.
+The recorded files are plain JSON: review them, remove personal data/tokens and shorten long lists before committing.
 
-## Lệnh
+## Commands
 
 ```
-mflow mock                         # các bộ, API trong mỗi bộ, subflow dùng bộ đó
-mflow mock serve [--port N]        # chạy server mock để thử tay (dev server web, app debug)
-mflow mock record <bộ> [--target]  # server ghi
-mflow open <màn> [--record <bộ>]   # mở app tới màn với mock (server chạy tới khi Ctrl+C)
+mflow mock                         # the sets, the APIs in each and the subflows that use them
+mflow mock serve [--port N]        # run the mock server to try it by hand (web dev server, debug app)
+mflow mock record <set> [--target] # recording server
+mflow open <screen> [--record <set>]   # open the app at a screen with mocks (the server runs until Ctrl+C)
 ```

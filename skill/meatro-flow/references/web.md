@@ -1,38 +1,38 @@
-# Web (React, Vue, Svelte, Angular, JS thuần)
+# Web (React, Vue, Svelte, Angular, plain JS)
 
-App web chạy bằng Maestro web: trình duyệt Chromium do Maestro tải về, chạy headless khi chụp, không cần
-thiết bị. Nhiều màn được chụp song song (`--workers N`). Ví dụ đầy đủ: `examples/web-shop` của repo kit.
+Web apps run with Maestro web: a Chromium browser downloaded by Maestro, headless during capture, no
+device needed. Several screens are captured in parallel (`--workers N`). Full example: `examples/web-shop` in the kit's repo.
 
-## Khai báo
+## Declaring
 
 ```yaml
 # .mflow/screens.yaml
 app:
   name: Shop web
   platform: web
-  url: http://localhost:5173/   # trang mở đầu tiên: dev server hoặc staging. Phải đang chạy khi chụp.
-  screenSize: 1280x800          # cỡ trình duyệt khi chụp (mặc định của Maestro: 1024x768)
+  url: http://localhost:5173/   # first page to open: dev server or staging. It must be running during capture.
+  screenSize: 1280x800          # browser size during capture (Maestro's default: 1024x768)
   root: home
 ```
 
 ```yaml
 # .mflow/screens/cart.yaml
-name: Giỏ hàng
-deepLink: /cart                 # đường dẫn tương đối được ghép với app.url; URL đầy đủ cũng được
+name: Cart
+deepLink: /cart                 # a relative path is joined to app.url; a full URL also works
 ```
 
-`mflow init --platform web --url http://localhost:5173` tạo sẵn phần này. Không có `app.id`.
-Ảnh web không có thanh trạng thái nên mặc định không bỏ vùng nào khi so ảnh (`shotIgnore` tự khai nếu cần).
+`mflow init --platform web --url http://localhost:5173` creates this for you. There is no `app.id`.
+Web images have no status bar, so by default no area is ignored when comparing (declare `shotIgnore` if you need it).
 
 ## SDK
 
-Chép `sdk/web/meatroflow.js` (và `meatroflow.d.ts` nếu dùng TypeScript) vào `src/`. SDK trả về thuộc tính
-`{ id, 'data-testid' }` để rải vào phần tử.
+Copy `sdk/web/meatroflow.js` (and `meatroflow.d.ts` for TypeScript) into `src/`. The SDK returns the attributes
+`{ id, 'data-testid' }` to spread onto an element.
 
-**Vì sao là thuộc tính `id`:** Maestro web lấy id của phần tử theo thứ tự HTML `id` → `aria-label` → `name` →
-`title` → `for` → `data-testid`. Chỉ gắn `data-testid` thì nút có `aria-label` sẽ mang id là aria-label, flow
-không tìm thấy. Phần tử đã có `id` riêng (label `for`, anchor) thì bọc thêm một thẻ để gắn id của mflow.
-Ô lặp trong danh sách dùng chung một id (`cell_product`) như native; trình duyệt chấp nhận id trùng.
+**Why the `id` attribute:** Maestro web takes an element's id in this order: HTML `id` → `aria-label` → `name` →
+`title` → `for` → `data-testid`. With only `data-testid`, a button that has an `aria-label` gets the aria-label as its id and the flow
+cannot find it. If an element already has its own `id` (label `for`, anchor), wrap it in another tag for the mflow id.
+Repeated list items share one id (`cell_product`) as in native apps; browsers accept duplicate ids.
 
 ```jsx
 // React
@@ -42,20 +42,20 @@ export function CartPage({ items, loading }) {
   return (
     <main {...mflowScreen('cart', { loading })}>
       {items.length === 0
-        ? <p {...mflowAction('txt_cart_empty')}>Giỏ hàng trống</p>
+        ? <p {...mflowAction('txt_cart_empty')}>Your cart is empty</p>
         : items.map((it) => <CartRow key={it.id} {...mflowAction('cell_cart_item')} item={it} />)}
-      <button {...mflowAction('btn_checkout')} onClick={checkout}>Thanh toán</button>
+      <button {...mflowAction('btn_checkout')} onClick={checkout}>Checkout</button>
     </main>
   );
 }
 ```
 
-Component tự viết phải chuyển `id` và `data-testid` xuống phần tử DOM (`{...rest}`), nếu không id mất.
+Custom components must pass `id` and `data-testid` down to the DOM element (`{...rest}`), otherwise the id is lost.
 
 ```vue
 <!-- Vue -->
 <main v-bind="mflowScreen('cart', { loading })">
-  <button v-bind="mflowAction('btn_checkout')" @click="checkout">Thanh toán</button>
+  <button v-bind="mflowAction('btn_checkout')" @click="checkout">Checkout</button>
 </main>
 ```
 
@@ -64,27 +64,27 @@ Component tự viết phải chuyển `id` và `data-testid` xuống phần tử
 <main [attr.id]="'screen_cart'" [attr.data-testid]="'screen_cart'">
 ```
 
-JS thuần: `tagScreen(el, 'cart')`, `tagAction(button, 'btn_checkout')`.
+Plain JS: `tagScreen(el, 'cart')`, `tagAction(button, 'btn_checkout')`.
 
-Màn tải dữ liệu từ API: truyền `loading` (`mflowScreen('orders', { loading: isLoading })`). Lúc đang tải id là
-`screen_orders__loading`, Maestro chờ tới khi đủ dữ liệu.
+Screens that load data from an API: pass `loading` (`mflowScreen('orders', { loading: isLoading })`). While loading the id is
+`screen_orders__loading`, so Maestro waits until the data is there.
 
-`validate --code` nhận `mflowScreen('cart')`, `mflowScreen("cart")` hoặc chuỗi `screen_cart` trong file của màn.
-Màn là một route: `files` gồm file page/route và component chính của nó.
+`validate --code` recognizes `mflowScreen('cart')`, `mflowScreen("cart")` or the string `screen_cart` in the screen's files.
+A screen is a route: `files` contains the page/route file and its main component.
 
-## Dữ liệu test (seed) và đối số khi mở trang
+## Test data (seed) and arguments when opening the page
 
-Maestro web không đưa launch argument vào trang, nên mflow thêm chúng vào query của `app.url`:
-`?mflow=1&mflow_seed=login,cart_has_item&api=...` (subflow `seed: true` và `app.launchArgs`). SDK đọc query
-có dấu `mflow=1` lúc mở trang và giữ trong `sessionStorage`, nên router đổi URL hay mflow mở deep link sau đó
-vẫn đọc được. `clearState` của Maestro xóa storage theo origin trước mỗi flow.
+Maestro web does not pass launch arguments to the page, so mflow adds them to the query of `app.url`:
+`?mflow=1&mflow_seed=login,cart_has_item&api=...` (`seed: true` subflows and `app.launchArgs`). The SDK reads a query
+marked `mflow=1` when the page opens and keeps it in `sessionStorage`, so it can still be read after the router changes the URL or mflow opens a deep link.
+Maestro's `clearState` clears storage per origin before every flow.
 
-Gọi `seed` một lần lúc khởi động, **trước khi render**, chỉ trong bản dev/staging:
+Call `seed` once at startup, **before rendering**, only in dev/staging builds:
 
 ```js
 import { seed, apiBase } from './meatroflow.js';
 
-apiClient.baseURL = apiBase('/api');      // app.mock: server mock khi mflow chụp, bình thường là '/api'
+apiClient.baseURL = apiBase('/api');      // app.mock: the mock server while mflow captures, normally '/api'
 if (import.meta.env.DEV) {
   await seed(async (name) => {
     if (name === 'login') await session.signInTestUser();
@@ -94,20 +94,20 @@ if (import.meta.env.DEV) {
 createRoot(document.getElementById('root')).render(<App />);
 ```
 
-Mỗi seed chạy một lần trong phiên trình duyệt (tải lại trang không seed lại). Đăng nhập bằng seed nhanh hơn
-subflow bấm form; subflow file vẫn dùng được (`url:` thay cho `appId:` ở đầu file flow).
+Each seed runs once per browser session (reloading the page does not seed again). Signing in with a seed is faster than
+a subflow that fills in the form; file subflows still work (`url:` instead of `appId:` at the top of the flow file).
 
-## Router và deep link
+## Router and deep links
 
-Mỗi route là một màn. Màn có route riêng nên khai báo `deepLink: /đường-dẫn` để mflow mở thẳng thay vì bấm qua
-nhiều trang. Route có tham số (`/product/:id`) thì để một id cố định trong dữ liệu test (`/product/1`) hoặc đi
-qua nút từ danh sách (`cell_product` với `steps: [ { tapOn: { id: cell_product, index: 0 } } ]`).
-Modal và drawer có phần tử gốc riêng thì là màn riêng (gắn `mflowScreen` cho phần tử gốc của modal).
+Each route is a screen. A screen with its own route should declare `deepLink: /path` so mflow opens it directly instead of tapping through
+several pages. For a route with a parameter (`/product/:id`) use a fixed id from the test data (`/product/1`), or go
+through the list item (`cell_product` with `steps: [ { tapOn: { id: cell_product, index: 0 } } ]`).
+Modals and drawers with their own root element are separate screens (put `mflowScreen` on the modal's root element).
 
-## Chạy
+## Running
 
-- Dev server (hoặc staging) phải đang chạy ở `app.url` khi chụp. Có thể ghi lệnh build/deploy staging vào
-  `app.build` để `--build` chạy trước.
-- `mflow capture --all --workers 4`: 4 trình duyệt headless chạy song song.
-- `mflow open <màn>` mở trình duyệt có giao diện tới màn đó rồi dừng.
-- Lần đầu Maestro tự tải Chromium. Maestro web đang là bản beta: chỉ Chromium, ngôn ngữ mặc định `en-US`.
+- The dev server (or staging) must be running at `app.url` during capture. You can put a build/deploy-to-staging command in
+  `app.build` so `--build` runs it first.
+- `mflow capture --all --workers 4`: 4 headless browsers in parallel.
+- `mflow open <screen>` opens a visible browser at that screen and stops.
+- Maestro downloads Chromium the first time. Maestro web is in beta: Chromium only, default language `en-US`.

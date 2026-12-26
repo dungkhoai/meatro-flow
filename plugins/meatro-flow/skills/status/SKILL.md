@@ -1,20 +1,21 @@
 ---
-description: Tóm tắt tình trạng Meatro Flow của app - task đang mở/chờ QC, màn cần chụp lại, lỗi đường đi ở lượt chạy gần nhất, cảnh báo của bản đồ màn hình.
+description: Summary of the app's Meatro Flow state - tasks open/in review, screens that need recapturing, path errors in the last run, warnings in the screen map.
 disable-model-invocation: true
 ---
 
-# Tình trạng màn hình và task
+# State of screens and tasks
 
-Chạy `mflow status` (đọc dữ liệu, không điều khiển thiết bị). Lệnh in sẵn bản tóm tắt gọn: lượt chụp gần nhất và
-màn lỗi, task chờ QC, task đang mở, màn cần chụp lại kèm lý do, lỗi của bản đồ. Không chạy `mflow graph`,
-`notes --json` hay `runs --json` để tổng hợp (in dữ liệu của cả project). Cần chi tiết một màn lỗi thì
-`mflow runs <R-id>` hoặc `mflow show <màn>`.
+Run `mflow status` (reads data, does not touch a device). It prints a short summary: last run and
+failed screens, tasks in review, open tasks, screens to recapture with reasons, map errors. Do not run `mflow graph`,
+`notes --json` or `runs --json` to build a summary (they print data of the whole project). For details of a failed screen use
+`mflow runs <R-id>` or `mflow show <screen>`.
 
-Trả lời ngắn, theo thứ tự ưu tiên:
+Answer briefly, in this order:
 
-1. Lỗi đường đi ở lượt gần nhất (màn nào, kẹt ở nút nào).
-2. Task chờ QC (review) và task đang mở, theo màn, kèm người báo.
-3. Màn cần chụp lại và lý do.
-4. Lỗi/cảnh báo của `validate --code`.
+1. Path errors in the last run (which screen, stuck at which button).
+2. Tasks in review and open tasks, by screen, with who reported them.
+3. Screens to recapture and why.
+4. Errors/warnings of `validate --code`.
 
-Cuối cùng gợi ý lệnh tiếp theo phù hợp: `/meatro-flow:fix next`, `/meatro-flow:capture`, `/meatro-flow:viewer`.
+End with the most useful next command: `/meatro-flow:fix next`, `/meatro-flow:capture`, `/meatro-flow:viewer`.
+Reply in the language the user writes in.

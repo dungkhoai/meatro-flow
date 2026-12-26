@@ -1,4 +1,6 @@
 //! Lõi của Meatro Flow. Dữ liệu của mỗi app nằm ở `~/.meatro-flow/projects/<id>/`, ngoài source code (xem `registry`).
+#[macro_use]
+pub mod lang;
 pub mod capture;
 pub mod devices;
 pub mod files;
